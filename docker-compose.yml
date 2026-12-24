@@ -1,0 +1,19 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    ports:
+      - "127.0.0.1:8080:80"
+    restart: unless-stopped
+
+  analisis:
+    profiles: ["analisis"]
+    build:
+      context: .
+      dockerfile: analisis/Dockerfile
+    volumes:
+      - ./datos:/proyecto/datos
+      - ./resultados:/proyecto/resultados
+      - ./app:/proyecto/app
+      - ./RESULTADOS.md:/proyecto/RESULTADOS.md
