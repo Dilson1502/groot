@@ -34,7 +34,7 @@ def predecir(
         ValueError: Si algún modelo deja filas sin predicción.
     """
     particiones = list(esquema.particiones(filas))
-    partes = joblib.Parallel(n_jobs=config.HILOS)(
+    partes = joblib.Parallel(n_jobs=config.PROCESOS)(
         joblib.delayed(_ajustar_y_predecir)(especificacion, filas, particion)
         for especificacion in especificaciones
         for particion in particiones

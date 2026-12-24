@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+from linearmodels import panel as modelos_panel
 
 from rendimiento.datos import variables
 from rendimiento.experimentos import aporte_clima
@@ -37,6 +38,27 @@ def r2_dentro(y: np.ndarray, x: np.ndarray, grupos: list[np.ndarray]) -> float:
     return 1 - np.sum((objetivo - clima @ pendientes) ** 2) / np.sum(objetivo**2)
 
 
+def _coeficientes(tabla: variables.TablaModelado) -> list[dict]:
+    """Efecto en t/ha de una desviación estándar de clima.
+
+    Los errores se agrupan por municipio y año: el clima de un año es casi el mismo
+    para muchos municipios a la vez.
+    """
+    columnas = list(aporte_clima.columnas_panel(tabla))
+    datos = tabla.filas.set_index(["cod", "anio"])
+    salida = []
+    for nombre, con_anio in (("municipio", False), ("municipio + año", True)):
+        ajuste = modelos_panel.PanelOLS(
+            datos["rend"], datos[columnas], entity_effects=True, time_effects=con_anio,
+        ).fit(cov_type="clustered", cluster_entity=True, cluster_time=True)
+        salida += [
+            {"cultivo": tabla.cultivo, "efectos_fijos": nombre, "variable": v,
+             "coeficiente": ajuste.params[v], "error_estandar": ajuste.std_errors[v],
+             "p_valor": ajuste.pvalues[v]}
+            for v in columnas]
+    return salida
+
+
 class PanelNacionalLocal:
     """Compara municipio con municipio + año.
 
@@ -51,10 +73,14 @@ class PanelNacionalLocal:
         self._permutaciones = permutaciones
 
     def ejecutar(self, contexto: base.Contexto) -> dict[str, pd.DataFrame]:
-        filas = []
+        comparacion, coeficientes = [], []
         for tabla in contexto.tablas.values():
-            filas += self._comparar(tabla)
-        return {"panel_efectos_fijos.csv": pd.DataFrame(filas)}
+            comparacion += self._comparar(tabla)
+            coeficientes += _coeficientes(tabla)
+        return {
+            "panel_efectos_fijos.csv": pd.DataFrame(comparacion),
+            "panel_coeficientes.csv": pd.DataFrame(coeficientes),
+        }
 
     def _comparar(self, tabla: variables.TablaModelado) -> list[dict]:
         columnas = list(aporte_clima.columnas_panel(tabla))

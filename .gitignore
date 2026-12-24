@@ -225,3 +225,6 @@ __marimo__/
 # Proyecto: los crudos se vuelven a descargar
 /datos/
 .dockerignore.tmp
+
+/logs/*
+!/logs/.gitkeep

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Rendimiento histórico de café y cacao por zona en Colombia.">
+  <title>Zonas de café y cacao en Colombia</title>
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="saltar" href="#resultado">Ir al resultado</a>
+  <header class="cabecera">
+    <h1>¿Cómo rinde esta zona?</h1>
+    <p>Rendimiento histórico de café y cacao por municipio en Colombia, para quien va a sembrar
+      y para su técnico.</p>
+  </header>
+
+  <main>
+    <section class="consulta" aria-label="Elegir cultivo y sitio">
+      <form id="formulario" novalidate>
+        <fieldset class="cultivos">
+          <legend>Cultivo</legend>
+          <label><input type="radio" name="cultivo" value="CAFE" checked><span>Café</span></label>
+          <label><input type="radio" name="cultivo" value="CACAO"><span>Cacao</span></label>
+        </fieldset>
+        <div class="campo">
+          <label for="sitio">Coordenadas o municipio</label>
+          <input id="sitio" name="sitio" list="lista-municipios" autocomplete="off"
+            placeholder="1.85, -76.05" aria-describedby="ayuda-sitio aviso">
+          <datalist id="lista-municipios"></datalist>
+          <p id="ayuda-sitio" class="ayuda">Latitud y longitud, o el nombre del municipio. También
+            puedes tocar el mapa.</p>
+        </div>
+        <div class="campo campo-corto">
+          <label for="altitud">Altitud del lote en metros (opcional)</label>
+          <input id="altitud" name="altitud" inputmode="numeric" autocomplete="off">
+        </div>
+        <button type="submit" class="principal">Consultar</button>
+        <p id="aviso" class="aviso" role="alert"></p>
+      </form>
+      <figure class="mapa">
+        <svg id="mapa" role="img" aria-labelledby="pie-mapa"></svg>
+        <figcaption id="pie-mapa"></figcaption>
+      </figure>
+    </section>
+
+    <section id="resultado" class="resultado" aria-live="polite" tabindex="-1"></section>
+
+    <section class="comparador" aria-labelledby="titulo-comparador">
+      <h2 id="titulo-comparador">Comparar sitios</h2>
+      <p id="aviso-comparador" class="aviso" role="status"></p>
+      <div id="comparador"></div>
+    </section>
+
+    <section aria-labelledby="titulo-fiabilidad">
+      <h2 id="titulo-fiabilidad">¿Qué tan fiable es?</h2>
+      <div id="fiabilidad"></div>
+    </section>
+
+    <section aria-labelledby="titulo-antes">
+      <h2 id="titulo-antes">Antes de sembrar</h2>
+      <p>Esta página describe lo que ha pasado en la zona; no dice qué pasará en tu lote ni
+        recomienda invertir. Antes de decidir, pide una visita técnica, haz un análisis de suelo y
+        confirma en la alcaldía o en la autoridad ambiental el uso legal del suelo.</p>
+    </section>
+
+    <section aria-labelledby="titulo-fuentes">
+      <h2 id="titulo-fuentes">Fuentes</h2>
+      <ul id="fuentes" class="fuentes"></ul>
+    </section>
+  </main>
+  <noscript>Esta página necesita JavaScript para consultar los datos.</noscript>
+</body>
+</html>

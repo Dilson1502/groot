@@ -1,6 +1,7 @@
 """Construye la tabla de modelado: una fila por cultivo, municipio y año."""
 
 import dataclasses
+import logging
 import pathlib
 
 import numpy as np
@@ -9,6 +10,8 @@ import pandas as pd
 from rendimiento import config
 from rendimiento.datos import clima
 from rendimiento.datos import contexto
+
+_LOG = logging.getLogger(__name__)
 
 REZAGOS = (1, 2, 3)
 UBICACION = ("lat", "lon", "altitud")
@@ -75,7 +78,7 @@ class ConstructorTabla:
     """Reúne historial, clima y contexto en una sola tabla por cultivo."""
 
     def __init__(self, crudos: pathlib.Path, municipios: pd.DataFrame,
-                 power: clima.CuboMensual, chirps: clima.CuboMensual, oni: pd.Series):
+                 power: clima.CuboMensual, chirps: clima.CuboMensual | None, oni: pd.Series):
         self._crudos = crudos
         self._municipios = municipios
         self._power = power
@@ -103,7 +106,6 @@ class ConstructorTabla:
             "clima": _alinear(clima_anual, datos),
             "enso": _alinear(enso_anual, datos),
             "climatologia": contexto.bloque_fijo(self._climatologia(), datos),
-            "chirps": _alinear(self._lluvia_chirps(cultivo, int(datos["anio"].min())), datos),
             **self._contexto(cultivo, datos),
         }
         bloques = {nombre: tuple(parte.columns) for nombre, parte in partes.items()}
@@ -132,17 +134,27 @@ class ConstructorTabla:
         )
 
     def _contexto(self, cultivo: str, datos: pd.DataFrame) -> dict[str, pd.DataFrame]:
+        """Bloques complementarios; el que no se pudo descargar se omite."""
         por_clave = datos.set_index(["cod", "anio"])["cosechada"]
         previa = por_clave.reindex(pd.MultiIndex.from_arrays([datos["cod"], datos["anio"] - 1]))
-        partes = {
-            "aptitud": contexto.bloque_fijo(contexto.aptitud(self._crudos, cultivo), datos),
-            "suelos": contexto.bloque_fijo(
-                contexto.suelos(self._crudos, self._municipios), datos),
-            "coca": contexto.bloque_coca(self._crudos, datos),
-            "credito": contexto.bloque_credito(self._crudos, cultivo, datos, previa),
-            "precios": contexto.bloque_precios(self._crudos, cultivo, datos),
+        crudos, municipios = self._crudos, self._municipios
+        creadores = {
+            "aptitud": lambda: contexto.bloque_fijo(contexto.aptitud(crudos, cultivo), datos),
+            "suelos": lambda: contexto.bloque_fijo(contexto.suelos(crudos, municipios), datos),
+            "coca": lambda: contexto.bloque_coca(crudos, datos),
+            "credito": lambda: contexto.bloque_credito(crudos, cultivo, datos, previa),
+            "precios": lambda: contexto.bloque_precios(crudos, cultivo, datos),
         }
+        if self._chirps is not None:
+            creadores["chirps"] = lambda: _alinear(
+                self._lluvia_chirps(cultivo, int(datos["anio"].min())), datos)
         if cultivo == config.CAFE:
-            partes["tecnificacion"] = contexto.bloque_tecnificacion(
-                self._crudos, self._municipios, datos)
+            creadores["tecnificacion"] = lambda: contexto.bloque_tecnificacion(
+                crudos, municipios, datos)
+        partes = {}
+        for nombre, crear in creadores.items():
+            try:
+                partes[nombre] = crear()
+            except FileNotFoundError as error:
+                _LOG.warning("Se omite el bloque %s: falta %s", nombre, error.filename)
         return partes

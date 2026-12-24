@@ -4,10 +4,13 @@ import calendar
 import dataclasses
 import json
 import pathlib
+import warnings
 
 import numpy as np
 import pandas as pd
 import rasterio
+from rasterio import transform
+from rasterio import windows
 
 from rendimiento import config
 from rendimiento.descarga import fuentes
@@ -37,10 +40,16 @@ class CuboMensual:
         inicio, fin = (a - self.anio_inicial for a in config.REFERENCIA_CLIMA)
         por_mes = self.valores.reshape(*self.valores.shape[:2], -1, 12)
         referencia = por_mes[:, :, inicio:fin + 1, :]
-        return np.nanmean(referencia, axis=2), np.nanstd(referencia, axis=2, ddof=1)
+        with warnings.catch_warnings():
+            # San Andrés y Providencia no tienen humedad del suelo: quedan como faltantes.
+            warnings.simplefilter("ignore", RuntimeWarning)
+            return np.nanmean(referencia, axis=2), np.nanstd(referencia, axis=2, ddof=1)
 
     def anomalias(self) -> np.ndarray:
-        """Anomalías estandarizadas por municipio, variable y mes del año."""
+        """Anomalías estandarizadas por municipio, variable y mes del año.
+
+        Una variable sin datos (humedad del suelo en San Andrés) queda en cero.
+        """
         media, desviacion = self.climatologia()
         desviacion = np.where(desviacion > 1e-6, desviacion, np.nan)
         por_mes = self.valores.reshape(*self.valores.shape[:2], -1, 12)
@@ -74,13 +83,29 @@ def leer_power(crudos: pathlib.Path) -> CuboMensual:
     return CuboMensual(codigos, fuentes.VARIABLES_POWER, config.ANIO_INICIAL_CLIMA, valores)
 
 
+def _leer_pixeles(archivo: pathlib.Path, lon: np.ndarray, lat: np.ndarray) -> np.ndarray:
+    """Valor del píxel de cada punto; lee de una vez solo la ventana que los contiene."""
+    with rasterio.open(archivo) as imagen:
+        fila, columna = (
+            np.asarray(v, dtype=int) for v in transform.rowcol(imagen.transform, lon, lat))
+        ventana = windows.Window.from_slices(
+            (int(fila.min()), int(fila.max()) + 1), (int(columna.min()), int(columna.max()) + 1))
+        datos = imagen.read(1, window=ventana)
+    return datos[fila - fila.min(), columna - columna.min()].astype(float)
+
+
 def leer_chirps(crudos: pathlib.Path, municipios: pd.DataFrame) -> CuboMensual:
-    """Extrae la lluvia CHIRPS del píxel de cada cabecera municipal."""
-    puntos = list(zip(municipios["lon"], municipios["lat"]))
-    meses = []
-    for archivo in sorted((crudos / "chirps").glob("*.tif")):
-        with rasterio.open(archivo) as imagen:
-            meses.append(np.fromiter((v[0] for v in imagen.sample(puntos)), float))
+    """Extrae la lluvia CHIRPS del píxel de cada cabecera municipal.
+
+    Raises:
+        FileNotFoundError: Si faltan meses.
+    """
+    archivos = sorted((crudos / "chirps").glob("*.tif"))
+    esperados = (config.ANIO_FINAL - config.ANIO_INICIAL_CLIMA + 1) * 12
+    if len(archivos) != esperados:
+        raise FileNotFoundError(f"CHIRPS: {len(archivos)} meses de {esperados}")
+    lon, lat = municipios["lon"].to_numpy(), municipios["lat"].to_numpy()
+    meses = [_leer_pixeles(archivo, lon, lat) for archivo in archivos]
     valores = np.stack(meses, axis=1)[:, None, :]
     valores[valores < 0] = np.nan
     return CuboMensual(

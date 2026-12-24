@@ -37,6 +37,14 @@ class Aporte:
         return self.r2_con - self.r2_sin
 
 
+def _suma_por_celda(
+    valores: np.ndarray, pos_anio: np.ndarray, pos_cod: np.ndarray, forma: tuple[int, int]
+) -> np.ndarray:
+    """Suma los valores de cada combinación de año y municipio."""
+    plano = np.bincount(pos_anio * forma[1] + pos_cod, valores, minlength=forma[0] * forma[1])
+    return plano.reshape(forma)
+
+
 def aporte(
     real: np.ndarray, sin: np.ndarray, con: np.ndarray, anios: np.ndarray, codigos: np.ndarray,
     repeticiones: int = _REPETICIONES,
@@ -45,21 +53,22 @@ def aporte(
 
     El bootstrap remuestrea a la vez años y municipios: los errores de un mismo año,
     o de un mismo municipio, no son independientes y tratarlos así daría intervalos
-    demasiado estrechos.
+    demasiado estrechos. Las sumas por año y municipio se calculan una sola vez, y cada
+    repetición solo las pondera.
     """
     pos_anio, unicos_anio = pd.factorize(anios)
     pos_cod, unicos_cod = pd.factorize(codigos)
+    forma = (len(unicos_anio), len(unicos_cod))
     azar = np.random.default_rng(config.SEMILLA)
-    error_sin, error_con = (real - sin) ** 2, (real - con) ** 2
-    deltas = np.empty(repeticiones)
-    for i in range(repeticiones):
-        veces_anio = np.bincount(
-            azar.integers(len(unicos_anio), size=len(unicos_anio)), minlength=len(unicos_anio))
-        veces_cod = np.bincount(
-            azar.integers(len(unicos_cod), size=len(unicos_cod)), minlength=len(unicos_cod))
-        peso = veces_anio[pos_anio] * veces_cod[pos_cod]
-        media = np.average(real, weights=peso)
-        total = np.sum(peso * (real - media) ** 2)
-        deltas[i] = np.sum(peso * (error_sin - error_con)) / total
+    veces_anio, veces_cod = (
+        azar.multinomial(n, np.full(n, 1 / n), size=repeticiones).astype(float) for n in forma)
+
+    def ponderar(valores: np.ndarray) -> np.ndarray:
+        celdas = _suma_por_celda(valores, pos_anio, pos_cod, forma)
+        return np.sum((veces_anio @ celdas) * veces_cod, axis=1)
+
+    peso, suma = ponderar(np.ones(len(real))), ponderar(real)
+    total = ponderar(real**2) - suma**2 / peso
+    deltas = ponderar((real - sin) ** 2 - (real - con) ** 2) / total
     ic_inf, ic_sup = np.quantile(deltas, [0.025, 0.975])
     return Aporte(r2(real, sin), r2(real, con), float(ic_inf), float(ic_sup))

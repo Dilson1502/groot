@@ -1,6 +1,7 @@
 """Pasa de los crudos a los datos que usan los experimentos y la app."""
 
 import dataclasses
+import logging
 
 import pandas as pd
 
@@ -15,6 +16,9 @@ from rendimiento.datos import variables
 from rendimiento.experimentos import base
 
 
+_LOG = logging.getLogger(__name__)
+
+
 @dataclasses.dataclass(frozen=True)
 class Preparado:
     """Contexto de los experimentos, tablas de auditoría y cubos de clima."""
@@ -22,7 +26,7 @@ class Preparado:
     contexto: base.Contexto
     auditoria: dict[str, pd.DataFrame]
     power: clima.CuboMensual
-    chirps: clima.CuboMensual
+    chirps: clima.CuboMensual | None
 
 
 def preparar(rutas: config.Rutas) -> Preparado:
@@ -36,7 +40,11 @@ def preparar(rutas: config.Rutas) -> Preparado:
     contraste = auditoria.contraste_federacion(sin_depurar, mensual)
 
     power = clima.leer_power(crudos)
-    chirps = clima.leer_chirps(crudos, municipios)
+    try:
+        chirps = clima.leer_chirps(crudos, municipios)
+    except FileNotFoundError as error:
+        _LOG.warning("Se sigue sin CHIRPS: %s", error)
+        chirps = None
     constructor = variables.ConstructorTabla(
         crudos, municipios, power, chirps, clima.leer_oni(crudos))
     marcados = por_anio[por_anio["ajuste_uniforme"]]

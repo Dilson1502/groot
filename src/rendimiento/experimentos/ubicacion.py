@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+import joblib
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -24,7 +25,8 @@ PERIODOS = {
 _COMBINACIONES = (("todo", "todo"), ("viejo", "viejo"), ("nuevo", "nuevo"), ("viejo", "nuevo"))
 _MINIMO_ANIOS = 3
 _COORDENADAS = ("lat", "lon", "altitud")
-_REPETICIONES = 1000
+_REPETICIONES = 2000
+_BASE = "base: promedio nacional"
 MUNICIPIO_NO_VISTO = "municipio no visto"
 DEPARTAMENTO_NO_VISTO = "departamento no visto"
 MUNICIPIO_VISTO = "municipio ya conocido"
@@ -49,7 +51,7 @@ def promedio_por_municipio(relativo: pd.DataFrame, cultivo: str, periodo: str) -
 def _modelos(sitio: tuple[str, ...]) -> list[modelos_base.Especificacion]:
     crear: Callable = modelos_base.Especificacion
     return [
-        crear("base: promedio nacional", modelos_base.PromedioEntrenamiento, _COORDENADAS),
+        crear(_BASE, modelos_base.PromedioEntrenamiento, _COORDENADAS),
         crear(VECINOS, vecinos.VecinosCercanos, _COORDENADAS),
         crear("ridge: coordenadas y altitud", aprendizaje.Ridge, _COORDENADAS),
         crear("lgbm: coordenadas y altitud", aprendizaje.Lgbm, _COORDENADAS),
@@ -58,31 +60,63 @@ def _modelos(sitio: tuple[str, ...]) -> list[modelos_base.Especificacion]:
     ]
 
 
-def resumen_ordenamiento(real: np.ndarray, pred: np.ndarray, dep: np.ndarray) -> dict:
-    """Mide si la predicción ordena bien los municipios.
+def resumen_ordenamiento(
+    real: np.ndarray, pred: np.ndarray, dep: np.ndarray, ordena: bool = True
+) -> dict[str, float]:
+    """Mide si la predicción acierta el nivel (R²) y el orden (Spearman y tercios).
 
-    Los intervalos remuestrean departamentos: los municipios vecinos se parecen.
+    Los intervalos remuestrean departamentos completos, porque los municipios vecinos se
+    parecen. Los rangos de Spearman se calculan una sola vez, con todos los municipios.
+
+    Args:
+        real: Rendimiento relativo observado.
+        pred: Rendimiento relativo predicho.
+        dep: Departamento de cada municipio.
+        ordena: Falso para una línea base constante, que no ordena nada.
     """
-    orden = stats.rankdata(pred, method="average") / len(pred)
-    constante = np.ptp(pred) < 1e-12
-    posiciones = [np.flatnonzero(dep == d) for d in np.unique(dep)]
-    azar = np.random.default_rng(config.SEMILLA)
-    muestras = []
-    for _ in range(0 if constante else _REPETICIONES):
-        elegidos = np.concatenate(
-            [posiciones[i] for i in azar.integers(len(posiciones), size=len(posiciones))])
-        muestras.append((metricas.r2(real[elegidos], pred[elegidos]),
-                         stats.spearmanr(real[elegidos], pred[elegidos])[0]))
-    limites = (np.quantile(muestras, [0.025, 0.975], axis=0)
-               if muestras else np.full((2, 2), np.nan))
-    return {
-        "n": len(real), "R2": metricas.r2(real, pred),
-        "R2_ic_inf": limites[0, 0], "R2_ic_sup": limites[1, 0],
-        "spearman": np.nan if constante else stats.spearmanr(real, pred)[0],
-        "spearman_ic_inf": limites[0, 1], "spearman_ic_sup": limites[1, 1],
-        "tercio_bajo": np.nan if constante else real[orden <= 1 / 3].mean(),
-        "tercio_alto": np.nan if constante else real[orden > 2 / 3].mean(),
-    }
+    rango_real, rango_pred = stats.rankdata(real), stats.rankdata(pred)
+    grupos, nombres = pd.factorize(dep)
+
+    def por_dep(valores: np.ndarray) -> np.ndarray:
+        return np.bincount(grupos, valores, minlength=len(nombres))
+
+    n_deps = len(nombres)
+    veces = np.random.default_rng(config.SEMILLA).multinomial(
+        n_deps, np.full(n_deps, 1 / n_deps), size=_REPETICIONES)
+    n = veces @ por_dep(np.ones(len(real)))
+
+    def covarianza(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+        return veces @ por_dep(a * b) - (veces @ por_dep(a)) * (veces @ por_dep(b)) / n
+
+    r2 = 1 - (veces @ por_dep((real - pred) ** 2)) / covarianza(real, real)
+    salida = {"n": len(real), "R2": metricas.r2(real, pred)}
+    salida["R2_ic_inf"], salida["R2_ic_sup"] = np.quantile(r2, [0.025, 0.975])
+    if not ordena:
+        return salida
+    rho = covarianza(rango_real, rango_pred) / np.sqrt(
+        covarianza(rango_real, rango_real) * covarianza(rango_pred, rango_pred))
+    salida["spearman"] = np.corrcoef(rango_real, rango_pred)[0, 1]
+    salida["spearman_ic_inf"], salida["spearman_ic_sup"] = np.quantile(rho, [0.025, 0.975])
+    bajo, alto = (rango_pred <= len(real) / 3), (rango_pred > 2 * len(real) / 3)
+    real_alto = rango_real > 2 * len(real) / 3
+    salida["tercio_bajo"], salida["tercio_alto"] = real[bajo].mean(), real[alto].mean()
+    # Al azar, un tercio de los municipios señalados como altos lo sería.
+    salida["pct_alto_acertado"] = 100 * real_alto[alto].mean()
+    return salida
+
+
+def _fuera_de_muestra(
+    especificacion: modelos_base.Especificacion, x: pd.DataFrame, y: np.ndarray,
+    particiones: list[esquemas.Particion],
+) -> np.ndarray:
+    """Predice cada municipio con un modelo que no lo vio en el entrenamiento."""
+    entradas, pred = x[list(especificacion.columnas)], np.full(len(x), np.nan)
+    for entrena, prueba in particiones:
+        entrena = entrena[np.isfinite(y[entrena])]
+        modelo = especificacion.crear()
+        modelo.ajustar(entradas.iloc[entrena], y[entrena])
+        pred[prueba] = modelo.predecir(entradas.iloc[prueba])
+    return pred
 
 
 class Ubicacion:
@@ -118,32 +152,28 @@ class Ubicacion:
     ) -> list[dict]:
         codigos = np.sort(conocido.index.union(real.index))
         filas = pd.DataFrame({"cod": codigos})
+        dep = filas["cod"].str[:2].to_numpy()
         x = sitios.reindex(codigos).reset_index(drop=True)
-        y_entrena, y_real = conocido.reindex(codigos), real.reindex(codigos)
+        y_entrena, y_real = (s.reindex(codigos).to_numpy() for s in (conocido, real))
+        con_real = np.isfinite(y_real)
+        modelos = _modelos(columnas)
         salida = []
         for nombre, esquema in (
             (MUNICIPIO_NO_VISTO, esquemas.GruposNuevos(5, partes=10)),
             (DEPARTAMENTO_NO_VISTO, esquemas.GruposNuevos(2, partes=None)),
         ):
-            for especificacion in _modelos(columnas):
-                pred = np.full(len(codigos), np.nan)
-                entradas = x[list(especificacion.columnas)]
-                for entrena, prueba in esquema.particiones(filas):
-                    entrena = entrena[y_entrena.notna().to_numpy()[entrena]]
-                    modelo = especificacion.crear()
-                    modelo.ajustar(entradas.iloc[entrena], y_entrena.to_numpy()[entrena])
-                    pred[prueba] = modelo.predecir(entradas.iloc[prueba])
-                con_real = y_real.notna().to_numpy()
-                salida.append({**claves, "esquema": nombre, "modelo": especificacion.nombre,
-                               **resumen_ordenamiento(
-                                   y_real.to_numpy()[con_real], pred[con_real],
-                                   filas["cod"].str[:2].to_numpy()[con_real])})
+            particiones = list(esquema.particiones(filas))
+            predicciones = joblib.Parallel(n_jobs=config.PROCESOS)(
+                joblib.delayed(_fuera_de_muestra)(m, x, y_entrena, particiones) for m in modelos)
+            for especificacion, pred in zip(modelos, predicciones):
+                salida.append({
+                    **claves, "esquema": nombre, "modelo": especificacion.nombre,
+                    **resumen_ordenamiento(y_real[con_real], pred[con_real], dep[con_real],
+                                           ordena=especificacion.nombre != _BASE)})
         if claves["entrena"] != claves["evalua"]:
             # Techo de referencia: cuánto dice el pasado del propio municipio.
-            ambos = (y_entrena.notna() & y_real.notna()).to_numpy()
-            salida.append({**claves, "esquema": MUNICIPIO_VISTO,
-                           "modelo": "el propio municipio antes",
-                           **resumen_ordenamiento(
-                               y_real.to_numpy()[ambos], y_entrena.to_numpy()[ambos],
-                               filas["cod"].str[:2].to_numpy()[ambos])})
+            ambos = np.isfinite(y_entrena) & con_real
+            salida.append({
+                **claves, "esquema": MUNICIPIO_VISTO, "modelo": "el propio municipio antes",
+                **resumen_ordenamiento(y_real[ambos], y_entrena[ambos], dep[ambos])})
         return salida

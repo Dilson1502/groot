@@ -24,8 +24,8 @@ class Rutas:
         return self.raiz / "resultados"
 
     @property
-    def app_datos(self) -> pathlib.Path:
-        return self.raiz / "app" / "datos"
+    def app(self) -> pathlib.Path:
+        return self.raiz / "app"
 
     @property
     def informe(self) -> pathlib.Path:
@@ -33,7 +33,7 @@ class Rutas:
 
     def crear(self) -> None:
         """Crea las carpetas de salida que falten."""
-        for carpeta in (self.crudos, self.intermedios, self.resultados, self.app_datos):
+        for carpeta in (self.crudos, self.intermedios, self.resultados, self.app):
             carpeta.mkdir(parents=True, exist_ok=True)
 
 
@@ -58,4 +58,5 @@ ULTIMO_ANIO_SERIE_VIEJA = 2018
 
 RENDIMIENTO_MAXIMO_T_HA = 3.0
 SEMILLA = 20240501
-HILOS = 4
+# Se deja un núcleo libre para no bloquear el equipo.
+PROCESOS = max(1, (os.cpu_count() or 2) - 1)

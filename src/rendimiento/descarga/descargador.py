@@ -25,7 +25,7 @@ class ErrorDescarga(RuntimeError):
 class ClienteHttp:
     """Peticiones GET con reintentos y espera creciente."""
 
-    def __init__(self, intentos: int = 6, espera_s: float = 2.0, limite_s: float = 90.0):
+    def __init__(self, intentos: int = 5, espera_s: float = 2.0, limite_s: float = 60.0):
         self._intentos = intentos
         self._espera_s = espera_s
         self._limite_s = limite_s

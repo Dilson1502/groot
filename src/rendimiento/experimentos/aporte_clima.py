@@ -245,7 +245,7 @@ class Placebo:
             columnas = tabla.columnas("historial", "clima", "enso")
             versiones = [tabla.filas] + [
                 barajar_anios(tabla, semilla) for semilla in range(self._repeticiones)]
-            valores = joblib.Parallel(n_jobs=config.HILOS)(
+            valores = joblib.Parallel(n_jobs=config.PROCESOS)(
                 joblib.delayed(_r2_anios_futuros)(v, columnas) for v in versiones)
             semillas = pd.array([None, *range(self._repeticiones)], dtype="Int64")
             filas.append(pd.DataFrame({"cultivo": cultivo, "semilla": semillas, "R2": valores}))

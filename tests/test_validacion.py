@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from rendimiento import config
 from rendimiento.experimentos import otros_datos
 from rendimiento.experimentos import panel
 from rendimiento.modelos import aprendizaje
@@ -38,6 +39,21 @@ def test_aporte_es_cero_si_las_predicciones_son_iguales(filas):
     real = np.random.default_rng(1).normal(size=len(filas))
     cambio = metricas.aporte(real, real * 0.5, real * 0.5, filas["anio"], filas["cod"], 50)
     assert cambio.delta == cambio.ic_inf == cambio.ic_sup == 0
+
+
+def test_aporte_equivale_a_ponderar_fila_a_fila(filas):
+    """El atajo por celdas debe dar lo mismo que repetir las filas."""
+    azar = np.random.default_rng(5)
+    real, sin, con = azar.normal(size=(3, len(filas)))
+    cambio = metricas.aporte(real, sin, con, filas["anio"], filas["cod"], 1)
+    pos_anio, pos_cod = pd.factorize(filas["anio"])[0], pd.factorize(filas["cod"])[0]
+    n_anio, n_cod = pos_anio.max() + 1, pos_cod.max() + 1
+    azar = np.random.default_rng(config.SEMILLA)
+    veces = [azar.multinomial(n, np.full(n, 1 / n), size=1)[0] for n in (n_anio, n_cod)]
+    repetidas = np.repeat(np.arange(len(filas)), veces[0][pos_anio] * veces[1][pos_cod])
+    esperado = (metricas.r2(real[repetidas], con[repetidas])
+                - metricas.r2(real[repetidas], sin[repetidas]))
+    assert cambio.ic_inf == pytest.approx(esperado)
 
 
 def test_aporte_detecta_una_mejora_real(filas):

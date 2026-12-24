@@ -47,9 +47,13 @@ class Tarea:
 
 
 class Fuente(Protocol):
-    """Una fuente de datos sabe enumerar sus archivos; no sabe descargarlos."""
+    """Una fuente de datos sabe enumerar sus archivos; no sabe descargarlos.
+
+    Si una fuente no esencial falla, el análisis sigue sin ella y el informe lo dice.
+    """
 
     nombre: str
+    esencial: bool
     hilos: int
     pausa_s: float
 

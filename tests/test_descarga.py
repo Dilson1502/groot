@@ -26,6 +26,7 @@ class _ClienteFalso:
 
 class _FuenteFalsa:
     nombre = "falsa"
+    esencial = True
     hilos = 9
     pausa_s = 0.0
 
