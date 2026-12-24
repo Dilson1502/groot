@@ -228,3 +228,6 @@ __marimo__/
 
 /logs/*
 !/logs/.gitkeep
+
+# El .gitignore global de este equipo ignora *.txt.
+!/requirements.txt
