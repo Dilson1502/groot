@@ -70,16 +70,19 @@ taken.
 
 ## Architecture
 
-- **Three parts: `data`, `backend` and `frontend`.** Each one builds from its
-  own folder and they share no files: the pipeline loads Postgres, the backend
-  reads it and the page asks the backend.
+- **Four parts: `data`, `database`, `backend` and `frontend`.** Each one builds
+  from its own folder and they share no files: the migrations define the tables,
+  the pipeline loads them, the backend reads them and the page asks the backend.
+- **Migrations with Alembic, in plain SQL.** Only the `database` folder changes
+  the structure of Postgres. The first migration accepts the tables that the
+  pipeline created before the migrations existed, so no data are lost.
 - **Postgres holds what the app needs:** municipalities, rainfall, yields,
   suitability, validation results and sources. The predictions of every model
   (more than 700,000 rows) stay only in `results/`, because no query of the app
   uses them.
 - **Full replacement in one transaction.** The dataset is small (about 41,000
-  rows) and a new version of the EVA may correct any year, so every load creates
-  the tables again. Readers see the old data or the new, never a mix, and a
+  rows) and a new version of the EVA may correct any year, so every load replaces
+  all the rows. Readers see the old data or the new, never a mix, and a
   failed load keeps the previous data.
 - **Backend.** Assessing a site compares it with every municipality, so the
   backend keeps the data in memory and reads Postgres again when the pipeline

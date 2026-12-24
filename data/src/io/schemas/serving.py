@@ -1,7 +1,7 @@
 """Rows of the database that the backend reads.
 
-Each dataclass is a table of `serving.sql` and its fields are the columns, in
-order.
+Each dataclass is a table of the `database` folder and its fields are the
+columns, in order.
 """
 
 import dataclasses

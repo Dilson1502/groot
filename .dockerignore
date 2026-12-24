@@ -2,6 +2,7 @@
 *
 !backend/requirements.txt
 !data/requirements.txt
+!database/requirements.txt
 !frontend/package.json
 !frontend/package-lock.json
 !tools/requirements.txt

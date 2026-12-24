@@ -230,4 +230,5 @@ __marimo__/
 # Some machines ignore *.txt globally.
 !/data/requirements.txt
 !/backend/requirements.txt
+!/database/requirements.txt
 !/tools/requirements.txt

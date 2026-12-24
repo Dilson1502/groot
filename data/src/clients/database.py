@@ -3,7 +3,6 @@
 from collections.abc import Sequence
 import dataclasses
 import logging
-import pathlib
 from typing import TYPE_CHECKING
 
 import psycopg
@@ -15,12 +14,13 @@ if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
 _LOG = logging.getLogger(__name__)
-_DEFINITION = pathlib.Path(serving.__file__).with_name("serving.sql")
 _CONNECT_TIMEOUT_S = 10
 
 
 class ServingDatabase:
     """Database schema that the backend reads.
+
+    Its tables are defined by the migrations, in the `database` folder.
 
     Attributes:
         name: Name for the log.
@@ -41,39 +41,36 @@ class ServingDatabase:
         """Tells whether a dataset has been published.
 
         Returns:
-            True when the last table of the load exists.
+            True when the publication has its row.
+
+        Raises:
+            psycopg.errors.UndefinedTable: If the migrations have not run.
         """
         with self._connect() as connection:
-            query = sql.SQL("SELECT to_regclass({})").format(
-                sql.Literal(self._table("publication").as_string(connection))
-            )
-            row = connection.execute(query).fetchone()
-            return row is not None and row[0] is not None
+            query = sql.SQL("SELECT FROM {}").format(self._table("publication"))
+            return connection.execute(query).fetchone() is not None
 
     def replace(self, dataset: serving.ServingDataset) -> None:
-        """Replaces every table in one transaction.
+        """Replaces the rows of every table in one transaction.
 
         Readers see the old data or the new, never a mix.
 
         Args:
             dataset: Rows of every table.
+
+        Raises:
+            psycopg.errors.UndefinedTable: If the migrations have not run.
         """
+        names = [table.name for table in dataclasses.fields(dataset)]
+        # Tables are locked in this order. Readers start with the publication,
+        # so locking it first makes them wait their turn.
+        names.sort(key=lambda name: name != "publication")
         with self._connect() as connection:
-            # Readers start with this table. Dropping it first makes them wait
-            # their turn.
             connection.execute(
-                sql.SQL("DROP TABLE IF EXISTS {}").format(
-                    self._table("publication")
+                sql.SQL("TRUNCATE {}").format(
+                    sql.SQL(", ").join(map(self._table, names))
                 )
             )
-            connection.execute(
-                sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(self._schema)
-            )
-            connection.execute(sql.SQL("CREATE SCHEMA {}").format(self._schema))
-            connection.execute(
-                sql.SQL("SET LOCAL search_path TO {}").format(self._schema)
-            )
-            connection.execute(_DEFINITION.read_text(encoding="utf-8"))
             for table in dataclasses.fields(dataset):
                 rows = getattr(dataset, table.name)
                 self._copy(connection, table.name, rows)

@@ -23,11 +23,23 @@ services:
       interval: 3s
       retries: 20
 
-  # Downloads, analysis and load into Postgres. Skips what is already done and then exits.
+  # Creates or updates the tables of Postgres and then exits.
+  migrations:
+    build: ./database
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      <<: *database-url
+    volumes:
+      # So that "alembic revision" writes the new file in the repository.
+      - ./database/migrations:/app/migrations
+
+  # Downloads, analysis and load into Postgres. Skips what is already done and
+  # then exits.
   data:
     build: ./data
     depends_on:
-      postgres: {condition: service_healthy}
+      migrations: {condition: service_completed_successfully}
     environment:
       <<: *database-url
       FORCE: "${FORCE:-0}"

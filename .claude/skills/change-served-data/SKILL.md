@@ -8,9 +8,15 @@ description: Take a new value from the pipeline to Postgres, the API and the pag
 Change the layers in this order. Names and units are the same in all of them:
 `yield_t_ha`, `elevation_m`, `warming_c_per_decade`.
 
-1. **Table**: `data/src/io/schemas/serving.sql`, with types, keys and
-   constraints. The pipeline creates the tables again, so there are no
-   migrations.
+1. **Table**: a new migration in `database/migrations/versions`, with types,
+   keys, constraints and `downgrade`. Do not edit the ones that are already in
+   `main`. Every load replaces all the rows, so a new column may be `NOT NULL`
+   if the migration empties its table first. Create the file with the next
+   number:
+
+   ```sh
+   docker compose run --rm migrations alembic revision --rev-id 0002 -m "add a column"
+   ```
 2. **Rows**: the dataclass in `data/src/io/schemas/serving.py`. Its fields are
    the columns, and the order in `ServingDataset` is the order of the load.
 3. **Values**: `data/src/services/publishing/serving_dataset.py`.
@@ -22,11 +28,13 @@ Change the layers in this order. Names and units are the same in all of them:
 7. **Page**: the text in `frontend/src/i18n/en.js` and the view in
    `frontend/src/components`. A chart needs an equivalent table, and a color
    must not be the only sign of a meaning.
-8. **Tests** of each part that changed. `data/tests/test_database.py` and
+8. **Tests** of each part that changed. `data/tests/test_database.py`,
+   `database/tests/test_migrations.py` and
    `backend/tests/conftest.py` have small datasets to extend.
-9. Load the data and restart the app:
+9. Apply the migration, load the data and restart the app:
 
    ```sh
+   docker compose run --rm --build migrations
    docker compose run --rm --build data
    docker compose up -d --build --no-deps backend frontend
    ```

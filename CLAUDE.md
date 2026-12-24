@@ -7,8 +7,9 @@ Pipeline, API and page about municipal coffee and cocoa yields. Read
 ## Data flow
 
 `data` (downloads → cleaning → models → `results/` and `RESULTS.md`) → Postgres
-→ `backend` (FastAPI) → `frontend` (static page). The three parts share no
-files: only the database schema and the API.
+→ `backend` (FastAPI) → `frontend` (static page). `database` has the migrations
+that define the tables. The four parts share no files: only the database schema
+and the API.
 
 ## Commands
 
@@ -20,6 +21,7 @@ Everything runs in Docker. Nothing needs to be installed.
 | Fix the format, then check | `docker compose run --rm checks fix` |
 | Start everything | `docker compose up --build` |
 | Run only the pipeline | `docker compose run --rm --build data` |
+| Apply the pending migrations | `docker compose run --rm --build migrations` |
 | Restart the app after a change | `docker compose up -d --build --no-deps backend frontend` |
 | Compare the tables with the last commit | `docker compose run --rm --entrypoint python checks tools/compare_results.py` |
 
@@ -52,18 +54,20 @@ the background and read `data/logs/pipeline.log`.
    - `services`: use cases. `api` (backend) only translates HTTP.
 6. **Depend on interfaces.** Sources, models, schemes, experiments and outputs
    follow a `Protocol`. Extend by adding a class, not a condition.
-7. **No figure is written by hand.** The report and the page only show values
+7. **Only migrations change the tables.** Never edit a migration that is already
+   in `main`: add another one, with its `downgrade`.
+8. **No figure is written by hand.** The report and the page only show values
    that come from the tables or the API.
-8. **Results are honest.** A contribution counts only when its interval does not
+9. **Results are honest.** A contribution counts only when its interval does not
    include zero. Null results are valid. Do not tune a model, a threshold or a
    rule after seeing test results; if it is unavoidable, say so in
    `DECISIONS.md`.
-9. **Reproducible.** Fixed seeds, pinned versions, no notebooks, no manual steps
-   and no stored models. A new month or year must not need code changes.
-10. **The page** has no framework, no build step and no external requests. It
+10. **Reproducible.** Fixed seeds, pinned versions, no notebooks, no manual steps
+    and no stored models. A new month or year must not need code changes.
+11. **The page** has no framework, no build step and no external requests. It
     works at 390 px, in light and dark mode and with the keyboard, and it never
     gives investment advice.
-11. **Privacy.** Coordinates may point to someone's land: they are never logged.
+12. **Privacy.** Coordinates may point to someone's land: they are never logged.
 
 ## Usual changes
 

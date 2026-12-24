@@ -26,7 +26,8 @@ Stop:
 docker compose down
 ```
 
-Data flow: `data` (pipeline) → Postgres → `backend` (FastAPI) → `frontend`. The
+The `migrations` service creates or updates the tables of Postgres first. Data
+flow: `data` (pipeline) → Postgres → `backend` (FastAPI) → `frontend`. The
 first run downloads about 2 GB. Later runs skip the finished stages. To repeat
 the whole analysis without downloading again, set `FORCE=1`:
 
@@ -67,19 +68,21 @@ models or manual steps.
 | Folder | Role |
 |---|---|
 | `data/` | Pipeline: downloads, cleaning, models, result tables, report and load into Postgres |
+| `database/` | Migrations (Alembic) that define the tables of Postgres |
 | `backend/` | API (FastAPI) that reads Postgres and assesses a site |
 | `frontend/` | Static site (HTML, CSS and JavaScript, no build step), served by nginx |
 | `results/` | Delivered tables, CSV and Parquet |
 | `tools/` | Checks of style, types, language and results |
 | `.claude/` | Skills and agents that help Claude Code to contribute |
 
-Each of the first three parts has its own `Dockerfile`, `src/` and `tests/`, and
-`docker-compose.yml` joins them. `src/` is split by responsibility:
+The first four folders have their own `Dockerfile` and `tests/`, and
+`docker-compose.yml` joins them. In `data/` and `backend/`, `src/` is split by
+responsibility:
 
 | Layer | `data/src` | `backend/src` |
 |---|---|---|
 | `config` | Paths and constants | Environment settings |
-| `io` | Dataclasses and database tables (`schemas`), `readers` and `writers` | Dataclasses and Postgres reader |
+| `io` | Dataclasses (`schemas`), `readers` and `writers` | Dataclasses and Postgres reader |
 | `clients` | HTTP client, downloader, one class per source and Postgres | |
 | `transforms` | Business logic without input or output: `eva`, `climate`, `features`, `location` | Distances, zones and warming |
 | `modeling` | `models` with a common interface, and `evaluation` | |
@@ -124,6 +127,10 @@ docker compose run --rm data pytest -q tests
 ```
 
 ```sh
+docker compose run --rm migrations pytest -q tests
+```
+
+```sh
 docker compose run --rm --no-deps backend pytest -q tests
 ```
 
@@ -131,7 +138,21 @@ The pipeline writes its progress to `data/logs/pipeline.log`.
 
 ## Database
 
-The tables are defined in `data/src/io/schemas/serving.sql`. To query them:
+The tables are defined by the migrations in `database/migrations/versions`.
+`docker compose up` applies the pending ones before the pipeline. To apply them
+without anything else:
+
+```sh
+docker compose run --rm --build migrations
+```
+
+To write a new one, create its file and fill in `upgrade` and `downgrade`:
+
+```sh
+docker compose run --rm migrations alembic revision --rev-id 0002 -m "add a column"
+```
+
+To query the tables:
 
 ```sh
 docker compose exec postgres psql -U yields -c "SELECT * FROM serving.crop_validation"

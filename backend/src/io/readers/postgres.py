@@ -54,8 +54,8 @@ class PostgresReader:
                     "row_factory": rows.dict_row,
                     "connect_timeout": _TIMEOUT_S,
                     "options": _OPTIONS,
-                    # The pipeline drops and creates the tables: plans must not
-                    # be reused.
+                    # A migration may change the tables while the backend runs:
+                    # plans must not be reused.
                     "prepare_threshold": None,
                 },
             )

@@ -1,4 +1,4 @@
-"""The load into Postgres. Uses a schema of its own, not the published one."""
+"""The load into Postgres. Uses a copy of the tables, not the published ones."""
 
 from collections.abc import Iterator
 import dataclasses
@@ -6,6 +6,7 @@ import datetime
 import os
 
 import psycopg
+from psycopg import sql
 import pytest
 
 from src.clients import database
@@ -70,6 +71,14 @@ def _connection() -> Iterator[psycopg.Connection]:
         os.environ["DATABASE_URL"], autocommit=True
     ) as connection:
         connection.execute(_DROP)
+        connection.execute("CREATE SCHEMA serving_test")
+        for table in dataclasses.fields(serving.ServingDataset):
+            connection.execute(
+                sql.SQL(
+                    "CREATE TABLE serving_test.{0} "
+                    "(LIKE serving.{0} INCLUDING ALL)"
+                ).format(sql.Identifier(table.name))
+            )
         yield connection
         connection.execute(_DROP)
 
@@ -96,8 +105,8 @@ def test_a_failed_load_keeps_the_previous_data(
     target.replace(_dataset("A"))
     broken = dataclasses.replace(
         _dataset("B"),
-        monthly_rainfall=[serving.MonthlyRainfall("99999", 1, 80)],
+        monthly_rainfall=[serving.MonthlyRainfall("05001", 13, 80)],
     )
-    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+    with pytest.raises(psycopg.errors.CheckViolation):
         target.replace(broken)
     assert _names(connection) == [("A",)]

@@ -12,10 +12,12 @@ RUN apt-get update \
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY data/requirements.txt /requirements/data.txt
 COPY backend/requirements.txt /requirements/backend.txt
+COPY database/requirements.txt /requirements/database.txt
 COPY tools/requirements.txt /requirements/tools.txt
 RUN pip install --no-cache-dir \
     -r /requirements/data.txt \
     -r /requirements/backend.txt \
+    -r /requirements/database.txt \
     -r /requirements/tools.txt
 COPY --from=node /node/node_modules /repo/frontend/node_modules
 ENV PYTHONUTF8=1 \

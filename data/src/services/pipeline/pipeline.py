@@ -30,7 +30,6 @@ _NOT_ANALYSIS = (
     "clients",
     "main.py",
     "io/schemas/serving.py",
-    "io/schemas/serving.sql",
     "services/pipeline",
     "services/publishing",
 )

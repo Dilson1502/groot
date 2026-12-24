@@ -104,12 +104,15 @@ main() {
   check "Python format" ruff format --check .
   check "Python style" ruff check .
   check "Python docstrings" \
-    python tools/check_docstrings.py data/src backend/src tools
+    python tools/check_docstrings.py data/src backend/src database/migrations tools
   local part
   for part in data backend; do
     check "Python types: ${part}" in_folder "${part}" \
       mypy --config-file "${CONFIG}" --cache-dir "/tmp/mypy/${part}" src tests
   done
+  check "Python types: database" in_folder database \
+    mypy --config-file "${CONFIG}" --cache-dir /tmp/mypy/database \
+    migrations tests
   check "Python types: tools" \
     mypy --cache-dir /tmp/mypy/tools tools/*.py
   check "shell format" shfmt -i 2 -ci -d "${SHELL_FILES[@]}"
@@ -122,6 +125,7 @@ main() {
     node "${NODE_TOOLS}/typescript/bin/tsc"
   check "tests: data" in_folder data pytest -q tests
   check "tests: backend" in_folder backend pytest -q tests
+  check "tests: database" in_folder database pytest -q tests
   check "tests: frontend" in_folder frontend node --test tests/app.test.mjs
 
   report

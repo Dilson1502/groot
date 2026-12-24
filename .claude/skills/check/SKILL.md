@@ -29,11 +29,12 @@ description: Verify a change in this repository before a commit. Use after editi
    A refactor must leave every table equal. If a change of method altered them,
    say which figures and conclusions changed.
 
-4. If the database, the backend or the pipeline changed, run the tests that need
+4. If the migrations, the backend or the pipeline changed, run the tests that need
    the database:
 
    ```sh
    docker compose run --rm data pytest -q tests
+   docker compose run --rm --build migrations pytest -q tests
    docker compose run --rm --no-deps --build backend pytest -q tests
    ```
 
