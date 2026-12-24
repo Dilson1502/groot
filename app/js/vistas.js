@@ -44,10 +44,10 @@ function veredictoConZona(analisis, meta) {
         `lo habitual ha sido entre ${numero(zona.todo.rango[0], 2)} y ` +
         `${toneladas(zona.todo.rango[1])}. El promedio nacional es ` +
         `${toneladas(zona.todo.nacional)}.`),
-    h('div', {class: 'tabla-ancha'}, tabla(
-        ['Periodo', 'Zona', 'Promedio', 'Rango', 'País'],
+    h('div', {class: 'tabla-ancha tabla-justa'}, tabla(
+        ['En t/ha', 'Zona', 'Promedio', 'Rango', 'País'],
         PERIODOS.filter((p) => zona[p]).map((p) => [
-          NOMBRE_PERIODO[p], zona[p].clase, toneladas(zona[p].media),
+          NOMBRE_PERIODO[p], zona[p].clase, numero(zona[p].media, 2),
           `${numero(zona[p].rango[0], 2)} a ${numero(zona[p].rango[1], 2)}`,
           numero(zona[p].nacional, 2)]))),
   ];

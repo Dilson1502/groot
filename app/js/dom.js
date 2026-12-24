@@ -45,5 +45,6 @@ export function s(etiqueta, atributos = {}, ...hijos) {
 export function numero(valor, decimales = 0) {
   return valor.toLocaleString('es-CO', {
     minimumFractionDigits: decimales, maximumFractionDigits: decimales,
+    signDisplay: 'negative',  // Evita «-0,00».
   });
 }

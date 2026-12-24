@@ -130,6 +130,9 @@ th, td {
 thead th { color: var(--tinta-suave); font-size: 0.9rem; }
 tbody th { font-weight: 600; white-space: nowrap; }
 
+/* Cinco columnas que deben caber a 390 px sin partir las cifras. */
+.tabla-justa th, .tabla-justa td { white-space: nowrap; padding-right: 0.85rem; }
+
 .aptitud { list-style: none; margin: 0 0 0.75rem; padding: 0; }
 .aptitud li {
   display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 4rem; gap: 0.6rem;
