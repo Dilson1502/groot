@@ -1,0 +1,7 @@
+mypy==2.5.0
+pandas-stubs==3.1.2.261202
+ruff==0.17.8
+shellcheck-py==0.12.0.1
+shfmt-py==4.3.0
+types-openpyxl==3.1.5.20261223
+types-requests==2.33.0.20261030

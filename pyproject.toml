@@ -1,0 +1,64 @@
+# Style and type rules of the Python code: the Google Python Style Guide.
+
+[tool.ruff]
+line-length = 80
+target-version = "py313"
+preview = true
+extend-exclude = ["data/storage"]
+
+[tool.ruff.lint]
+explicit-preview-rules = true
+select = [
+    "ANN", # Every argument and return has a type.
+    "B",
+    "C4",
+    "D", # Docstrings, with the Google convention.
+    "DOC102", # Documented arguments that do not exist.
+    "DOC201", # Undocumented returns.
+    "DOC402", # Undocumented yields.
+    "E",
+    "F",
+    "I",
+    "N", # Names.
+    "PL",
+    "PTH",
+    "RUF",
+    "SIM",
+    "UP",
+    "W",
+]
+ignore = [
+    "D107", # Not needed: `tools/check_docstrings.py` is stricter.
+    "PLR0913",
+    "PLR0917",
+    "PLR2004",
+    "PLR6301",
+    "RUF001", # "×", "–" and the like are correct in texts.
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+# Google: import modules, one per line, sorted by full path.
+force-single-line = true
+force-sort-within-sections = true
+known-first-party = ["src"]
+
+[tool.ruff.lint.per-file-ignores]
+# As the guide allows, tests need types but not docstrings.
+"**/tests/*" = ["D", "DOC", "PLR"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+# The numeric libraries return Any in many functions.
+warn_return_any = false
+
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["joblib.*", "lightgbm.*", "linearmodels.*", "rasterio.*", "scipy.*", "sklearn.*"]
+ignore_missing_imports = true

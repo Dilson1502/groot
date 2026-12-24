@@ -1,0 +1,7 @@
+# Context of tools/Dockerfile: only the lists of packages.
+*
+!backend/requirements.txt
+!data/requirements.txt
+!frontend/package.json
+!frontend/package-lock.json
+!tools/requirements.txt

@@ -225,7 +225,9 @@ __marimo__/
 # Project: raw data can be downloaded again.
 /data/storage/
 /data/logs/
+/frontend/node_modules/
 
 # Some machines ignore *.txt globally.
 !/data/requirements.txt
 !/backend/requirements.txt
+!/tools/requirements.txt
