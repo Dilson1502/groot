@@ -1,0 +1,118 @@
+"""Question 2: which other open data help beyond the history?"""
+
+import pandas as pd
+
+from src.config import settings
+from src.io.schemas import modeling
+from src.modeling.evaluation import evaluator
+from src.modeling.evaluation import schemes
+from src.modeling.models import base as model_base
+from src.modeling.models import baselines
+from src.modeling.models import learners
+from src.services.experiments import base
+from src.transforms.eva import national
+from src.transforms.features import modeling_table as blocks
+
+_BLOCK_NAMES = {
+    blocks.ENSO: "ENSO (ONI)", blocks.CHIRPS: "CHIRPS rainfall",
+    blocks.SUITABILITY: "UPRA suitability", blocks.SOILS: "Agrosavia soils",
+    blocks.COCA: "coca", blocks.CREDIT: "FINAGRO credit", blocks.PRICES: "prices",
+    blocks.TECHNOLOGY: "coffee plantation technology",
+    blocks.CLIMATOLOGY: "mean climate of the site",
+}
+_LEARNERS = {"ridge": learners.Ridge, "lgbm": learners.Lgbm}
+_WITHOUT = "history"
+RULE = "rule"
+
+
+class OtherOpenData:
+    """Adds each block separately to the history and measures the change in future years."""
+
+    name = "other open data"
+    tables = ("other_data",)
+
+    def run(self, context: modeling.ExperimentContext) -> dict[str, pd.DataFrame]:
+        rows = []
+        for crop, table in context.tables.items():
+            available = [name for key, name in _BLOCK_NAMES.items() if key in table.blocks]
+            for model, create in _LEARNERS.items():
+                wide = evaluator.by_model(evaluator.predict(
+                    table.rows, schemes.FutureYears(), self._models(table, create)))
+                subsets = base.year_subsets(wide, context.adjusted_years[crop])
+                for subset, part in subsets.items():
+                    rows += [
+                        {"crop": crop, "subset": subset, "model": model, "block": name,
+                         **base.contribution_row(part, _WITHOUT, name)}
+                        for name in available]
+        return {"other_data": pd.DataFrame(rows)}
+
+    @staticmethod
+    def _models(table: modeling.ModelingTable, create) -> list[model_base.ModelSpec]:
+        return [model_base.ModelSpec(_WITHOUT, create, table.columns(blocks.HISTORY))] + [
+            model_base.ModelSpec(name, create, table.columns(blocks.HISTORY, key))
+            for key, name in _BLOCK_NAMES.items() if key in table.blocks]
+
+
+FEDERATION_FULL_YEAR = "+ full-year Federation production"
+_FEDERATION_PARTIAL = "+ January-September Federation production"
+_CLIMATE = "+ climate"
+_FEDERATION_AND_CLIMATE = "+ full-year Federation production and climate"
+# First year in which the EVA total matches the Federation's.
+_FIRST_MATCHING_YEAR = 2013
+
+
+class NationalProduction:
+    """Corrects the municipal yield with the national coffee production."""
+
+    name = "Federation production"
+    tables = ("federation_contribution",)
+
+    def run(self, context: modeling.ExperimentContext) -> dict[str, pd.DataFrame]:
+        table = context.tables[settings.COFFEE]
+        rows = table.rows.copy()
+        for suffix, month in (("full", 12), ("partial", 9)):
+            change = national.expected_change(
+                context.eva_national_t, context.federation_monthly_t, _FIRST_MATCHING_YEAR,
+                month)
+            rows[f"change_{suffix}"] = rows["year"].map(change)
+            rows[f"lag1_{suffix}"] = rows["lag1"] * rows[f"change_{suffix}"]
+        scheme = schemes.FutureYears(first=_FIRST_MATCHING_YEAR + 1)
+        output = []
+        for model, specs in self._models(table).items():
+            wide = evaluator.by_model(evaluator.predict(rows, scheme, specs))
+            subsets = self._subsets(wide, context.adjusted_years[settings.COFFEE])
+            for subset, part in subsets.items():
+                output += [
+                    {"subset": subset, "model": model, "block": spec.name,
+                     **base.contribution_row(part, _WITHOUT, spec.name)}
+                    for spec in specs[1:]]
+        return {"federation_contribution": pd.DataFrame(output)}
+
+    @staticmethod
+    def _subsets(wide: pd.DataFrame, adjusted: tuple[int, ...]) -> dict[str, pd.DataFrame]:
+        subsets = base.year_subsets(wide, adjusted)
+        year = wide.index.get_level_values("year")
+        everything = subsets.pop(base.ALL)
+        return {**subsets, f"{base.ALL} {year.min()}-{year.max()}": everything}
+
+    @staticmethod
+    def _models(table: modeling.ModelingTable) -> dict[str, list[model_base.ModelSpec]]:
+        def rule(name: str, column: str) -> model_base.ModelSpec:
+            return model_base.ModelSpec(
+                name, lambda: baselines.ColumnBaseline(column), (column,))
+
+        history = table.columns(blocks.HISTORY)
+        climate = table.columns(blocks.CLIMATE)
+        full, partial = ("change_full", "lag1_full"), ("change_partial", "lag1_partial")
+        models = {RULE: [
+            rule(_WITHOUT, "lag1"), rule(FEDERATION_FULL_YEAR, "lag1_full"),
+            rule(_FEDERATION_PARTIAL, "lag1_partial")]}
+        for name, create in _LEARNERS.items():
+            models[name] = [
+                model_base.ModelSpec(_WITHOUT, create, history),
+                model_base.ModelSpec(FEDERATION_FULL_YEAR, create, history + full),
+                model_base.ModelSpec(_FEDERATION_PARTIAL, create, history + partial),
+                model_base.ModelSpec(_CLIMATE, create, history + climate),
+                model_base.ModelSpec(
+                    _FEDERATION_AND_CLIMATE, create, history + full + climate)]
+        return models

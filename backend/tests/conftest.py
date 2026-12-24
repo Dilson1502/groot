@@ -1,0 +1,75 @@
+"""Small dataset shared by the tests."""
+
+import datetime
+
+import pytest
+from fastapi import testclient
+
+from src.api import application
+from src.io.schemas import dataset
+
+_SQUARE = (((-80, -5), (-66, -5), (-66, 13), (-80, 13), (-80, -5)),)
+_ACCURACY = {"r2": -0.1, "spearman": 0.4, "spearman_ci_low": 0.2, "spearman_ci_high": 0.5}
+
+
+def _municipality(i):
+    """Ten municipalities in a row towards the north, with growing relative yields."""
+    record = dataset.CropRecord(
+        history=(dataset.YearRecord(2019, None, None, "no_harvest"),
+                 dataset.YearRecord(2020, 1.0, 10, "")),
+        quality="insufficient",
+        relative_yield={"old": 0.8, "new": 1.2, "all": 0.5 + i * 0.1}, suitability_pct=None)
+    return dataset.Municipality(
+        code=f"0500{i}", name=f"M{i}", department="X",
+        location=dataset.Point(5 + i * 0.05, -75), elevation_m=1500 + i,
+        monthly_rainfall_mm=(100,) * 12, warming_c_per_decade=0.24, crops={"coffee": record})
+
+
+def _dataset(supported):
+    validation = dataset.CropValidation(
+        zone_supported=supported, level_supported=False, held_out_municipality=_ACCURACY,
+        held_out_department=_ACCURACY, climate_contribution={"delta_r2": 0.0},
+        national_yield={"old": 1, "new": 1.1, "all": 1},
+        tercile_cuts={p: (0.9, 1) for p in ("old", "new", "all")})
+    return dataset.Dataset(
+        municipalities=tuple(map(_municipality, range(10))),
+        metadata=dataset.Metadata(
+            crops={"coffee": validation}, neighbors=10, max_distance_km=30,
+            lapse_rate_c_per_km=6, trend_years=25, first_climate_year=1991, first_year=2007,
+            last_year=2025, last_year_old_series=2018,
+            sources=(dataset.SourceInfo("eva_old", "https://x", "2026-01-01"),),
+            outline=_SQUARE))
+
+
+class FakeSource:
+    """Source in memory that counts its full reads."""
+
+    def __init__(self):
+        self.available = True
+        self.reads = 0
+        self.publish(supported=True)
+
+    def publish(self, supported):
+        """Publishes a new dataset, as the pipeline does."""
+        self._content = _dataset(supported)
+        self._version = datetime.datetime.now()
+
+    def version(self):
+        if not self.available:
+            raise dataset.DatasetUnavailableError("down")
+        return self._version
+
+    def read(self):
+        self.reads += 1
+        return self.version(), self._content
+
+
+@pytest.fixture(name="source")
+def _source():
+    return FakeSource()
+
+
+@pytest.fixture(name="client")
+def _client(source):
+    return testclient.TestClient(
+        application.create_app(source), raise_server_exceptions=False)

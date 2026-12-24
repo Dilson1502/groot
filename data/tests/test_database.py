@@ -1,0 +1,62 @@
+"""The load into Postgres. Uses a schema of its own, not the published one."""
+
+import dataclasses
+import datetime
+import os
+
+import psycopg
+import pytest
+
+from src.clients import database
+from src.io.schemas import serving
+
+_SCHEMA = "serving_test"
+
+pytestmark = pytest.mark.skipif(
+    "DATABASE_URL" not in os.environ, reason="there is no database")
+
+
+def _dataset(name="A"):
+    return serving.ServingDataset(
+        municipalities=[serving.Municipality("05001", name, "X", 6.2, -75.5, None, 0.2)],
+        monthly_rainfall=[serving.MonthlyRainfall("05001", 1, 80)],
+        crop_records=[serving.CropRecord("05001", "coffee", "good", 1, 2, 3, 4, 90)],
+        yearly_yields=[serving.YearlyYield("05001", "coffee", 2020, None, None, "no_harvest")],
+        relative_yields=[serving.RelativeYield("05001", "coffee", "old", 1.1)],
+        crop_validation=[
+            serving.CropValidation("coffee", True, False, 0.3, 0.2, -0.1, -0.2, 0.1)],
+        location_accuracy=[serving.LocationAccuracy("coffee", "department", *[0.1] * 9)],
+        crop_periods=[serving.CropPeriod("coffee", "old", 1, 0.9, 1.1)],
+        sources=[serving.Source(0, "eva", "https://x", datetime.date(2026, 1, 1))],
+        publication=[serving.Publication(10, 30, 6, 25, 1991, 2007, 2025, 2018, "[]")])
+
+
+@pytest.fixture(name="connection")
+def _connection():
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as connection:
+        connection.execute(f"DROP SCHEMA IF EXISTS {_SCHEMA} CASCADE")
+        yield connection
+        connection.execute(f"DROP SCHEMA IF EXISTS {_SCHEMA} CASCADE")
+
+
+def _names(connection):
+    return connection.execute(f"SELECT name FROM {_SCHEMA}.municipalities").fetchall()
+
+
+def test_replaces_the_previous_data(connection):
+    target = database.ServingDatabase(os.environ["DATABASE_URL"], _SCHEMA)
+    assert not target.exists()
+    target.replace(_dataset("A"))
+    target.replace(_dataset("B"))
+    assert target.exists()
+    assert _names(connection) == [("B",)]
+
+
+def test_a_failed_load_keeps_the_previous_data(connection):
+    target = database.ServingDatabase(os.environ["DATABASE_URL"], _SCHEMA)
+    target.replace(_dataset("A"))
+    broken = dataclasses.replace(
+        _dataset("B"), monthly_rainfall=[serving.MonthlyRainfall("99999", 1, 80)])
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        target.replace(broken)
+    assert _names(connection) == [("A",)]

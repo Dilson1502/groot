@@ -1,0 +1,64 @@
+"""Tests of the API from the outside."""
+
+import pytest
+
+
+def _assess(client, lat, lon, crop="coffee"):
+    return client.get("/api/v1/assessment", params={"lat": lat, "lon": lon, "crop": crop})
+
+
+def test_classifies_a_zone_in_every_period(client):
+    body = _assess(client, 5.2, -75).json()
+    assert body["status"] == "classified"
+    assert {p: z["yield_class"] for p, z in body["zone"].items()} == {
+        "old": "low", "new": "high", "all": "medium"}
+    assert body["zone"]["new"]["mean_t_ha"] == pytest.approx(1.32)
+    assert body["neighbor_elevation"] == {"min_m": 1500, "max_m": 1509}
+    assert body["crop_record"]["history"][0]["flag"] == "no_harvest"
+
+
+def test_does_not_classify_far_from_the_data(client):
+    body = _assess(client, 0, -70).json()
+    assert body["status"] == "too_far"
+    assert body["zone"] is None
+
+
+def test_does_not_classify_without_support_and_reloads_new_data(client, source):
+    assert _assess(client, 5.2, -75).json()["status"] == "classified"
+    _assess(client, 5.2, -75)
+    assert source.reads == 1
+    source.publish(supported=False)
+    body = _assess(client, 5.2, -75).json()
+    assert body["status"] == "not_supported"
+    assert body["zone"] is None
+
+
+@pytest.mark.parametrize("lat, lon, code, suggestion", [
+    (-75, 5.2, "swapped_coordinates", {"lat": 5.2, "lon": -75}),
+    (5.2, 75, "positive_longitude", {"lat": 5.2, "lon": -75}),
+    (48, 2, "outside_colombia", None), (365.2, -75, "outside_colombia", None)])
+def test_explains_rejected_sites(client, lat, lon, code, suggestion):
+    response = _assess(client, lat, lon)
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "invalid_site", "code": code, "suggestion": suggestion}
+
+
+@pytest.mark.parametrize("params", [
+    {"lat": "x", "lon": -75, "crop": "coffee"}, {"lat": "nan", "lon": -75, "crop": "coffee"},
+    {"lat": 5, "lon": -75, "crop": "tea"}, {"lat": 5, "lon": -75}])
+def test_rejects_malformed_queries(client, params):
+    assert client.get("/api/v1/assessment", params=params).status_code == 422
+
+
+def test_lists_and_metadata(client):
+    first = client.get("/api/v1/municipalities").json()[0]
+    assert first == {"code": "05000", "name": "M0", "department": "X", "lat": 5.0, "lon": -75,
+                     "crops": ["coffee"]}
+    assert client.get("/api/v1/metadata").json()["last_year"] == 2025
+
+
+def test_answers_503_without_data(client, source):
+    assert client.get("/api/v1/health").json() == {"status": "ok"}
+    source.available = False
+    assert client.get("/api/v1/health").status_code == 503

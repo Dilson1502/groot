@@ -1,0 +1,151 @@
+"""Rows of the database that the backend reads.
+
+Each dataclass is a table of `serving.sql` and its fields are the columns, in order.
+"""
+
+import dataclasses
+import datetime
+
+
+@dataclasses.dataclass(frozen=True)
+class Municipality:
+    """Fixed attributes and temperature trend. `code` is the official five-digit one."""
+
+    code: str
+    name: str
+    department: str
+    lat: float
+    lon: float
+    elevation_m: int | None
+    warming_c_per_decade: float | None
+
+
+@dataclasses.dataclass(frozen=True)
+class MonthlyRainfall:
+    """Mean rainfall of a calendar month."""
+
+    code: str
+    month: int
+    rainfall_mm: int
+
+
+@dataclasses.dataclass(frozen=True)
+class CropRecord:
+    """A crop in a municipality: reliability of its history and official suitability."""
+
+    code: str
+    crop: str
+    quality: str
+    suitability_high_pct: float | None
+    suitability_medium_pct: float | None
+    suitability_low_pct: float | None
+    suitability_unsuitable_pct: float | None
+    suitability_excluded_pct: float | None
+
+
+@dataclasses.dataclass(frozen=True)
+class YearlyYield:
+    """Yield of one year. Discarded records have a flag and no values."""
+
+    code: str
+    crop: str
+    year: int
+    yield_t_ha: float | None
+    harvested_ha: int | None
+    flag: str
+
+
+@dataclasses.dataclass(frozen=True)
+class RelativeYield:
+    """Mean yield of a municipality against the national one in a period."""
+
+    code: str
+    crop: str
+    period: str
+    value: float
+
+
+@dataclasses.dataclass(frozen=True)
+class CropValidation:
+    """What the validation supports for a crop, and what climate adds."""
+
+    crop: str
+    zone_supported: bool
+    level_supported: bool
+    r2_without: float
+    r2_with: float
+    delta_r2: float
+    ci_low: float
+    ci_high: float
+
+
+@dataclasses.dataclass(frozen=True)
+class LocationAccuracy:
+    """Accuracy of the neighbors in places not seen in training."""
+
+    crop: str
+    held_out: str
+    r2: float
+    r2_ci_low: float
+    r2_ci_high: float
+    spearman: float
+    spearman_ci_low: float
+    spearman_ci_high: float
+    low_tercile: float
+    high_tercile: float
+    pct_high_correct: float
+
+
+@dataclasses.dataclass(frozen=True)
+class CropPeriod:
+    """National yield and cuts between low, medium and high zones in a period."""
+
+    crop: str
+    period: str
+    national_yield_t_ha: float
+    low_cut: float
+    high_cut: float
+
+
+@dataclasses.dataclass(frozen=True)
+class Source:
+    """External source and the date of its last download."""
+
+    position: int
+    id: str
+    url: str
+    downloaded_on: datetime.date
+
+
+@dataclasses.dataclass(frozen=True)
+class Publication:
+    """Single row with the parameters shared by every query.
+
+    `outline` has the rings of the country as JSON text. The database adds the time.
+    """
+
+    neighbors: int
+    max_distance_km: float
+    lapse_rate_c_per_km: float
+    trend_years: int
+    first_climate_year: int
+    first_year: int
+    last_year: int
+    last_year_old_series: int
+    outline: str
+
+
+@dataclasses.dataclass(frozen=True)
+class ServingDataset:
+    """Every table. The field names are the table names, in loading order."""
+
+    municipalities: list[Municipality]
+    monthly_rainfall: list[MonthlyRainfall]
+    crop_records: list[CropRecord]
+    yearly_yields: list[YearlyYield]
+    relative_yields: list[RelativeYield]
+    crop_validation: list[CropValidation]
+    location_accuracy: list[LocationAccuracy]
+    crop_periods: list[CropPeriod]
+    sources: list[Source]
+    publication: list[Publication]

@@ -1,89 +1,122 @@
-# Rendimiento de café y cacao en Colombia
+# Coffee and cocoa yields in Colombia
 
-Proyecto reproducible que estudia el rendimiento municipal de café y cacao con datos abiertos:
-cuánto aporta el clima, qué otros datos ayudan y si la ubicación sirve para elegir dónde sembrar.
-Las respuestas están en [RESULTADOS.md](RESULTADOS.md) y las decisiones tomadas, en
-[DECISIONES.md](DECISIONES.md).
+Reproducible project that studies the municipal yield of coffee and cocoa with open data: how much
+climate adds, which other data help, and whether location helps to choose where to sow. The answers
+are in [RESULTADOS.md](RESULTADOS.md) (in Spanish) and the choices made, in
+[DECISIONS.md](DECISIONS.md).
 
-## Uso
+## Usage
 
-Solo hace falta Docker. Levantar todo (descarga, análisis y app en http://localhost:8080):
+Only Docker is needed. Start everything (downloads, analysis and app at http://localhost:8080):
 
 ```sh
 docker compose up --build
 ```
 
-Abrir solo la app, con los datos ya generados:
+Open only the app, with data that are already generated:
 
 ```sh
-docker compose up -d --build --no-deps frontend
+docker compose up -d --build --no-deps postgres backend frontend
 ```
 
-Detener:
+Stop:
 
 ```sh
 docker compose down
 ```
 
-La primera vez descarga unos 2 GB. Las siguientes, salta las fases hechas. Para repetir todo el
-análisis sin volver a descargar, define `FORZAR=1` antes de levantar:
+Data flow: `data` (pipeline) → Postgres → `backend` (FastAPI) → `frontend`. The first run downloads
+about 2 GB. Later runs skip the finished stages. To repeat the whole
+analysis without downloading again, set `FORCE=1`:
 
 ```powershell
-$env:FORZAR=1; docker compose up --build; Remove-Item Env:FORZAR
+$env:FORCE=1; docker compose up --build; Remove-Item Env:FORCE
 ```
 
-## Actualizar cada mes
+## Monthly update
 
 ```powershell
-$env:ACTUALIZAR=1; docker compose up --build; Remove-Item Env:ACTUALIZAR
+$env:REFRESH=1; docker compose up --build; Remove-Item Env:REFRESH
 ```
 
-`up` detiene la app hasta que termina el análisis. Si ya está abierta y prefieres que siga
-disponible, usa `docker compose run --rm --build analisis` en lugar de `docker compose up --build`.
+`up` stops the app until the analysis ends. If it is already open and should stay available, use
+`docker compose run --rm --build data` instead of `docker compose up --build`: the backend loads the
+new data on its own.
 
-Con `ACTUALIZAR=1` el pipeline hace esto, sin tocar el código:
+With `REFRESH=1` the pipeline does the following, without code changes:
 
-1. Vuelve a pedir las fuentes que publican versiones nuevas: EVA, Federación, ONI, precios,
-   crédito, coca, suelos, aptitud, calendario y municipios. Si una falla o llega recortada,
-   conserva la copia anterior, y el informe lo dice.
-2. Toma como año final el último que las EVA tengan completo. Si aparece un año nuevo, descarga su
-   clima y lo añade a las pruebas.
-3. Si cambió algún dato, repite la limpieza y la auditoría, entrena de nuevo los modelos y rehace
-   las tablas. Si no cambió ninguno, salta el análisis y solo renueva las fechas.
-4. Reescribe los datos de la app y `RESULTADOS.md`.
+1. Requests again the sources that publish new versions: yields (EVA), Coffee Federation, ONI,
+   prices, credit, coca, soils, suitability, harvest calendar and municipalities. When one fails or
+   arrives truncated, the previous copy is kept and the report says so.
+2. Takes as final year the last one that the EVA have complete. A new year triggers the download of
+   its climate and is added to the tests.
+3. If any data changed, repeats the cleaning and the audit, trains the models again and rebuilds the
+   tables. If nothing changed, skips the analysis and only updates the dates.
+4. Loads the processed data into Postgres and rewrites `RESULTADOS.md`.
 
-Las EVA se publican una vez al año, así que la mayoría de los meses solo cambian los datos
-nacionales y los modelos dan resultados iguales o muy parecidos.
+The EVA are published once a year, so in most months only the national data change and the results
+are equal or very similar. Models are trained on every run, with the seed and hyperparameters fixed
+in the code. There are no stored models or manual steps.
 
-Los modelos se entrenan en cada corrida con semilla e hiperparámetros fijos en el código
-(`modelos/aprendizaje.py`). No hay modelos guardados ni pasos manuales.
+## Structure
 
-## Avance y estructura
-
-El avance se escribe en `logs/analisis.log`.
-
-| Carpeta | Contenido |
+| Folder | Role |
 |---|---|
-| `src/rendimiento/descarga` | Una clase por fuente y un descargador reanudable |
-| `src/rendimiento/datos` | Lectura y limpieza; variables de historial, clima y contexto |
-| `src/rendimiento/modelos` | Líneas base, ridge, LightGBM, panel y vecinos, con una misma interfaz |
-| `src/rendimiento/validacion` | Esquemas de validación, métricas e intervalos |
-| `src/rendimiento/experimentos` | Un módulo por pregunta |
-| `src/rendimiento/informes` | Datos de la app y `RESULTADOS.md` |
-| `src/rendimiento/fases.py` | Ejecuta las fases y salta las hechas |
-| `app/` | Sitio estático en HTML, CSS y JavaScript, sin compilación |
-| `resultados/` | Tablas CSV y Parquet |
+| `data/` | Pipeline: downloads, cleaning, models, result tables, report and load into Postgres |
+| `backend/` | API (FastAPI) that reads Postgres and assesses a site |
+| `frontend/` | Static site (HTML, CSS and JavaScript, no build step), served by nginx |
+| `resultados/` | Delivered tables, CSV and Parquet |
 
-Para añadir una fuente, crea una clase con `tareas()` y agrégala a `catalogo()`. Para añadir un
-modelo, implementa `ajustar` y `predecir`. Para añadir un experimento, implementa `ejecutar` y
-agrégalo a `EXPERIMENTOS`.
+Each of the first three has its own `Dockerfile`, `src/` and `tests/`, and `docker-compose.yml` joins
+them. `src/` is split by responsibility:
 
-## Pruebas
+| Layer | `data/src` | `backend/src` |
+|---|---|---|
+| `config` | Paths and constants | Environment settings |
+| `io` | Dataclasses and database tables (`schemas`), `readers` and `writers` | Dataclasses and Postgres reader |
+| `clients` | HTTP client, downloader, one class per source and Postgres | |
+| `transforms` | Business logic without input or output: `eva`, `climate`, `features`, `location` | Distances, zones and warming |
+| `modeling` | `models` with a common interface, and `evaluation` | |
+| `services` | Ingestion, preparation, `experiments`, `publishing` and `pipeline` | Dataset store, site validation and assessment |
+| `api` | | HTTP routes |
+
+`frontend/src` has `clients` (backend), `components` (views, charts and map), `services` (logic
+without DOM), `i18n` (every text of the page) and `styles`.
+
+The code is in English. The delivered tables, the report and the page are in Spanish: the table
+names are defined only in `data/src/io/schemas/output_contract.py`, and the page texts, in
+`frontend/src/i18n/es.js`.
+
+To add a source, write a class with `tasks()` and list it in `clients/sources/catalog.py`. To add a
+model, implement `fit` and `predict`. To add an experiment, implement `run` and list it in
+`EXPERIMENTS` (`services/pipeline/pipeline.py`).
+
+## Tests
 
 ```sh
-docker compose run --rm --no-deps analisis pytest -q tests
+docker compose run --rm data pytest -q tests
 ```
 
 ```sh
-node --test tests/app/app.test.mjs
+docker compose run --rm --no-deps backend pytest -q tests
 ```
+
+```sh
+node --test frontend/tests/app.test.mjs
+```
+
+The ones that need the database are skipped when `DATABASE_URL` is not set.
+
+The pipeline writes its progress to `data/logs/pipeline.log`.
+
+## Database
+
+The tables are defined in `data/src/io/schemas/serving.sql`. To query them:
+
+```sh
+docker compose exec postgres psql -U yields -c "SELECT * FROM serving.crop_validation"
+```
+
+The data stay in the `postgres-data` volume, and `docker compose down` keeps it. If the volume is
+deleted (`docker compose down -v`), the next `docker compose up` loads it again without repeating
+the analysis.

@@ -222,12 +222,10 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Proyecto: los crudos se vuelven a descargar
-/datos/
-.dockerignore.tmp
+# Project: raw data can be downloaded again.
+/data/storage/
+/data/logs/
 
-/logs/*
-!/logs/.gitkeep
-
-# El .gitignore global de este equipo ignora *.txt.
-!/requirements.txt
+# Some machines ignore *.txt globally.
+!/data/requirements.txt
+!/backend/requirements.txt

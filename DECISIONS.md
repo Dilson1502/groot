@@ -1,0 +1,74 @@
+# Decisions
+
+What had to be chosen and why. When in doubt, the most conservative option was taken.
+
+## Data
+
+- **Coffee without unit conversion.** One series says "green" and the other "parchment", but since
+  2013 the EVA total is between 95 % and 105 % of the Federation's total in green coffee.
+- **Records multiplied by ~10.** A record is discarded when it is 6 to 15 times the same municipality
+  in both the previous and the next year, and at least 5 municipalities of the department jump in the
+  same year. It only happens in coffee, Cundinamarca 2008.
+- **Possible errors by a factor of 5.** In 2020, several coffee municipalities have about a fifth of
+  their usual yield. It cannot be proved to be an error: they are kept and listed in
+  `resultados/valores_atipicos.csv`.
+- **Uniform adjustment.** A year is flagged when at least 30 % of the municipalities change by the
+  same factor (±1 %) and that factor is not 1. When it is 1, they are copies and are counted apart.
+- **Harvest calendar.** It only exists for 2023-2025. Its average is applied to every year;
+  departments without a calendar use the national average.
+- **Coordinates.** Climate and elevation are those of the municipal seat, not of the plots.
+
+## Models
+
+- **Same rows for every model.** Only records with data for the previous year are evaluated.
+- **Hyperparameters** were set and stored in Git before the first run.
+- **Panel with 9 variables** (rainfall, temperature and radiation in three phases). The 21 would be
+  redundant with so few years.
+- **Placebo:** whole years are shuffled, the same for every municipality. This keeps the spatial
+  structure of the climate and only breaks its link with the year.
+- **National production.** It uses the Federation's production of the year and the EVA total of the
+  previous one. To train with years before 2014, when the sources differ in level, it uses the yearly
+  change of the Federation itself.
+- **Location intervals** resample departments, because nearby municipalities are alike.
+
+## App
+
+- **The rule to show a zone changed after seeing results.** The original one, stored in the first
+  commit, required order (Spearman interval above zero) and level (R² above zero) when training with
+  2007-2018 and evaluating in 2019-2025. Coffee meets the first and not the second. Since the app
+  only classifies as low, medium or high, it now requires only the order, and warns that the tons
+  describe what was observed and do not predict a harvest. With the original rule no class would be
+  shown, for coffee or for cocoa.
+- **Municipality of some coordinates:** the one with the nearest seat, because the app does not
+  include municipal borders. Near a border it may be another one, and the app says so.
+- **Expected range:** from the 10th to the 90th percentile of the ten neighboring municipalities.
+- **Simplified outline:** points less than 10 km from a municipal seat are accepted even when they
+  fall outside the outline.
+
+## Monthly update
+
+- **Final year from the data.** It is the last EVA year with at least 80 % of the records of the
+  previous one. A partly published year is ignored until it is complete.
+- **Climate only up to that year.** Later climate is not used: there is no yield to explain yet.
+- **Truncated files.** A new version below 70 % of the previous size is discarded and the previous
+  copy is kept.
+- **2007-2018 and the 2019 break are fixed**, because they mark the change of reporting system. The
+  new period grows with every published year.
+
+## Architecture
+
+- **Three parts: `data`, `backend` and `frontend`.** Each one builds from its own folder and they share
+  no files: the pipeline loads Postgres, the backend reads it and the page asks the backend.
+- **Postgres holds what the app needs:** municipalities, rainfall, yields, suitability, validation
+  results and sources. The predictions of every model (more than 700,000 rows) stay only in
+  `resultados/`, because no query of the app uses them.
+- **Full replacement in one transaction.** The dataset is small (about 41,000 rows) and a new version
+  of the EVA may correct any year, so every load creates the tables again. Readers see the old data
+  or the new, never a mix, and a failed load keeps the previous data.
+- **Backend.** Assessing a site compares it with every municipality, so the backend keeps the data in
+  memory and reads Postgres again when the pipeline publishes. Its connections are read-only.
+- **Language.** Code and documentation are in English. The names, columns and values of the delivered
+  tables stay in Spanish because the project specification fixes them, and the report and the page
+  do too because of their readers.
+- `data/requirements.txt` also includes `pytest`, to run the tests in the same image. `matplotlib`
+  and `statsmodels` are pinned as requested, although the code does not import them.

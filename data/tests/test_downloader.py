@@ -1,0 +1,127 @@
+"""Tests of the downloader, without network."""
+
+import json
+
+import pytest
+
+from src.clients import downloader
+from src.clients import http
+from src.clients.sources import climate
+from src.io import raw_files
+from src.io.schemas import downloads
+
+
+class _FakeClient:
+    """Delivers fixed content and counts the requests."""
+
+    def __init__(self, content=b"[1]", fails=False):
+        self.requests = 0
+        self._content = content
+        self._fails = fails
+
+    def get(self, url, params=(), validator=bool):
+        del params, validator
+        self.requests += 1
+        if self._fails:
+            raise http.DownloadError(url)
+        return self._content
+
+
+class _FakeSource:
+    name = "fake"
+    essential = True
+    threads = 9
+    pause_s = 0.0
+
+    def tasks(self):
+        return [downloads.DownloadTask(f"sub/{i}.json", "http://x", http.is_json)
+                for i in range(3)]
+
+
+def test_resumes_without_repeating_downloads(tmp_path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "0.json").write_bytes(b"[0]")
+    client = _FakeClient()
+    downloader.Downloader(tmp_path, client).run(_FakeSource())
+    assert client.requests == 2
+    assert (tmp_path / "sub" / "0.json").read_bytes() == b"[0]"
+
+
+def test_records_the_download_date(tmp_path):
+    downloader.Downloader(tmp_path, _FakeClient()).run(_FakeSource())
+    log = json.loads((tmp_path / raw_files.DOWNLOAD_LOG).read_text(encoding="utf-8"))
+    assert set(log) == {"sub/0.json", "sub/1.json", "sub/2.json"}
+    assert all(entry["date"] and entry["sha256"] for entry in log.values())
+
+
+def test_a_failure_stops_the_source_and_leaves_no_files(tmp_path):
+    with pytest.raises(http.DownloadError):
+        downloader.Downloader(tmp_path, _FakeClient(fails=True)).run(_FakeSource())
+    assert not list(tmp_path.glob("sub/*"))
+
+
+@pytest.mark.parametrize("content, valid", [
+    (b'[{"a": 1}]', True), (b"<html>error</html>", False), (b'{"errorCode": "x"}', False)])
+def test_is_json_rejects_service_errors(content, valid):
+    assert http.is_json(content) is valid
+
+
+class _MonthlySource(_FakeSource):
+    """One file that changes at the source and another that depends on the requested year."""
+
+    def __init__(self, end="2025"):
+        self._end = end
+
+    def tasks(self):
+        return [
+            downloads.DownloadTask("month.json", "http://x", http.is_json, refreshable=True),
+            downloads.DownloadTask(
+                "climate.json", "http://x", http.is_json, (("end", self._end),),
+                validity_params=("end",))]
+
+
+def _run(folder, content=b"[1]", fails=False, end="2025", refresh=True):
+    client = _FakeClient(content, fails)
+    runner = downloader.Downloader(folder, client, refresh)
+    runner.run(_MonthlySource(end))
+    return client, runner
+
+
+def test_refresh_only_repeats_what_changes_every_month(tmp_path):
+    _run(tmp_path)
+    assert _run(tmp_path, refresh=False)[0].requests == 0
+    assert _run(tmp_path, b"[2]")[0].requests == 1
+    assert (tmp_path / "month.json").read_bytes() == b"[2]"
+    assert (tmp_path / "climate.json").read_bytes() == b"[1]"
+
+
+def test_a_new_year_forces_a_new_climate_download(tmp_path):
+    _run(tmp_path)
+    assert _run(tmp_path, end="2026", refresh=False)[0].requests == 1
+    with pytest.raises(http.DownloadError):
+        _run(tmp_path, end="2027", fails=True, refresh=False)
+
+
+@pytest.mark.parametrize("content, fails", [(b"[]", False), (b"[1]", True)])
+def test_a_failed_or_truncated_refresh_keeps_the_copy(tmp_path, content, fails):
+    _run(tmp_path, b"[1, 2, 3, 4]")
+    _, runner = _run(tmp_path, content, fails)
+    assert (tmp_path / "month.json").read_bytes() == b"[1, 2, 3, 4]"
+    assert set(runner.stale) == {"month.json"}
+
+
+def test_the_content_version_follows_the_data_and_not_the_date(tmp_path):
+    first = _run(tmp_path)[1].version().content
+    assert _run(tmp_path)[1].version().content == first
+    assert _run(tmp_path, b"[2]")[1].version().content != first
+
+
+def test_climate_is_requested_up_to_the_last_yield_year(tmp_path):
+    rows = [{"a_o": str(y)} for y in (2025, 2026) for _ in range(10)]
+    (tmp_path / raw_files.EVA_NEW).write_text(json.dumps(rows), encoding="utf-8")
+    (tmp_path / raw_files.MUNICIPALITIES).write_text(json.dumps([{
+        "cod_mpio": "5001", "nom_mpio": "A", "dpto": "B", "latitud": "6,2",
+        "longitud": "-75,5"}]), encoding="utf-8")
+    task, = climate.NasaPower(tmp_path).tasks()
+    assert dict(task.params)["end"] == "2026"
+    assert list(climate.Chirps(tmp_path).tasks())[-1].target == "chirps/202612.tif"
