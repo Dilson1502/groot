@@ -85,7 +85,14 @@ def test_el_informe_coincide_con_los_csv():
     tablas = {r.name: _leer(r.name) for r in _RUTAS.resultados.glob("*.csv")}
     ruta_fallos = _RUTAS.crudos / descarga.ARCHIVO_FALLOS
     fallos = json.loads(ruta_fallos.read_text(encoding="utf-8"))
-    assert _RUTAS.informe.read_text(encoding="utf-8") == markdown.Informe(tablas, fallos).texto()
+    texto = _RUTAS.informe.read_text(encoding="utf-8")
+    assert texto == markdown.Informe(tablas, fallos).texto()
+    assert "nan" not in texto.split()
+    # Una cifra calculada aparte, para no depender solo del generador.
+    razon = tablas["eva_vs_fnc.csv"].set_index("anio")["EVA/FNC"]
+    antes, desde = razon[razon.index <= 2012], razon[razon.index >= 2013]
+    assert f"entre {antes.min():.2f} y {antes.max():.2f} veces" in texto
+    assert f"entre {desde.min():.2f} y {desde.max():.2f} desde 2013" in texto
 
 
 def test_la_app_coincide_con_los_csv():

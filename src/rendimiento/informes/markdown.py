@@ -24,9 +24,14 @@ def _n(valor: float, decimales: int = 2) -> str:
     return texto.lstrip("-") if float(texto) == 0 else texto
 
 
-def _con_ic(fila: pd.Series, valor: str = "delta_R2", prefijo: str = "") -> str:
-    return (f"{_n(fila[valor])} (IC 95 %: {_n(fila[f'{prefijo}ic_inf'])} a "
-            f"{_n(fila[f'{prefijo}ic_sup'])})")
+def _con_ic(fila: pd.Series, valor: str = "delta_R2", prefijo: str = "",
+            decimales: int = 3) -> str:
+    extremos = (_n(fila[f"{prefijo}{lado}"], decimales) for lado in ("ic_inf", "ic_sup"))
+    return f"{_n(fila[valor], decimales)} (IC 95 %: {' a '.join(extremos)})"
+
+
+def _con_ic_orden(fila: pd.Series) -> str:
+    return _con_ic(fila, "spearman", "spearman_", decimales=2)
 
 
 def _lectura(fila: pd.Series) -> str:
@@ -98,7 +103,16 @@ class Informe:
             f"{self._bloques_que_ayudan()} En café, corregir el dato del año anterior con la "
             f"producción nacional que publica la Federación cambia el R² de {_n(fnc['R2_sin'])} a "
             f"{_n(fnc['R2_con'])}: {_con_ic(fnc)}. Corrige el nivel del país en ese año, no "
-            "distingue unos municipios de otros.")
+            "distingue unos municipios de otros, y parte puede deberse a que las EVA se ajustan a "
+            f"esa cifra. {self._fnc_en_modelos()}")
+
+    def _fnc_en_modelos(self) -> str:
+        """Qué pasa al dar la misma producción nacional a los modelos con historial."""
+        filas = {"ridge": self._fnc("ridge"), "LightGBM": self._fnc("lgbm")}
+        demostrados = [m for m, f in filas.items() if f["ic_inf"] > 0]
+        inicio = (f"Añadida a los modelos, mejora {' y '.join(demostrados)}" if demostrados
+                  else "Añadida a los modelos no hay mejora demostrable")
+        return inicio + ": " + "; ".join(f"{m} {_con_ic(f)}" for m, f in filas.items()) + "."
 
     def _bloques_que_ayudan(self) -> str:
         """Bloques cuyo intervalo queda sobre cero con los dos modelos."""
@@ -129,18 +143,31 @@ class Informe:
         for cultivo in config.CULTIVOS:
             f = self._vecinos(cultivo)
             if f["spearman_ic_inf"] <= 0:
-                juicio = "no hay evidencia de que sirva"
+                juicio = "los vecinos no sirven para elegir"
             elif f["R2"] <= 0:
                 juicio = "solo como orientación gruesa: ordena zonas, pero no acierta el nivel"
             else:
                 juicio = "sí, con el acierto que se indica"
             frases.append(
                 f"En {_NOMBRE[cultivo]}, {juicio}. Correlación de orden "
-                f"{_con_ic(f, 'spearman', 'spearman_')}, R² {_n(f['R2'])}; los municipios "
+                f"{_con_ic_orden(f)}, R² {_n(f['R2'])}; los municipios "
                 f"señalados como altos rindieron {_n(f['tercio_alto'])} veces el promedio nacional "
-                f"y los señalados como bajos, {_n(f['tercio_bajo'])}.")
+                f"y los señalados como bajos, {_n(f['tercio_bajo'])}."
+                + (self._alternativa(cultivo) if f["spearman_ic_inf"] <= 0 else ""))
         return ("Prueba: decidir con 2007-2018 según los diez municipios vecinos y mirar qué pasó "
                 "en 2019-2025. " + " ".join(frases))
+
+    def _alternativa(self, cultivo: str) -> str:
+        """Mejor orden logrado por los otros modelos cuando los vecinos no ordenan."""
+        otros = _elegir(self._t["ubicacion_validacion.csv"], cultivo=cultivo, entrena="viejo",
+                        evalua="nuevo", esquema=ubicacion.MUNICIPIO_NO_VISTO)
+        mejor = otros.loc[otros["spearman"].idxmax()]
+        if mejor["spearman_ic_inf"] <= 0:
+            return " Ningún otro modelo de ubicación ordenó las zonas."
+        return (f" El mejor de los otros modelos ({mejor['modelo']}) apenas ordena: "
+                f"{_con_ic_orden(mejor)}, con {_n(mejor['tercio_alto'])} frente a "
+                f"{_n(mejor['tercio_bajo'])}. Es una señal débil, elegida entre varios modelos, y "
+                "no basta para escoger un sitio.")
 
     # Auditoría ----------------------------------------------------------------
 
@@ -162,9 +189,9 @@ class Informe:
             f"- Se usan {self._pares()} pares de municipio y año con dato el año "
             f"anterior. Se descartaron {len(excluidos)} registros: "
             + "; ".join(f"{_NOMBRE[c]}, {m}: {n}" for (c, m), n in motivos.items()) + ".",
-            f"- Café: el total de las EVA fue entre {_n(fnc[:2012].min())} y "
-            f"{_n(fnc[:2012].max())} veces el de la Federación en 2007-2012, y entre "
-            f"{_n(fnc[2013:].min())} y {_n(fnc[2013:].max())} desde 2013. Las dos series están en "
+            f"- Café: el total de las EVA fue entre {_n(fnc.loc[:2012].min())} y "
+            f"{_n(fnc.loc[:2012].max())} veces el de la Federación en 2007-2012, y entre "
+            f"{_n(fnc.loc[2013:].min())} y {_n(fnc.loc[2013:].max())} desde 2013. Las dos series están en "
             "la misma unidad, café verde, aunque la nueva diga «pergamino».",
             "Porcentaje de municipios que repite el rendimiento del año anterior, porcentaje que "
             "cambia por el mismo factor (±1 %) y correlación con el año anterior:",
@@ -284,7 +311,7 @@ class Informe:
             filas.append((
                 _NOMBRE[f["cultivo"]], f"{f['entrena']} → {f['evalua']}", f["esquema"],
                 f["modelo"], _n(f["R2"]),
-                _con_ic(f, "spearman", "spearman_") if ordena else "",
+                _con_ic_orden(f) if ordena else "",
                 _n(f["tercio_bajo"]) if ordena else "", _n(f["tercio_alto"]) if ordena else ""))
         frases = []
         for cultivo in config.CULTIVOS:
