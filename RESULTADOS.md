@@ -322,7 +322,7 @@ Rendimiento relativo al promedio nacional de cada año, promediado por municipio
 
 De los municipios señalados como altos con los vecinos, viejo → nuevo, acabaron en el tercio alto 55 % en café y 41 % en cacao; por azar sería 33 %.
 
-La app muestra una clase de zona solo si el intervalo de Spearman de esa prueba queda sobre cero. La regla original exigía además R² mayor que cero y se cambió después de ver los resultados; el motivo está en DECISIONES.md.
+La app muestra una clase de zona solo si el intervalo de Spearman de esa prueba queda sobre cero. La regla original exigía además R² mayor que cero y se cambió después de ver los resultados; el motivo está en DECISIONS.md.
 
 ## Límites
 
