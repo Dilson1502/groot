@@ -1,12 +1,13 @@
-"""Pipeline stages: each one declares its outputs and is skipped when already done."""
+"""Pipeline stages, which are skipped when they are already done."""
 
+from collections.abc import Callable
+from collections.abc import Sequence
 import dataclasses
 import hashlib
 import json
 import logging
 import pathlib
 import time
-from collections.abc import Callable, Sequence
 from typing import Protocol
 
 _LOG = logging.getLogger(__name__)
@@ -14,11 +15,15 @@ _CODE_SUFFIXES = (".py", ".sql")
 
 
 def code_fingerprint(package: pathlib.Path, exclude: Sequence[str] = ()) -> str:
-    """Summarizes the code, to detect results made with an earlier version.
+    """Summarizes the code, to detect results of an earlier version.
 
     Args:
         package: Package folder.
-        exclude: Subfolders or files, relative to the package, that do not affect the stage.
+        exclude: Subfolders or files, relative to the package, that do not
+            affect the stage.
+
+    Returns:
+        Hexadecimal digest.
     """
     digest = hashlib.sha256()
     files = (f for f in package.rglob("*") if f.suffix in _CODE_SUFFIXES)
@@ -38,7 +43,11 @@ class Output(Protocol):
         """Name for the messages."""
 
     def exists(self) -> bool:
-        """Tells whether it has been produced."""
+        """Tells whether it has been produced.
+
+        Returns:
+            True when it can be used.
+        """
 
 
 @dataclasses.dataclass(frozen=True)
@@ -49,7 +58,8 @@ class Stage:
         name: Name shown in the log.
         outputs: What the stage produces.
         action: Work to do.
-        fingerprint: Version of the code and data for which the outputs are valid.
+        fingerprint: Version of the code and data for which the outputs are
+            valid.
     """
 
     name: str
@@ -61,12 +71,21 @@ class Stage:
 class StageRunner:
     """Runs stages in order and remembers which ones finished."""
 
-    def __init__(self, stamps: pathlib.Path, force: bool = False):
+    def __init__(self, stamps: pathlib.Path, force: bool = False) -> None:
+        """Creates the runner.
+
+        Args:
+            stamps: Folder with one file per finished stage.
+            force: Whether to repeat the finished stages.
+        """
         self._stamps = stamps
         self._force = force
 
     def run(self, stages: Sequence[Stage]) -> None:
-        """Runs the pending stages; when one is repeated, so are the following ones.
+        """Runs the pending stages; repeating one repeats the following ones.
+
+        Args:
+            stages: Stages in order.
 
         Raises:
             RuntimeError: If a stage ends without writing all its outputs.
@@ -84,16 +103,40 @@ class StageRunner:
             stage.action()
             missing = [o.name for o in stage.outputs if not o.exists()]
             if missing:
-                raise RuntimeError(f"{stage.name} finished without writing {missing}")
+                raise RuntimeError(
+                    f"{stage.name} finished without writing {missing}"
+                )
             self._stamp(stage).write_text(
-                json.dumps({"fingerprint": stage.fingerprint}), encoding="utf-8")
-            _LOG.info("%s: done in %.0f s", stage.name, time.monotonic() - start)
+                json.dumps({"fingerprint": stage.fingerprint}), encoding="utf-8"
+            )
+            _LOG.info(
+                "%s: done in %.0f s", stage.name, time.monotonic() - start
+            )
 
     def _stamp(self, stage: Stage) -> pathlib.Path:
+        """Locates the file that marks a stage as finished.
+
+        Args:
+            stage: Stage.
+
+        Returns:
+            The path of the file.
+        """
         return self._stamps / f"{stage.name.replace(' ', '_')}.json"
 
     def _is_done(self, stage: Stage) -> bool:
+        """Tells whether a stage finished with the same code and data.
+
+        Args:
+            stage: Stage.
+
+        Returns:
+            Whether it can be skipped.
+        """
         stamp = self._stamp(stage)
         if not stamp.exists() or not all(o.exists() for o in stage.outputs):
             return False
-        return json.loads(stamp.read_text(encoding="utf-8"))["fingerprint"] == stage.fingerprint
+        return (
+            json.loads(stamp.read_text(encoding="utf-8"))["fingerprint"]
+            == stage.fingerprint
+        )

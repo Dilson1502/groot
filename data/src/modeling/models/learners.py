@@ -1,7 +1,7 @@
 """Ridge and LightGBM.
 
-The hyperparameters were set before looking at any test result. The two variants of each
-model are only used in the sensitivity analysis.
+The hyperparameters were set before looking at any test result. The two variants
+of each model are only used in the sensitivity analysis.
 """
 
 import dataclasses
@@ -19,6 +19,14 @@ from src.config import settings
 
 @dataclasses.dataclass(frozen=True)
 class LgbmParams:
+    """Hyperparameters of LightGBM that the variants change.
+
+    Attributes:
+        trees: Number of trees.
+        leaves: Leaves of each tree.
+        min_leaf_samples: Fewest training rows in a leaf.
+    """
+
     trees: int = 300
     leaves: int = 15
     min_leaf_samples: int = 40
@@ -35,7 +43,12 @@ LGBM_VARIANTS = {
 class Ridge:
     """Ridge regression with median imputation and standardized features."""
 
-    def __init__(self, alpha: float = RIDGE_ALPHA):
+    def __init__(self, alpha: float = RIDGE_ALPHA) -> None:
+        """Creates the model.
+
+        Args:
+            alpha: Strength of the regularization.
+        """
         self._pipeline = pipeline.make_pipeline(
             impute.SimpleImputer(strategy="median", keep_empty_features=True),
             preprocessing.StandardScaler(),
@@ -43,26 +56,67 @@ class Ridge:
         )
 
     def fit(self, x: pd.DataFrame, y: np.ndarray) -> None:
+        """Estimates the coefficients.
+
+        Args:
+            x: Features of the training rows.
+            y: Yields in t/ha.
+        """
         self._pipeline.fit(x.to_numpy(float), y)
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
+        """Predicts yields.
+
+        Args:
+            x: Features, with the columns used in training.
+
+        Returns:
+            One yield in t/ha per row.
+        """
         return self._pipeline.predict(x.to_numpy(float))
 
 
 class Lgbm:
-    """Deterministic LightGBM: one thread per model; parallelism happens outside."""
+    """Deterministic LightGBM, with one thread per model."""
 
-    def __init__(self, params: LgbmParams = LgbmParams()):
+    def __init__(self, params: LgbmParams = LgbmParams()) -> None:
+        """Creates the model.
+
+        Args:
+            params: Hyperparameters.
+        """
         self._model = lightgbm.LGBMRegressor(
-            n_estimators=params.trees, num_leaves=params.leaves,
-            min_child_samples=params.min_leaf_samples, learning_rate=0.03, subsample=0.8,
-            subsample_freq=1, colsample_bytree=0.8, reg_lambda=5.0,
-            random_state=settings.SEED, n_jobs=1, deterministic=True, force_row_wise=True,
+            n_estimators=params.trees,
+            num_leaves=params.leaves,
+            min_child_samples=params.min_leaf_samples,
+            learning_rate=0.03,
+            subsample=0.8,
+            subsample_freq=1,
+            colsample_bytree=0.8,
+            reg_lambda=5.0,
+            random_state=settings.SEED,
+            n_jobs=1,
+            deterministic=True,
+            force_row_wise=True,
             verbosity=-1,
         )
 
     def fit(self, x: pd.DataFrame, y: np.ndarray) -> None:
+        """Trains the trees.
+
+        Args:
+            x: Features of the training rows.
+            y: Yields in t/ha.
+        """
         self._model.fit(x.to_numpy(float), y)
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
-        return self._model.predict(x.to_numpy(float))
+        """Predicts yields.
+
+        Args:
+            x: Features, with the columns used in training.
+
+        Returns:
+            One yield in t/ha per row.
+        """
+        return np.asarray(self._model.predict(x.to_numpy(float)))

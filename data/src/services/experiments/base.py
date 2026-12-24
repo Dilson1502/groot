@@ -14,41 +14,71 @@ RETRAINED = "(retrained)"
 
 
 class Experiment(Protocol):
-    """Produces result tables, keyed by table name.
+    """Produces result tables, keyed by table name."""
 
-    Attributes:
-        name: Name shown in the log.
-        tables: Names of the tables it returns.
-    """
+    @property
+    def name(self) -> str:
+        """Name shown in the log."""
 
-    name: str
-    tables: tuple[str, ...]
+    @property
+    def tables(self) -> tuple[str, ...]:
+        """Names of the tables it returns."""
 
-    def run(self, context: modeling.ExperimentContext) -> dict[str, pd.DataFrame]:
-        """Runs the whole experiment."""
+    def run(
+        self, context: modeling.ExperimentContext
+    ) -> dict[str, pd.DataFrame]:
+        """Runs the whole experiment.
+
+        Args:
+            context: Prepared data.
+
+        Returns:
+            Result tables, by name.
+        """
 
 
-def contribution_row(wide: pd.DataFrame, without: str, with_block: str) -> dict[str, float]:
-    """Contribution of one model over another, as table columns.
+def contribution_row(
+    wide: pd.DataFrame, without: str, with_block: str
+) -> dict[str, float]:
+    """Measures what one model adds to another, as table columns.
 
     Args:
         wide: Result of `evaluator.by_model`.
         without: Model without the block.
         with_block: Model with the block.
+
+    Returns:
+        Columns with both R², their difference and its interval.
     """
     change = metrics.contribution(
-        wide["actual"].to_numpy(), wide[without].to_numpy(), wide[with_block].to_numpy(),
+        wide["actual"].to_numpy(),
+        wide[without].to_numpy(),
+        wide[with_block].to_numpy(),
         wide.index.get_level_values("year").to_numpy(),
-        wide.index.get_level_values("code").to_numpy())
+        wide.index.get_level_values("code").to_numpy(),
+    )
     return {
-        "n": len(wide), "r2_without": change.r2_without, "r2_with": change.r2_with,
-        "delta_r2": change.delta, "ci_low": change.ci_low, "ci_high": change.ci_high}
+        "n": len(wide),
+        "r2_without": change.r2_without,
+        "r2_with": change.r2_with,
+        "delta_r2": change.delta,
+        "ci_low": change.ci_low,
+        "ci_high": change.ci_high,
+    }
 
 
 def year_subsets(
     wide: pd.DataFrame, adjusted_years: tuple[int, ...]
 ) -> dict[str, pd.DataFrame]:
-    """Cuts the same predictions by groups of years."""
+    """Cuts the same predictions by groups of years.
+
+    Args:
+        wide: Result of `evaluator.by_model`.
+        adjusted_years: Years with a uniform adjustment.
+
+    Returns:
+        Rows of each group, by name.
+    """
     year = wide.index.get_level_values("year")
     last_old = settings.LAST_YEAR_OLD_SERIES
     subsets = {

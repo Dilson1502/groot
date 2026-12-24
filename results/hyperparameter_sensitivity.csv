@@ -1,0 +1,9 @@
+crop,variant,without,with_block,n,r2_without,r2_with,delta_r2,ci_low,ci_high
+coffee,less regularized,ridge: history,ridge: history+climate,7913,0.334148,0.31163,-0.0225183,-0.0708901,0.0204405
+coffee,simpler,lgbm: history,lgbm: history+climate+ENSO,7913,0.301392,0.292564,-0.00882849,-0.0763779,0.0583705
+coffee,more regularized,ridge: history,ridge: history+climate,7913,0.332709,0.321445,-0.0112636,-0.0613936,0.0312469
+coffee,more complex,lgbm: history,lgbm: history+climate+ENSO,7913,0.308528,0.257011,-0.0515169,-0.17245,0.0382438
+cocoa,less regularized,ridge: history,ridge: history+climate,6880,0.446301,0.438483,-0.00781717,-0.0179597,0.00133131
+cocoa,simpler,lgbm: history,lgbm: history+climate+ENSO,6880,0.423482,0.409905,-0.0135768,-0.044823,0.0132485
+cocoa,more regularized,ridge: history,ridge: history+climate,6880,0.442141,0.438352,-0.00378864,-0.0113129,0.0027337
+cocoa,more complex,lgbm: history,lgbm: history+climate+ENSO,6880,0.392988,0.383503,-0.00948585,-0.0386093,0.0216974

@@ -1,0 +1,37 @@
+crop,fixed_effects,variable,coefficient,standard_error,p_value
+coffee,municipality,PRECTOTCORR_flowering,0.0428188,0.0372432,0.250291
+coffee,municipality,T2M_flowering,0.0591451,0.0342887,0.0845729
+coffee,municipality,ALLSKY_SFC_SW_DWN_flowering,0.0596145,0.030195,0.0483729
+coffee,municipality,PRECTOTCORR_filling,0.0355669,0.027509,0.196068
+coffee,municipality,T2M_filling,-0.0328574,0.0519135,0.526796
+coffee,municipality,ALLSKY_SFC_SW_DWN_filling,-0.00805177,0.0395397,0.838641
+coffee,municipality,PRECTOTCORR_harvest,0.00500437,0.0300085,0.867558
+coffee,municipality,T2M_harvest,0.0823119,0.0438187,0.060346
+coffee,municipality,ALLSKY_SFC_SW_DWN_harvest,-0.0225679,0.0406688,0.578962
+coffee,municipality + year,PRECTOTCORR_flowering,0.00189009,0.014162,0.893831
+coffee,municipality + year,T2M_flowering,0.0087786,0.0193048,0.649308
+coffee,municipality + year,ALLSKY_SFC_SW_DWN_flowering,0.0172516,0.0178792,0.334618
+coffee,municipality + year,PRECTOTCORR_filling,0.0194037,0.0334724,0.562134
+coffee,municipality + year,T2M_filling,0.0122588,0.0291975,0.674597
+coffee,municipality + year,ALLSKY_SFC_SW_DWN_filling,-0.0219838,0.0209175,0.293294
+coffee,municipality + year,PRECTOTCORR_harvest,-0.0237355,0.024212,0.326952
+coffee,municipality + year,T2M_harvest,0.00116397,0.023223,0.960027
+coffee,municipality + year,ALLSKY_SFC_SW_DWN_harvest,0.0157022,0.0228734,0.492425
+cocoa,municipality,PRECTOTCORR_flowering,0.0187538,0.0100601,0.0623333
+cocoa,municipality,T2M_flowering,0.00586099,0.0130748,0.653972
+cocoa,municipality,ALLSKY_SFC_SW_DWN_flowering,-0.00866494,0.00744677,0.244627
+cocoa,municipality,PRECTOTCORR_filling,0.0113249,0.0216221,0.600455
+cocoa,municipality,T2M_filling,0.0108819,0.0186434,0.559446
+cocoa,municipality,ALLSKY_SFC_SW_DWN_filling,-0.0100587,0.0158474,0.525626
+cocoa,municipality,PRECTOTCORR_harvest,-0.00188336,0.0158563,0.905455
+cocoa,municipality,T2M_harvest,-0.00572962,0.0139877,0.682096
+cocoa,municipality,ALLSKY_SFC_SW_DWN_harvest,0.00360953,0.013838,0.794221
+cocoa,municipality + year,PRECTOTCORR_flowering,-0.00479995,0.0146072,0.742465
+cocoa,municipality + year,T2M_flowering,0.00552834,0.0152496,0.716969
+cocoa,municipality + year,ALLSKY_SFC_SW_DWN_flowering,-0.00622581,0.010047,0.535493
+cocoa,municipality + year,PRECTOTCORR_filling,0.00592053,0.0186255,0.75059
+cocoa,municipality + year,T2M_filling,2.07451e-05,0.0205067,0.999193
+cocoa,municipality + year,ALLSKY_SFC_SW_DWN_filling,-0.00651915,0.0178566,0.715059
+cocoa,municipality + year,PRECTOTCORR_harvest,0.0029741,0.00990662,0.764022
+cocoa,municipality + year,T2M_harvest,0.0034085,0.0161309,0.832657
+cocoa,municipality + year,ALLSKY_SFC_SW_DWN_harvest,-0.00528883,0.0112008,0.636808

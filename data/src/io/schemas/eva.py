@@ -7,7 +7,12 @@ import pandas as pd
 
 @dataclasses.dataclass(frozen=True)
 class CleanedRecords:
-    """Usable records, and discarded records with their reason."""
+    """Yield records after cleaning.
+
+    Attributes:
+        valid: Usable records.
+        excluded: Discarded records, with their reason.
+    """
 
     valid: pd.DataFrame
     excluded: pd.DataFrame

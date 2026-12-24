@@ -7,10 +7,14 @@ from src.io.schemas import downloads
 
 
 class Source(Protocol):
-    """A source lists its files; it does not know how to download them.
+    """An external source: it lists its files but does not download them.
 
-    When a non-essential source fails, the analysis goes on without it and the report
-    says so.
+    Attributes:
+        name: Name for the log and the report.
+        essential: Whether the analysis needs it. When any other source fails,
+            the analysis goes on without it and the report says so.
+        threads: Files to download at once.
+        pause_s: Seconds to wait after each file.
     """
 
     name: str
@@ -19,4 +23,8 @@ class Source(Protocol):
     pause_s: float
 
     def tasks(self) -> Iterable[downloads.DownloadTask]:
-        """Returns the files that make up the source."""
+        """Lists the files that make up the source.
+
+        Returns:
+            The files to download.
+        """

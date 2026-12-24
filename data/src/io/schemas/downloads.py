@@ -1,7 +1,7 @@
 """Inputs and outputs of the download step."""
 
-import dataclasses
 from collections.abc import Callable
+import dataclasses
 
 Validator = Callable[[bytes], bool]
 
@@ -15,7 +15,8 @@ class DownloadTask:
         url: Address, or a function that finds it when it changes every month.
         validator: Decides whether the received content is usable.
         params: Query parameters.
-        refreshable: Whether the source publishes new versions at the same address.
+        refreshable: Whether the source publishes new versions at the same
+            address.
         validity_params: Parameters that force a new download when they change.
     """
 
@@ -32,8 +33,10 @@ class DataVersion:
     """Version of the raw data in use.
 
     Attributes:
-        content: Changes when any data changes; decides whether the analysis is repeated.
-        dates: Changes with every download; decides whether the outputs are rewritten.
+        content: Changes when any data changes; decides whether the analysis is
+            repeated.
+        dates: Changes with every download; decides whether the outputs are
+            rewritten.
     """
 
     content: str

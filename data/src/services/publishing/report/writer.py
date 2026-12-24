@@ -1,8 +1,6 @@
-"""Writes RESULTADOS.md. Every figure and conclusion comes from the published tables.
+"""Writes RESULTS.md. Every figure and conclusion comes from the tables."""
 
-The report is a deliverable for Spanish-speaking readers, so its text is in Spanish.
-"""
-
+from collections.abc import Mapping
 import json
 
 import pandas as pd
@@ -14,18 +12,41 @@ from src.services.publishing.report import results as results_lib
 from src.services.publishing.report import sections
 
 _SECTIONS = (
-    answers.render, sections.data_quality, sections.climate, sections.other_data,
-    sections.location, sections.limits, sections.unverified)
+    answers.render,
+    sections.data_quality,
+    sections.climate,
+    sections.other_data,
+    sections.location,
+    sections.limits,
+    sections.unverified,
+)
 
 
-def render(paths: settings.Paths, tables: dict[str, pd.DataFrame]) -> str:
-    """Text of the report, with the sources that failed in the last download."""
+def render(paths: settings.Paths, tables: Mapping[str, pd.DataFrame]) -> str:
+    """Builds the report, with the sources that failed in the last download.
+
+    Args:
+        paths: Project folders.
+        tables: Delivered tables, by name.
+
+    Returns:
+        Markdown text.
+    """
     unavailable, stale = (
         tuple(json.loads((paths.raw / name).read_text(encoding="utf-8")))
-        for name in (raw_files.UNAVAILABLE_SOURCES, raw_files.STALE_FILES))
+        for name in (raw_files.UNAVAILABLE_SOURCES, raw_files.STALE_FILES)
+    )
     results = results_lib.Results(tables, unavailable, stale)
     return "\n\n".join(section(results) for section in _SECTIONS) + "\n"
 
 
-def write(paths: settings.Paths, tables: dict[str, pd.DataFrame]) -> None:
-    paths.report.write_text(render(paths, tables), encoding="utf-8", newline="\n")
+def write(paths: settings.Paths, tables: Mapping[str, pd.DataFrame]) -> None:
+    """Writes the report.
+
+    Args:
+        paths: Project folders.
+        tables: Delivered tables, by name.
+    """
+    paths.report.write_text(
+        render(paths, tables), encoding="utf-8", newline="\n"
+    )

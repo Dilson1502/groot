@@ -1,7 +1,7 @@
 """Everything the preparation step reads from the raw folder."""
 
-import dataclasses
 from collections.abc import Mapping
+import dataclasses
 
 import pandas as pd
 
@@ -10,7 +10,7 @@ from src.io.schemas import climate
 
 @dataclasses.dataclass(frozen=True)
 class SourceData:
-    """Raw data already parsed. Fields that may be None come from optional sources.
+    """Raw data already parsed. Optional sources may be None.
 
     Attributes:
         records: Yield records of both EVA series, before cleaning.

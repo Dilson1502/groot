@@ -4,6 +4,20 @@ import unicodedata
 
 
 def normalize_name(name: str) -> str:
-    """Removes accents, symbols and repeated spaces, to match names across sources."""
-    plain = unicodedata.normalize("NFKD", str(name)).encode("ascii", "ignore").decode()
-    return " ".join("".join(c if c.isalnum() else " " for c in plain.upper()).split())
+    """Simplifies a name to match it across sources.
+
+    Args:
+        name: Name of a place.
+
+    Returns:
+        The name in capitals, without accents, symbols or repeated spaces.
+    """
+    plain = (
+        unicodedata
+        .normalize("NFKD", str(name))
+        .encode("ascii", "ignore")
+        .decode()
+    )
+    return " ".join(
+        "".join(c if c.isalnum() else " " for c in plain.upper()).split()
+    )

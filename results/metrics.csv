@@ -1,0 +1,79 @@
+scheme,crop,model,n,r2,rmse,mae
+future years,coffee,baseline: previous year,7913,0.282721,0.265955,0.174901
+future years,coffee,baseline: historical mean,7913,-0.0774296,0.325956,0.249331
+future years,coffee,ridge: history,7913,0.334069,0.256259,0.189381
+future years,coffee,ridge: history+climate,7913,0.312034,0.260464,0.192891
+future years,coffee,lgbm: history,7913,0.306364,0.261536,0.191589
+future years,coffee,lgbm: history+climate+ENSO,7913,0.274669,0.267444,0.189939
+future years,coffee,lgbm: climate only,7913,-0.0614031,0.323523,0.244214
+future years,coffee,FE panel + climate,7913,-0.00577102,0.31493,0.237848
+"unseen municipality, with its own history",coffee,baseline: previous year,10876,0.340387,0.264504,0.170407
+"unseen municipality, with its own history",coffee,baseline: historical mean,10876,0.112407,0.306828,0.2275
+"unseen municipality, with its own history",coffee,ridge: history,10876,0.469048,0.23731,0.16722
+"unseen municipality, with its own history",coffee,ridge: history+climate,10876,0.495214,0.231388,0.161244
+"unseen municipality, with its own history",coffee,lgbm: history,10876,0.586282,0.209479,0.138989
+"unseen municipality, with its own history",coffee,lgbm: history+climate+ENSO,10876,0.619928,0.20078,0.129173
+"unseen municipality, without history",coffee,baseline: training mean,10876,-0.000687114,0.32579,0.255769
+"unseen municipality, without history",coffee,ridge: location,10876,0.048517,0.317679,0.247452
+"unseen municipality, without history",coffee,ridge: location+climate,10876,0.14238,0.301603,0.229483
+"unseen municipality, without history",coffee,lgbm: location,10876,0.0947377,0.309867,0.239661
+"unseen municipality, without history",coffee,lgbm: location+climate+ENSO,10876,0.346783,0.263219,0.19016
+"unseen municipality, without history",coffee,lgbm: climate only,10876,0.349269,0.262718,0.190551
+"unseen department, with its own history",coffee,baseline: previous year,10876,0.340387,0.264504,0.170407
+"unseen department, with its own history",coffee,baseline: historical mean,10876,0.112407,0.306828,0.2275
+"unseen department, with its own history",coffee,ridge: history,10876,0.459968,0.23933,0.169289
+"unseen department, with its own history",coffee,ridge: history+climate,10876,0.480667,0.234699,0.164665
+"unseen department, with its own history",coffee,lgbm: history,10876,0.563718,0.215116,0.144687
+"unseen department, with its own history",coffee,lgbm: history+climate+ENSO,10876,0.567251,0.214243,0.142496
+"unseen department, without history",coffee,baseline: training mean,10876,-0.0163086,0.328323,0.258133
+"unseen department, without history",coffee,ridge: location,10876,-0.00453704,0.326416,0.25571
+"unseen department, without history",coffee,ridge: location+climate,10876,0.0707305,0.313949,0.241198
+"unseen department, without history",coffee,lgbm: location,10876,-0.00935824,0.327198,0.256034
+"unseen department, without history",coffee,lgbm: location+climate+ENSO,10876,0.159406,0.298594,0.226506
+"unseen department, without history",coffee,lgbm: climate only,10876,0.151072,0.300071,0.228822
+random split,coffee,baseline: previous year,10876,0.340387,0.264504,0.170407
+random split,coffee,baseline: historical mean,10876,0.112407,0.306828,0.2275
+random split,coffee,ridge: history,10876,0.469117,0.237294,0.167158
+random split,coffee,ridge: history+climate,10876,0.49578,0.231259,0.161027
+random split,coffee,lgbm: history,10876,0.589323,0.208708,0.137675
+random split,coffee,lgbm: history+climate+ENSO,10876,0.620793,0.200552,0.128579
+random split,coffee,lgbm: climate only,10876,0.363121,0.259906,0.187787
+future years,cocoa,baseline: previous year,6880,0.362175,0.150926,0.0728068
+future years,cocoa,baseline: historical mean,6880,0.0814,0.181124,0.128901
+future years,cocoa,ridge: history,6880,0.446309,0.14062,0.0892232
+future years,cocoa,ridge: history+climate,6880,0.439177,0.141523,0.0905038
+future years,cocoa,lgbm: history,6880,0.415251,0.14451,0.0905425
+future years,cocoa,lgbm: history+climate+ENSO,6880,0.402,0.146138,0.0927054
+future years,cocoa,lgbm: climate only,6880,0.0358723,0.185558,0.134855
+future years,cocoa,FE panel + climate,6880,0.0714623,0.182101,0.130021
+"unseen municipality, with its own history",cocoa,baseline: previous year,8934,0.356459,0.156579,0.0780331
+"unseen municipality, with its own history",cocoa,baseline: historical mean,8934,0.152061,0.179733,0.124964
+"unseen municipality, with its own history",cocoa,ridge: history,8934,0.460095,0.143418,0.0904521
+"unseen municipality, with its own history",cocoa,ridge: history+climate,8934,0.461786,0.143194,0.0908535
+"unseen municipality, with its own history",cocoa,lgbm: history,8934,0.451371,0.144573,0.0910208
+"unseen municipality, with its own history",cocoa,lgbm: history+climate+ENSO,8934,0.490117,0.139374,0.0872851
+"unseen municipality, without history",cocoa,baseline: training mean,8934,-0.00257846,0.195437,0.145765
+"unseen municipality, without history",cocoa,ridge: location,8934,0.0260493,0.192626,0.142933
+"unseen municipality, without history",cocoa,ridge: location+climate,8934,0.0301554,0.19222,0.142557
+"unseen municipality, without history",cocoa,lgbm: location,8934,0.012009,0.19401,0.144209
+"unseen municipality, without history",cocoa,lgbm: location+climate+ENSO,8934,0.0975202,0.185424,0.136841
+"unseen municipality, without history",cocoa,lgbm: climate only,8934,0.0877049,0.186429,0.137969
+"unseen department, with its own history",cocoa,baseline: previous year,8934,0.356459,0.156579,0.0780331
+"unseen department, with its own history",cocoa,baseline: historical mean,8934,0.152061,0.179733,0.124964
+"unseen department, with its own history",cocoa,ridge: history,8934,0.458727,0.1436,0.0906571
+"unseen department, with its own history",cocoa,ridge: history+climate,8934,0.458854,0.143583,0.0912346
+"unseen department, with its own history",cocoa,lgbm: history,8934,0.436977,0.146457,0.0926619
+"unseen department, with its own history",cocoa,lgbm: history+climate+ENSO,8934,0.464104,0.142885,0.0905222
+"unseen department, without history",cocoa,baseline: training mean,8934,-0.00727934,0.195894,0.146137
+"unseen department, without history",cocoa,ridge: location,8934,0.0156991,0.193647,0.144075
+"unseen department, without history",cocoa,ridge: location+climate,8934,0.011032,0.194105,0.144437
+"unseen department, without history",cocoa,lgbm: location,8934,-0.024656,0.197577,0.146808
+"unseen department, without history",cocoa,lgbm: location+climate+ENSO,8934,-0.000760246,0.195259,0.145827
+"unseen department, without history",cocoa,lgbm: climate only,8934,0.0178858,0.193432,0.14485
+random split,cocoa,baseline: previous year,8934,0.356459,0.156579,0.0780331
+random split,cocoa,baseline: historical mean,8934,0.152061,0.179733,0.124964
+random split,cocoa,ridge: history,8934,0.45926,0.143529,0.0903798
+random split,cocoa,ridge: history+climate,8934,0.461201,0.143272,0.090774
+random split,cocoa,lgbm: history,8934,0.457278,0.143792,0.08931
+random split,cocoa,lgbm: history+climate+ENSO,8934,0.497423,0.138372,0.086433
+random split,cocoa,lgbm: climate only,8934,0.158408,0.179059,0.131548

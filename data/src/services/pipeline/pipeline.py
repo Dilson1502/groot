@@ -27,8 +27,13 @@ from src.services.publishing.report import writer as report_writer
 _PACKAGE = pathlib.Path(__file__).resolve().parents[2]
 # Code that cannot change the result of the experiments.
 _NOT_ANALYSIS = (
-    "clients", "main.py", "io/schemas/serving.py", "io/schemas/serving.sql",
-    "services/pipeline", "services/publishing")
+    "clients",
+    "main.py",
+    "io/schemas/serving.py",
+    "io/schemas/serving.sql",
+    "services/pipeline",
+    "services/publishing",
+)
 
 EXPERIMENTS: tuple[base.Experiment, ...] = (
     climate_contribution.ClimateContribution(),
@@ -45,9 +50,18 @@ class Pipeline:
     """Stages that follow the download, for given folders and data version."""
 
     def __init__(
-        self, paths: settings.Paths, version: downloads.DataVersion,
+        self,
+        paths: settings.Paths,
+        version: downloads.DataVersion,
         target: database.ServingDatabase,
-    ):
+    ) -> None:
+        """Creates the pipeline.
+
+        Args:
+            paths: Project folders.
+            version: Version of the raw data.
+            target: Database that receives the processed data.
+        """
         self._paths = paths
         self._version = version
         self._target = target
@@ -55,45 +69,88 @@ class Pipeline:
         self._prepared_path = paths.interim / "prepared.pkl"
 
     def stages(self) -> list[stages.Stage]:
-        """Stages in order."""
+        """Lists the stages in order.
+
+        Returns:
+            The stages, with the version for which they are valid.
+        """
         # A stage stays valid while neither its code nor its data change.
-        analysis = (f"{stages.code_fingerprint(_PACKAGE, exclude=_NOT_ANALYSIS)} "
-                    f"{self._version.content}")
-        publishing = (f"{stages.code_fingerprint(_PACKAGE)} {self._version.content} "
-                      f"{self._version.dates}")
+        analysis = (
+            f"{stages.code_fingerprint(_PACKAGE, exclude=_NOT_ANALYSIS)} "
+            f"{self._version.content}"
+        )
+        publishing = (
+            f"{stages.code_fingerprint(_PACKAGE)} {self._version.content} "
+            f"{self._version.dates}"
+        )
         return [
             stages.Stage(
                 "preparation and audit",
-                (self._prepared_path, *map(self._writer.path, preparation.AUDIT_TABLES)),
-                self._prepare, analysis),
-            *(stages.Stage(
-                e.name, tuple(map(self._writer.path, e.tables)),
-                functools.partial(self._run_experiment, e), analysis) for e in EXPERIMENTS),
-            stages.Stage("database load", (self._target,), self._load_database, publishing),
-            stages.Stage("report", (self._paths.report,), self._write_report, publishing),
+                (
+                    self._prepared_path,
+                    *map(self._writer.path, preparation.AUDIT_TABLES),
+                ),
+                self._prepare,
+                analysis,
+            ),
+            *(
+                stages.Stage(
+                    e.name,
+                    tuple(map(self._writer.path, e.tables)),
+                    functools.partial(self._run_experiment, e),
+                    analysis,
+                )
+                for e in EXPERIMENTS
+            ),
+            stages.Stage(
+                "database load",
+                (self._target,),
+                self._load_database,
+                publishing,
+            ),
+            stages.Stage(
+                "report", (self._paths.report,), self._write_report, publishing
+            ),
         ]
 
     @functools.cached_property
     def _prepared(self) -> modeling.PreparedData:
         # Own file, written by the preparation stage in this same folder.
+        """Data written by the preparation stage."""
         with self._prepared_path.open("rb") as file:
             return pickle.load(file)
 
     def _prepare(self) -> None:
+        """Prepares the data and writes the audit tables."""
         prepared = preparation.prepare(source_data.read(self._paths.raw))
         self._writer.write(prepared.audit)
         with self._prepared_path.open("wb") as file:
             pickle.dump(prepared, file)
 
     def _run_experiment(self, experiment: base.Experiment) -> None:
+        """Runs an experiment and writes its tables.
+
+        Args:
+            experiment: Experiment to run.
+        """
         self._writer.write(experiment.run(self._prepared.context))
 
     def _load_database(self) -> None:
+        """Loads the processed data into the database."""
         self._target.replace(
-            serving_dataset.build(self._prepared, self._tables(), self._paths.raw))
+            serving_dataset.build(
+                self._prepared, self._tables(), self._paths.raw
+            )
+        )
 
     def _write_report(self) -> None:
+        """Writes the report."""
         report_writer.write(self._paths, self._tables())
 
     def _tables(self) -> dict[str, pd.DataFrame]:
+        """Reads the delivered tables back.
+
+        Returns:
+            The tables, by name.
+        """
         return result_reader.read_all(self._paths.results)

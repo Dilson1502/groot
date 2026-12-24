@@ -13,9 +13,13 @@ _LOG = logging.getLogger("pipeline")
 
 
 def main() -> None:
+    """Runs the pipeline with the options of the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--download-only", action="store_true", help="stop after downloading the sources")
+        "--download-only",
+        action="store_true",
+        help="stop after downloading the sources",
+    )
     arguments = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 
@@ -23,7 +27,9 @@ def main() -> None:
     version = ingestion.download_all(paths, refresh=settings.flag("REFRESH"))
     if arguments.download_only:
         return
-    runner = stages.StageRunner(paths.interim / "stages", force=settings.flag("FORCE"))
+    runner = stages.StageRunner(
+        paths.interim / "stages", force=settings.flag("FORCE")
+    )
     target = database.ServingDatabase(settings.database_url())
     runner.run(pipeline.Pipeline(paths, version, target).stages())
     _LOG.info("Analysis complete")

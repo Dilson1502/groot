@@ -6,9 +6,15 @@ RUN apt-get update \
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-ENV PYTHONPATH=/app PYTHONUTF8=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 \
-    OMP_NUM_THREADS=1 PYTEST_ADDOPTS="-p no:cacheprovider" \
-    STORAGE_DIR=/app/storage DELIVERY_DIR=/delivery
+ENV PYTHONPATH=/app \
+    PYTHONUTF8=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONHASHSEED=0 \
+    OMP_NUM_THREADS=1 \
+    PYTEST_ADDOPTS="-p no:cacheprovider" \
+    STORAGE_DIR=/app/storage \
+    DELIVERY_DIR=/delivery
 COPY run_pipeline.sh .
 COPY src/ src/
 COPY tests/ tests/

@@ -1,10 +1,13 @@
-"""Names of the raw files, shared by the sources that write them and the readers."""
+"""Names of the raw files, shared by their sources and their readers."""
 
 EVA_OLD = "eva_2007_2018.json"
 EVA_NEW = "eva_since_2019.json"
 MUNICIPALITIES = "municipalities.json"
 HARVEST_CALENDAR = "harvest_calendar.json"
-SUITABILITY = {"coffee": "suitability_coffee.json", "cocoa": "suitability_cocoa.json"}
+SUITABILITY = {
+    "coffee": "suitability_coffee.json",
+    "cocoa": "suitability_cocoa.json",
+}
 SOILS = "soils.json"
 COCA = "coca.json"
 CREDIT = "credit.json"
@@ -20,7 +23,14 @@ CHIRPS_DIR = "chirps"
 NATIONAL_CALENDAR = "national"
 # Variables requested from NASA POWER, in the order the readers use.
 POWER_VARIABLES = (
-    "PRECTOTCORR", "T2M", "T2M_MAX", "T2M_MIN", "RH2M", "ALLSKY_SFC_SW_DWN", "GWETROOT")
+    "PRECTOTCORR",
+    "T2M",
+    "T2M_MAX",
+    "T2M_MIN",
+    "RH2M",
+    "ALLSKY_SFC_SW_DWN",
+    "GWETROOT",
+)
 
 DOWNLOAD_LOG = "download_log.json"
 UNAVAILABLE_SOURCES = "unavailable_sources.json"

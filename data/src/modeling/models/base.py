@@ -1,7 +1,7 @@
 """Common interface of the models."""
 
-import dataclasses
 from collections.abc import Callable
+import dataclasses
 from typing import Protocol
 
 import numpy as np
@@ -12,15 +12,33 @@ class Model(Protocol):
     """Every model is fitted with a table and predicts yields in t/ha."""
 
     def fit(self, x: pd.DataFrame, y: np.ndarray) -> None:
-        """Estimates the parameters with the training data."""
+        """Estimates the parameters.
+
+        Args:
+            x: Features of the training rows.
+            y: Yields in t/ha.
+        """
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
-        """Predicts one yield per input row."""
+        """Predicts yields.
+
+        Args:
+            x: Features, with the columns used in training.
+
+        Returns:
+            One yield in t/ha per row.
+        """
 
 
 @dataclasses.dataclass(frozen=True)
 class ModelSpec:
-    """A named model: how to create it and which columns it receives."""
+    """A named model.
+
+    Attributes:
+        name: Name in the result tables.
+        create: Creates the model.
+        columns: Columns it receives.
+    """
 
     name: str
     create: Callable[[], Model]

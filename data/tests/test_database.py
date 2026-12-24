@@ -1,5 +1,6 @@
 """The load into Postgres. Uses a schema of its own, not the published one."""
 
+from collections.abc import Iterator
 import dataclasses
 import datetime
 import os
@@ -11,39 +12,75 @@ from src.clients import database
 from src.io.schemas import serving
 
 _SCHEMA = "serving_test"
+_DROP = "DROP SCHEMA IF EXISTS serving_test CASCADE"
 
 pytestmark = pytest.mark.skipif(
-    "DATABASE_URL" not in os.environ, reason="there is no database")
+    "DATABASE_URL" not in os.environ, reason="there is no database"
+)
 
 
-def _dataset(name="A"):
+def _dataset(name: str = "A") -> serving.ServingDataset:
     return serving.ServingDataset(
-        municipalities=[serving.Municipality("05001", name, "X", 6.2, -75.5, None, 0.2)],
+        municipalities=[
+            serving.Municipality("05001", name, "X", 6.2, -75.5, None, 0.2)
+        ],
         monthly_rainfall=[serving.MonthlyRainfall("05001", 1, 80)],
-        crop_records=[serving.CropRecord("05001", "coffee", "good", 1, 2, 3, 4, 90)],
-        yearly_yields=[serving.YearlyYield("05001", "coffee", 2020, None, None, "no_harvest")],
+        crop_records=[
+            serving.CropRecord("05001", "coffee", "good", 1, 2, 3, 4, 90)
+        ],
+        yearly_yields=[
+            serving.YearlyYield(
+                "05001", "coffee", 2020, None, None, "no_harvest"
+            )
+        ],
         relative_yields=[serving.RelativeYield("05001", "coffee", "old", 1.1)],
         crop_validation=[
-            serving.CropValidation("coffee", True, False, 0.3, 0.2, -0.1, -0.2, 0.1)],
-        location_accuracy=[serving.LocationAccuracy("coffee", "department", *[0.1] * 9)],
+            serving.CropValidation(
+                "coffee", True, False, 0.3, 0.2, -0.1, -0.2, 0.1
+            )
+        ],
+        location_accuracy=[
+            serving.LocationAccuracy(
+                "coffee",
+                "department",
+                0.1,
+                0.1,
+                0.1,
+                0.1,
+                0.1,
+                0.1,
+                0.1,
+                0.1,
+                0.1,
+            )
+        ],
         crop_periods=[serving.CropPeriod("coffee", "old", 1, 0.9, 1.1)],
-        sources=[serving.Source(0, "eva", "https://x", datetime.date(2026, 1, 1))],
-        publication=[serving.Publication(10, 30, 6, 25, 1991, 2007, 2025, 2018, "[]")])
+        sources=[
+            serving.Source(0, "eva", "https://x", datetime.date(2026, 1, 1))
+        ],
+        publication=[
+            serving.Publication(10, 30, 6, 25, 1991, 2007, 2025, 2018, "[]")
+        ],
+    )
 
 
 @pytest.fixture(name="connection")
-def _connection():
-    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as connection:
-        connection.execute(f"DROP SCHEMA IF EXISTS {_SCHEMA} CASCADE")
+def _connection() -> Iterator[psycopg.Connection]:
+    with psycopg.connect(
+        os.environ["DATABASE_URL"], autocommit=True
+    ) as connection:
+        connection.execute(_DROP)
         yield connection
-        connection.execute(f"DROP SCHEMA IF EXISTS {_SCHEMA} CASCADE")
+        connection.execute(_DROP)
 
 
-def _names(connection):
-    return connection.execute(f"SELECT name FROM {_SCHEMA}.municipalities").fetchall()
+def _names(connection: psycopg.Connection) -> list[tuple[str]]:
+    return connection.execute(
+        "SELECT name FROM serving_test.municipalities"
+    ).fetchall()
 
 
-def test_replaces_the_previous_data(connection):
+def test_replaces_the_previous_data(connection: psycopg.Connection) -> None:
     target = database.ServingDatabase(os.environ["DATABASE_URL"], _SCHEMA)
     assert not target.exists()
     target.replace(_dataset("A"))
@@ -52,11 +89,15 @@ def test_replaces_the_previous_data(connection):
     assert _names(connection) == [("B",)]
 
 
-def test_a_failed_load_keeps_the_previous_data(connection):
+def test_a_failed_load_keeps_the_previous_data(
+    connection: psycopg.Connection,
+) -> None:
     target = database.ServingDatabase(os.environ["DATABASE_URL"], _SCHEMA)
     target.replace(_dataset("A"))
     broken = dataclasses.replace(
-        _dataset("B"), monthly_rainfall=[serving.MonthlyRainfall("99999", 1, 80)])
+        _dataset("B"),
+        monthly_rainfall=[serving.MonthlyRainfall("99999", 1, 80)],
+    )
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
         target.replace(broken)
     assert _names(connection) == [("A",)]

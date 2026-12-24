@@ -3,102 +3,189 @@
 import pandas as pd
 
 from src.config import settings
-from src.io.schemas import output_contract
 from src.services.experiments import base
 from src.services.experiments import other_data
+from src.services.publishing.report import formatting
 from src.services.publishing.report import results as results_lib
-from src.services.publishing.report.formatting import (
-    CROP_LABELS, number, rank_with_interval, select, with_interval)
 
 
 def render(results: results_lib.Results) -> str:
-    """Answers and how to read the figures."""
+    """Writes the answers and how to read the figures.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown text.
+    """
     return "\n\n".join((
-        "# Rendimiento de café y cacao en Colombia: resultados",
-        "1. **¿Cuánto aporta el clima?** " + _climate(results),
-        "2. **¿Qué otros datos ayudan?** " + _other_data(results),
-        "3. **¿Sirve la ubicación para elegir dónde sembrar?** " + _location(results),
-        "R² mide qué parte de las diferencias de rendimiento se predice: 1 es perfecto y 0 "
-        "equivale a predecir siempre el promedio. IC 95 % es el intervalo de confianza. Un "
-        "aporte solo cuenta como demostrado si su intervalo no incluye el cero.",
+        "# Coffee and cocoa yields in Colombia: results",
+        "1. **How much does climate add?** " + _climate(results),
+        "2. **Which other data help?** " + _other_data(results),
+        "3. **Does location help to choose where to sow?** "
+        + _location(results),
+        "R² measures how much of the yield differences is predicted: 1 is "
+        "perfect and 0 is the same as always predicting the mean. 95% CI "
+        "is the confidence interval. A contribution only counts as proven "
+        "when its interval does not include zero.",
     ))
 
 
 def _climate(results: results_lib.Results) -> str:
-    rows = {(c, m): results.climate(c, m)
-            for c in settings.CROPS for m in results_lib.CLIMATE_MODELS}
-    if any(r["ci_low"] > 0 for r in rows.values()):
-        opening = "Algo, en al menos un cultivo, al predecir años futuros."
+    """Answers question 1.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown text.
+    """
+    rows = {
+        (crop, model): results.climate(crop, model)
+        for crop in settings.CROPS
+        for model in results_lib.CLIMATE_MODELS
+    }
+    if any(row["ci_low"] > 0 for row in rows.values()):
+        opening = (
+            "Something, in at least one crop, when predicting future years."
+        )
     else:
-        opening = "Nada demostrable al predecir años futuros."
+        opening = "Nothing that can be proven when predicting future years."
     parts = [
-        f"{CROP_LABELS[c]} {with_interval(rows[c, 'ridge'])} con ridge y "
-        f"{with_interval(rows[c, 'LightGBM'])} con LightGBM" for c in settings.CROPS]
-    return (f"{opening} Cambio de R² al añadir el clima al historial del municipio: "
-            + "; ".join(parts) + ".")
+        f"{crop} {formatting.with_interval(rows[crop, 'ridge'])} with ridge "
+        f"and {formatting.with_interval(rows[crop, 'LightGBM'])} with LightGBM"
+        for crop in settings.CROPS
+    ]
+    return (
+        f"{opening} Change in R² when climate is added to the history of the "
+        f"municipality: {'; '.join(parts)}."
+    )
 
 
 def _other_data(results: results_lib.Results) -> str:
+    """Answers question 2.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown text.
+    """
     row = results.federation(other_data.RULE)
+    without = formatting.number(row["r2_without"])
+    with_block = formatting.number(row["r2_with"])
     return (
-        f"{_helpful_blocks(results)} En café, corregir el dato del año anterior con la "
-        "producción nacional que publica la Federación cambia el R² de "
-        f"{number(row['r2_without'])} a {number(row['r2_with'])}: {with_interval(row)}. "
-        "Corrige el nivel del país en ese año, no distingue unos municipios de otros, y parte "
-        "puede deberse a que las EVA se ajustan a esa cifra. "
-        f"{_federation_in_models(results)}")
+        f"{_helpful_blocks(results)} In coffee, correcting the previous year's "
+        "value with the national production published by the Federation "
+        f"changes R² from {without} to {with_block}: "
+        f"{formatting.with_interval(row)}. It corrects the level of the "
+        "country in that year, it does not tell municipalities apart, and part "
+        "of it may come from the EVA being adjusted to that figure. "
+        f"{_federation_in_models(results)}"
+    )
 
 
 def _federation_in_models(results: results_lib.Results) -> str:
-    """What happens when the models with history receive the same national production."""
-    rows = {"ridge": results.federation("ridge"), "LightGBM": results.federation("lgbm")}
-    proven = [m for m, r in rows.items() if r["ci_low"] > 0]
-    opening = (f"Añadida a los modelos, mejora {' y '.join(proven)}" if proven
-               else "Añadida a los modelos no hay mejora demostrable")
-    return opening + ": " + "; ".join(f"{m} {with_interval(r)}" for m, r in rows.items()) + "."
+    """Describes the models with history that also get national production.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        A sentence.
+    """
+    rows = {
+        "ridge": results.federation("ridge"),
+        "LightGBM": results.federation("lgbm"),
+    }
+    proven = [model for model, row in rows.items() if row["ci_low"] > 0]
+    if proven:
+        opening = f"Added to the models, it improves {' and '.join(proven)}"
+    else:
+        opening = "Added to the models, there is no provable improvement"
+    parts = [
+        f"{model} {formatting.with_interval(row)}"
+        for model, row in rows.items()
+    ]
+    return f"{opening}: {'; '.join(parts)}."
 
 
 def _helpful_blocks(results: results_lib.Results) -> str:
-    """Blocks whose interval is above zero with both models."""
-    everything = select(results["other_data"], subset=base.ALL)
+    """Lists the blocks whose interval is above zero with both models.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        A sentence.
+    """
+    table = formatting.select(results["other_data"], subset=base.ALL)
     phrases = []
     for crop in settings.CROPS:
-        positive = everything[(everything["crop"] == crop) & (everything["ci_low"] > 0)]
+        positive = table[(table["crop"] == crop) & (table["ci_low"] > 0)]
         times = positive["block"].value_counts()
-        both = sorted(output_contract.to_published(b)
-                      for b in times.index[times == everything["model"].nunique()])
-        phrases.append(f"en {CROP_LABELS[crop]}, {', '.join(both) or 'ninguno'}")
-    return ("Bloques que mejoran la predicción de años futuros con los dos modelos: "
-            + "; ".join(phrases) + ".")
+        both = sorted(times.index[times == table["model"].nunique()])
+        phrases.append(f"in {crop}, {', '.join(both) or 'none'}")
+    return (
+        "Blocks that improve the prediction of future years with both models: "
+        f"{'; '.join(phrases)}."
+    )
 
 
 def _location(results: results_lib.Results) -> str:
+    """Answers question 3.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown text.
+    """
     phrases = []
     for crop in settings.CROPS:
         row = results.neighbors(crop)
         ranks = row["spearman_ci_low"] > 0
         if not ranks:
-            verdict = "los vecinos no sirven para elegir"
+            verdict = "the neighbors do not help to choose"
         elif row["r2"] <= 0:
-            verdict = "solo como orientación gruesa: ordena zonas, pero no acierta el nivel"
+            verdict = (
+                "only as rough guidance: it ranks zones but misses the level"
+            )
         else:
-            verdict = "sí, con el acierto que se indica"
+            verdict = "yes, with the accuracy shown here"
         phrases.append(
-            f"En {CROP_LABELS[crop]}, {verdict}. Correlación de orden "
-            f"{rank_with_interval(row)}, R² {number(row['r2'])}; los municipios señalados como "
-            f"altos rindieron {number(row['high_tercile'])} veces el promedio nacional y los "
-            f"señalados como bajos, {number(row['low_tercile'])}."
-            + ("" if ranks else _best_alternative(results.location_tests(crop))))
-    return (f"Prueba: decidir con {results.old_period} según los diez municipios vecinos y "
-            f"mirar qué pasó en {results.new_period}. " + " ".join(phrases))
+            f"In {crop}, {verdict}. Rank correlation "
+            f"{formatting.rank_with_interval(row)}, "
+            f"R² {formatting.number(row['r2'])}; the municipalities marked as "
+            f"high yielded {formatting.number(row['high_tercile'])} times the "
+            "national mean and those marked as low, "
+            f"{formatting.number(row['low_tercile'])}."
+        )
+        if not ranks:
+            phrases.append(_best_alternative(results.location_tests(crop)))
+    return (
+        f"Test: decide with {results.old_period} from the ten neighboring "
+        f"municipalities and look at what happened in {results.new_period}. "
+        + " ".join(phrases)
+    )
 
 
 def _best_alternative(tests: pd.DataFrame) -> str:
-    """Best ranking of the other models when the neighbors do not rank."""
-    best = tests.loc[tests["spearman"].idxmax()]
+    """Describes the best ranking among the models other than the neighbors.
+
+    Args:
+        tests: Location tests of a crop.
+
+    Returns:
+        One or more sentences.
+    """
+    best = tests.sort_values("spearman", ascending=False).iloc[0]
     if best["spearman_ci_low"] <= 0:
-        return " Ningún otro modelo de ubicación ordenó las zonas."
-    return (f" El mejor de los otros modelos ({output_contract.to_published(best['model'])}) "
-            f"apenas ordena: {rank_with_interval(best)}, con {number(best['high_tercile'])} "
-            f"frente a {number(best['low_tercile'])}. Es una señal débil, elegida entre varios "
-            "modelos, y no basta para escoger un sitio.")
+        return "No other location model ranked the zones."
+    return (
+        f"The best of the other models ({best['model']}) barely ranks: "
+        f"{formatting.rank_with_interval(best)}, with "
+        f"{formatting.number(best['high_tercile'])} against "
+        f"{formatting.number(best['low_tercile'])}. It is a weak signal, "
+        "picked among several models, and is not enough to choose a site."
+    )

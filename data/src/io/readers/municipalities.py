@@ -2,15 +2,25 @@
 
 import json
 import pathlib
+from typing import Any
 
 import pandas as pd
 
 from src.io import raw_files
 
 
-def read_catalog(raw: pathlib.Path) -> list[dict]:
-    """Municipalities with a 5-digit code and numeric coordinates."""
-    rows = json.loads((raw / raw_files.MUNICIPALITIES).read_text(encoding="utf-8"))
+def read_catalog(raw: pathlib.Path) -> list[dict[str, Any]]:
+    """Reads the municipalities with a 5-digit code and numeric coordinates.
+
+    Args:
+        raw: Raw data folder.
+
+    Returns:
+        One entry per municipality.
+    """
+    rows = json.loads(
+        (raw / raw_files.MUNICIPALITIES).read_text(encoding="utf-8")
+    )
     return [
         {
             "code": r["cod_mpio"].zfill(5),
@@ -24,7 +34,13 @@ def read_catalog(raw: pathlib.Path) -> list[dict]:
 
 
 def read(raw: pathlib.Path) -> pd.DataFrame:
-    """Municipality catalog with the SRTM elevation in meters.
+    """Reads the municipality catalog with the SRTM elevation in meters.
+
+    Args:
+        raw: Raw data folder.
+
+    Returns:
+        One row per municipality.
 
     Raises:
         ValueError: If the elevations do not match the catalog.
@@ -35,6 +51,8 @@ def read(raw: pathlib.Path) -> pd.DataFrame:
         response = json.loads(file.read_text(encoding="utf-8"))
         elevations += [point["elevation"] for point in response["results"]]
     if len(elevations) != len(table):
-        raise ValueError(f"{len(elevations)} elevations for {len(table)} municipalities")
+        raise ValueError(
+            f"{len(elevations)} elevations for {len(table)} municipalities"
+        )
     table["elevation"] = pd.to_numeric(pd.Series(elevations), errors="coerce")
     return table

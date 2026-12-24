@@ -11,10 +11,25 @@ _SOCRATA = "https://www.datos.gov.co/resource/{}.json"
 
 def _query(target: str, dataset: str, **clauses: str) -> downloads.DownloadTask:
     # With a fixed order, the same data always produce the same file.
+    """Builds the task of a query to the portal.
+
+    Args:
+        target: Path relative to the raw folder.
+        dataset: Identifier of the dataset.
+        **clauses: SoQL clauses, such as `where` or `select`.
+
+    Returns:
+        The file to download.
+    """
     clauses.setdefault("order", clauses.get("group", ":id"))
     params = {"$limit": "200000", **{f"${k}": v for k, v in clauses.items()}}
     return downloads.DownloadTask(
-        target, _SOCRATA.format(dataset), http.is_json, tuple(params.items()), refreshable=True)
+        target,
+        _SOCRATA.format(dataset),
+        http.is_json,
+        tuple(params.items()),
+        refreshable=True,
+    )
 
 
 class CoreOpenData:
@@ -26,17 +41,32 @@ class CoreOpenData:
     pause_s = 0.0
 
     def tasks(self) -> Iterable[downloads.DownloadTask]:
-        yield _query(raw_files.EVA_OLD, "2pnw-mmge", where="cultivo in('CAFE','CACAO')")
-        yield _query(raw_files.EVA_NEW, "uejq-wxrr", where="cultivo in('Café','Cacao')")
+        """Lists one file per dataset.
+
+        Yields:
+            The files to download.
+        """
+        yield _query(
+            raw_files.EVA_OLD, "2pnw-mmge", where="cultivo in('CAFE','CACAO')"
+        )
+        yield _query(
+            raw_files.EVA_NEW, "uejq-wxrr", where="cultivo in('Café','Cacao')"
+        )
         yield _query(raw_files.MUNICIPALITIES, "gdxc-w37w")
         yield _query(
-            raw_files.HARVEST_CALENDAR, "6nv9-uruw",
-            where="cultivo in('Café','Cacao') and calendario='Cosechas'")
+            raw_files.HARVEST_CALENDAR,
+            "6nv9-uruw",
+            where="cultivo in('Café','Cacao') and calendario='Cosechas'",
+        )
         for crop, dataset in (("coffee", "kwvf-nwea"), ("cocoa", "jdjx-qer4")):
-            # Added up on the server: the polygons are too heavy and are not used.
+            # Added up on the server: the polygons are too heavy and are not
+            # used.
             yield _query(
-                raw_files.SUITABILITY[crop], dataset,
-                select="cod_dane_m,aptitud,sum(area_ha) as area_ha", group="cod_dane_m,aptitud")
+                raw_files.SUITABILITY[crop],
+                dataset,
+                select="cod_dane_m,aptitud,sum(area_ha) as area_ha",
+                group="cod_dane_m,aptitud",
+            )
 
 
 class ComplementaryOpenData:
@@ -48,15 +78,25 @@ class ComplementaryOpenData:
     pause_s = 0.0
 
     def tasks(self) -> Iterable[downloads.DownloadTask]:
+        """Lists one file per dataset.
+
+        Yields:
+            The files to download.
+        """
         yield _query(
-            raw_files.SOILS, "ch4u-f3i5",
+            raw_files.SOILS,
+            "ch4u-f3i5",
             select="departamento,municipio,cultivo,ph_agua_suelo,materia_organica,"
-                   "fosforo_bray_ii,aluminio_intercambiable,calcio_intercambiable,"
-                   "magnesio_intercambiable,potasio_intercambiable,fecha_de_an_lisis",
-            order="secuencial")
+            "fosforo_bray_ii,aluminio_intercambiable,calcio_intercambiable,"
+            "magnesio_intercambiable,potasio_intercambiable,fecha_de_an_lisis",
+            order="secuencial",
+        )
         yield _query(raw_files.COCA, "acs4-3wgp")
         yield _query(
-            raw_files.CREDIT, "jjvv-55ck",
+            raw_files.CREDIT,
+            "jjvv-55ck",
             select="cod_municipio,cadena,date_extract_y(fecha_credito) as anio,"
-                   "sum(valor_credito) as valor,count(*) as n",
-            where="cadena in('Café','Cacao')", group="cod_municipio,cadena,anio")
+            "sum(valor_credito) as valor,count(*) as n",
+            where="cadena in('Café','Cacao')",
+            group="cod_municipio,cadena,anio",
+        )

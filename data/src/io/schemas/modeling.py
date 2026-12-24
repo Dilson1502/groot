@@ -1,7 +1,7 @@
 """Data structures shared by the modeling steps."""
 
-import dataclasses
 from collections.abc import Mapping
+import dataclasses
 
 import pandas as pd
 
@@ -16,8 +16,9 @@ class ModelingTable:
         crop: Crop identifier.
         rows: code, year, yield and every feature.
         blocks: Columns of each feature block.
-        yearly_climate: Climate and ENSO blocks for every municipality and year, indexed by
-            code and year; it also covers years without a yield record.
+        yearly_climate: Climate and ENSO blocks for every municipality and year,
+            indexed by code and year; it also covers years without a yield
+            record.
     """
 
     crop: str
@@ -26,10 +27,25 @@ class ModelingTable:
     yearly_climate: pd.DataFrame
 
     def columns(self, *names: str) -> tuple[str, ...]:
-        """Columns of several blocks, in order and without repetition."""
+        """Joins the columns of several blocks.
+
+        Args:
+            *names: Names of the blocks.
+
+        Returns:
+            The columns, in order and without repetition.
+        """
         return tuple(dict.fromkeys(c for n in names for c in self.blocks[n]))
 
     def with_rows(self, rows: pd.DataFrame) -> "ModelingTable":
+        """Copies the table with other rows.
+
+        Args:
+            rows: Rows of the copy.
+
+        Returns:
+            The new table.
+        """
         return dataclasses.replace(self, rows=rows.reset_index(drop=True))
 
 
@@ -43,7 +59,8 @@ class ExperimentContext:
         tables: Modeling table of each crop.
         suitability: Percentage of area in each suitability class, by crop.
         eva_national_t: Yearly coffee total in the EVA, before cleaning.
-        federation_monthly_t: Monthly production reported by the Coffee Federation.
+        federation_monthly_t: Monthly production reported by the Coffee
+            Federation.
         adjusted_years: Years with a uniform adjustment, by crop.
     """
 
@@ -63,7 +80,14 @@ class ExperimentContext:
 
 @dataclasses.dataclass(frozen=True)
 class PreparedData:
-    """Experiment context, audit tables and climate cubes."""
+    """Everything that the later stages need.
+
+    Attributes:
+        context: Data for the experiments.
+        audit: Audit tables, by name.
+        power: NASA POWER climate.
+        chirps: CHIRPS rainfall, or None when it could not be downloaded.
+    """
 
     context: ExperimentContext
     audit: dict[str, pd.DataFrame]
@@ -73,7 +97,14 @@ class PreparedData:
 
 @dataclasses.dataclass(frozen=True)
 class Contribution:
-    """Change in R² when a feature block is added, with its 95 % interval."""
+    """Change in R² when a feature block is added.
+
+    Attributes:
+        r2_without: R² without the block.
+        r2_with: R² with the block.
+        ci_low: Lower end of the 95% interval of the change.
+        ci_high: Upper end of the 95% interval of the change.
+    """
 
     r2_without: float
     r2_with: float
@@ -82,4 +113,5 @@ class Contribution:
 
     @property
     def delta(self) -> float:
+        """Change in R²."""
         return self.r2_with - self.r2_without

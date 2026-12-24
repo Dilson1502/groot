@@ -12,16 +12,30 @@ from src.transforms.features import modeling_table
 
 _LOG = logging.getLogger(__name__)
 AUDIT_TABLES = (
-    "excluded_records", "audit_by_year", "outliers", "national_series", "eva_vs_federation")
+    "excluded_records",
+    "audit_by_year",
+    "outliers",
+    "national_series",
+    "eva_vs_federation",
+)
 
 
 def prepare(data: sources.SourceData) -> modeling.PreparedData:
-    """Cleans and audits the yield records, and builds the modeling tables."""
+    """Cleans and audits the yield records, and builds the modeling tables.
+
+    Args:
+        data: Raw data already parsed.
+
+    Returns:
+        Data for the experiments, the audit tables and the app.
+    """
     cleaned = cleaning.clean(data.records)
     valid = cleaned.valid
     _LOG.info("Last year with complete EVA records: %d", valid["year"].max())
     by_year = audit.by_year(valid)
-    comparison = national.compare_with_federation(data.records, data.federation_monthly_t)
+    comparison = national.compare_with_federation(
+        data.records, data.federation_monthly_t
+    )
     builder = modeling_table.ModelingTableBuilder(data)
     flagged = by_year[by_year["uniform_adjustment"]]
     context = modeling.ExperimentContext(
@@ -32,11 +46,22 @@ def prepare(data: sources.SourceData) -> modeling.PreparedData:
         eva_national_t=comparison.set_index("year")["eva_t"],
         federation_monthly_t=data.federation_monthly_t,
         adjusted_years={
-            c: tuple(flagged.loc[flagged["crop"] == c, "year"]) for c in settings.CROPS},
+            c: tuple(flagged.loc[flagged["crop"] == c, "year"])
+            for c in settings.CROPS
+        },
     )
     tables = {
         "excluded_records": cleaned.excluded[
-            ["crop", "code", "year", "reason", "harvested_ha", "production_t", "yield_t_ha"]],
+            [
+                "crop",
+                "code",
+                "year",
+                "reason",
+                "harvested_ha",
+                "production_t",
+                "yield_t_ha",
+            ]
+        ],
         "audit_by_year": by_year,
         "outliers": audit.outliers(valid),
         "national_series": national.national_series(valid),

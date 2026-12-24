@@ -1,5 +1,5 @@
--- Tables that the backend reads. The pipeline creates them again on every publication, so
--- a change here needs no migration.
+-- Tables that the backend reads. The pipeline creates them again on every
+-- publication, so a change here needs no migration.
 
 CREATE TABLE municipalities (
     code text PRIMARY KEY CHECK (code ~ '^\d{5}$'),

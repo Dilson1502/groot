@@ -8,7 +8,8 @@ COFFEE = "coffee"
 COCOA = "cocoa"
 CROPS = (COFFEE, COCOA)
 
-# The last year is not fixed here: it comes from the data (`io.readers.eva.last_complete_year`).
+# The last year is not fixed here: it comes from the data
+# (`io.readers.eva.last_complete_year`).
 FIRST_CLIMATE_YEAR = 1991
 # Anomaly baseline: earlier than the whole yield series.
 CLIMATE_BASELINE = (1991, 2006)
@@ -37,19 +38,23 @@ class Paths:
 
     @property
     def raw(self) -> pathlib.Path:
+        """Folder of the downloaded files."""
         return self.storage / "raw"
 
     @property
     def interim(self) -> pathlib.Path:
+        """Folder of the intermediate files."""
         return self.storage / "interim"
 
     @property
     def results(self) -> pathlib.Path:
-        return self.delivery / "resultados"
+        """Folder of the result tables."""
+        return self.delivery / "results"
 
     @property
     def report(self) -> pathlib.Path:
-        return self.delivery / "RESULTADOS.md"
+        """File of the results report."""
+        return self.delivery / "RESULTS.md"
 
     def create(self) -> None:
         """Creates the output folders that are missing."""
@@ -58,18 +63,41 @@ class Paths:
 
 
 def default_paths() -> Paths:
-    """Reads STORAGE_DIR and DELIVERY_DIR; by default, uses the folders of the repository."""
+    """Finds the folders of the project.
+
+    Reads STORAGE_DIR and DELIVERY_DIR; by default, uses the repository folders.
+
+    Returns:
+        The project folders.
+    """
     project = pathlib.Path(__file__).resolve().parents[2]
     return Paths(
-        storage=pathlib.Path(os.environ.get("STORAGE_DIR", project / "storage")),
-        delivery=pathlib.Path(os.environ.get("DELIVERY_DIR", project.parent)))
+        storage=pathlib.Path(
+            os.environ.get("STORAGE_DIR", project / "storage")
+        ),
+        delivery=pathlib.Path(os.environ.get("DELIVERY_DIR", project.parent)),
+    )
 
 
 def database_url() -> str:
-    """Address of Postgres, with the credentials. There is no default on purpose."""
+    """Reads the address of Postgres. There is no default on purpose.
+
+    Returns:
+        Address with the credentials.
+
+    Raises:
+        KeyError: If DATABASE_URL is not set.
+    """
     return os.environ["DATABASE_URL"]
 
 
 def flag(name: str) -> bool:
-    """Reads an on/off environment variable, such as FORCE=1."""
+    """Reads an on/off environment variable, such as FORCE=1.
+
+    Args:
+        name: Name of the variable.
+
+    Returns:
+        True when its value is 1.
+    """
     return os.environ.get(name, "0") == "1"

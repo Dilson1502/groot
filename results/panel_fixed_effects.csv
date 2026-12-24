@@ -1,0 +1,5 @@
+crop,fixed_effects,n,within_r2,shuffled_r2_median,shuffled_r2_p95,p_value
+coffee,municipality,10876,0.0996256,0.0466614,0.0923884,0.0365449
+coffee,municipality + year,10876,0.00288114,0.00488104,0.00937398,0.857143
+cocoa,municipality,8934,0.00997127,0.00756491,0.0148278,0.262458
+cocoa,municipality + year,8934,0.00170833,0.00267365,0.00552884,0.813953

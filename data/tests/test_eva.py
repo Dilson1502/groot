@@ -1,6 +1,7 @@
 """Tests of the cleaning and audit of the yield records."""
 
 import json
+import pathlib
 
 import pandas as pd
 import pytest
@@ -12,43 +13,68 @@ from src.transforms.eva import audit
 from src.transforms.eva import cleaning
 from src.transforms.eva import national
 
+_Row = tuple[str, int, float | None, float]
 
-def _records(rows):
-    table = pd.DataFrame(rows, columns=["code", "year", "harvested_ha", "production_t"])
+
+def _records(rows: list[_Row]) -> pd.DataFrame:
+    table = pd.DataFrame(
+        rows, columns=["code", "year", "harvested_ha", "production_t"]
+    )
     return table.assign(crop=settings.COFFEE, planted_ha=table["harvested_ha"])
 
 
-def test_normalize_code_restores_the_leading_zero():
-    assert list(eva.normalize_code(pd.Series(["5001", "05001", 5001]))) == ["05001"] * 3
+def test_normalize_code_restores_the_leading_zero() -> None:
+    assert (
+        list(eva.normalize_code(pd.Series(["5001", "05001", 5001])))
+        == ["05001"] * 3
+    )
 
 
-def test_clean_records_every_reason():
-    result = cleaning.clean(_records([
-        ("05001", 2010, 100, 90), ("05002", 2010, 0, 10), ("05003", 2010, 10, 0),
-        ("05004", 2010, 10, 40), ("05005", 2010, None, 5)]))
+def test_clean_records_every_reason() -> None:
+    result = cleaning.clean(
+        _records([
+            ("05001", 2010, 100, 90),
+            ("05002", 2010, 0, 10),
+            ("05003", 2010, 10, 0),
+            ("05004", 2010, 10, 40),
+            ("05005", 2010, None, 5),
+        ])
+    )
     assert list(result.valid["code"]) == ["05001"]
     assert result.excluded.set_index("code")["reason"].to_dict() == {
-        "05002": cleaning.NO_HARVEST, "05003": cleaning.NO_PRODUCTION,
-        "05004": cleaning.ABOVE_MAXIMUM, "05005": cleaning.NO_HARVEST}
+        "05002": cleaning.NO_HARVEST,
+        "05003": cleaning.NO_PRODUCTION,
+        "05004": cleaning.ABOVE_MAXIMUM,
+        "05005": cleaning.NO_HARVEST,
+    }
 
 
-def test_a_scale_jump_needs_several_municipalities_at_once():
-    def series(code, middle):
-        return [(code, 2007, 100, 20), (code, 2008, 100, middle), (code, 2009, 100, 20)]
+def test_a_scale_jump_needs_several_municipalities_at_once() -> None:
+    def series(code: str, middle: float) -> list[_Row]:
+        return [
+            (code, 2007, 100, 20),
+            (code, 2008, 100, middle),
+            (code, 2009, 100, 20),
+        ]
 
-    group = sum((series(f"2500{i}", 200) for i in range(5)), [])
+    group = [row for i in range(5) for row in series(f"2500{i}", 200)]
     result = cleaning.clean(_records(group + series("05001", 200)))
     assert set(result.excluded["code"]) == {f"2500{i}" for i in range(5)}
     assert set(result.excluded["reason"]) == {cleaning.SCALE_ERROR}
 
 
-def test_audit_tells_copies_from_uniform_adjustments():
-    rows = []
+def test_audit_tells_copies_from_uniform_adjustments() -> None:
+    rows: list[_Row] = []
     for i in range(10):
         value = 50 + 5 * i
-        rows += [(f"0500{i}", 2010, 100, value), (f"0500{i}", 2011, 100, value),
-                 (f"0500{i}", 2012, 100, value * 1.2)]
-    table = audit.by_year(cleaning.clean(_records(rows)).valid).set_index("year")
+        rows += [
+            (f"0500{i}", 2010, 100, value),
+            (f"0500{i}", 2011, 100, value),
+            (f"0500{i}", 2012, 100, value * 1.2),
+        ]
+    table = audit.by_year(cleaning.clean(_records(rows)).valid).set_index(
+        "year"
+    )
     assert table.loc[2011, "pct_repeats_yield"] == 100
     assert not table.loc[2011, "uniform_adjustment"]
     assert table.loc[2012, "pct_same_factor"] == 100
@@ -56,21 +82,31 @@ def test_audit_tells_copies_from_uniform_adjustments():
 
 
 @pytest.mark.parametrize("new_rows, expected", [(100, 2026), (30, 2025)])
-def test_a_partly_published_year_does_not_count(tmp_path, new_rows, expected):
+def test_a_partly_published_year_does_not_count(
+    tmp_path: pathlib.Path, new_rows: int, expected: int
+) -> None:
     rows = [{"a_o": str(y)} for y in (2024, 2025) for _ in range(100)]
     rows += [{"a_o": "2026"}] * new_rows
-    (tmp_path / raw_files.EVA_NEW).write_text(json.dumps(rows), encoding="utf-8")
+    (tmp_path / raw_files.EVA_NEW).write_text(
+        json.dumps(rows), encoding="utf-8"
+    )
     assert eva.last_complete_year(tmp_path) == expected
 
 
-def test_an_outlier_falls_against_both_neighbors():
-    rows = [("05001", 2019, 100, 100), ("05001", 2020, 100, 20), ("05001", 2021, 100, 100),
-            ("05002", 2019, 100, 100), ("05002", 2020, 100, 20), ("05002", 2021, 100, 20)]
+def test_an_outlier_falls_against_both_neighbors() -> None:
+    rows: list[_Row] = [
+        ("05001", 2019, 100, 100),
+        ("05001", 2020, 100, 20),
+        ("05001", 2021, 100, 100),
+        ("05002", 2019, 100, 100),
+        ("05002", 2020, 100, 20),
+        ("05002", 2021, 100, 20),
+    ]
     table = audit.outliers(cleaning.clean(_records(rows)).valid)
     assert table[["code", "year"]].values.tolist() == [["05001", 2020]]
 
 
-def test_expected_change_does_not_use_the_eva_of_the_same_year():
+def test_expected_change_does_not_use_the_eva_of_the_same_year() -> None:
     months = pd.period_range("2012-01", "2016-12", freq="M")
     monthly = pd.Series(10.0 + months.year - 2012, index=months)
     eva_t = pd.Series({y: 100.0 + y for y in range(2012, 2017)})

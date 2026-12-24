@@ -1,6 +1,7 @@
 """Rows of the database that the backend reads.
 
-Each dataclass is a table of `serving.sql` and its fields are the columns, in order.
+Each dataclass is a table of `serving.sql` and its fields are the columns, in
+order.
 """
 
 import dataclasses
@@ -9,7 +10,7 @@ import datetime
 
 @dataclasses.dataclass(frozen=True)
 class Municipality:
-    """Fixed attributes and temperature trend. `code` is the official five-digit one."""
+    """Fixed attributes and temperature trend; `code` has five digits."""
 
     code: str
     name: str
@@ -31,7 +32,7 @@ class MonthlyRainfall:
 
 @dataclasses.dataclass(frozen=True)
 class CropRecord:
-    """A crop in a municipality: reliability of its history and official suitability."""
+    """Reliability of the history and suitability of a crop in a place."""
 
     code: str
     crop: str
@@ -98,7 +99,7 @@ class LocationAccuracy:
 
 @dataclasses.dataclass(frozen=True)
 class CropPeriod:
-    """National yield and cuts between low, medium and high zones in a period."""
+    """National yield and cuts between the zones of a period."""
 
     crop: str
     period: str
@@ -121,7 +122,8 @@ class Source:
 class Publication:
     """Single row with the parameters shared by every query.
 
-    `outline` has the rings of the country as JSON text. The database adds the time.
+    `outline` has the rings of the country as JSON text. The database adds the
+    time.
     """
 
     neighbors: int

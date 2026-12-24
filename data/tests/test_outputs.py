@@ -1,125 +1,203 @@
 """Checks the generated files. Skipped when the analysis has not been run yet.
 
-The published names are written out here on purpose: they are the delivery contract, and
-these tests must fail if `output_contract` changes any of them.
+The names are written out here on purpose: they are the delivery contract, and
+these tests must fail if the code changes any of them.
 """
 
 import os
 
 import pandas as pd
 import psycopg
-import pytest
 from psycopg import rows
+import pytest
 
 from src.config import settings
 from src.io.readers import result_tables
+from src.io.schemas import result_files
 from src.services.publishing.report import writer
 
 _PATHS = settings.default_paths()
-_CONTRIBUTION = {"delta_R2", "ic_inf", "ic_sup"}
+_CONTRIBUTION = {"r2_without", "r2_with", "delta_r2", "ci_low", "ci_high"}
 _COLUMNS = {
-    "metricas.csv": {"esquema", "cultivo", "modelo", "n", "R2", "RMSE", "MAE"},
-    "registros_excluidos.csv": {"cultivo", "cod", "anio", "motivo"},
-    "auditoria_por_anio.csv": {
-        "cultivo", "anio", "pct_repite_rend", "pct_mismo_factor", "correl_anio_anterior"},
-    "valores_atipicos.csv": {"cultivo", "cod", "anio", "rend", "razon"},
-    "serie_nacional.csv": {
-        "cultivo", "anio", "produccion", "cosechada", "rend_nacional", "millones_sacos_60kg"},
-    "eva_vs_fnc.csv": {"anio", "EVA_t", "FNC_t", "EVA/FNC"},
-    "aporte_clima.csv": {"cultivo", "esquema", "subconjunto", "sin", "con"} | _CONTRIBUTION,
-    "placebo_lgbm.csv": {"cultivo", "semilla", "R2"},
-    "aporte_fnc.csv": {
-        "subconjunto", "modelo", "bloque", "R2_sin", "R2_con"} | _CONTRIBUTION,
-    "ubicacion_validacion.csv": {
-        "cultivo", "entrena", "evalua", "esquema", "modelo", "R2", "spearman", "tercio_bajo",
-        "tercio_alto"},
+    "metrics.csv": {"scheme", "crop", "model", "n", "r2", "rmse", "mae"},
+    "excluded_records.csv": {"crop", "code", "year", "reason"},
+    "audit_by_year.csv": {
+        "crop",
+        "year",
+        "pct_repeats_yield",
+        "pct_same_factor",
+        "previous_year_correlation",
+    },
+    "outliers.csv": {"crop", "code", "year", "yield_t_ha", "ratio"},
+    "national_series.csv": {
+        "crop",
+        "year",
+        "production_t",
+        "harvested_ha",
+        "national_yield",
+        "million_bags",
+    },
+    "eva_vs_federation.csv": {
+        "year",
+        "eva_t",
+        "federation_t",
+        "eva_federation_ratio",
+    },
+    "climate_contribution.csv": {
+        "crop",
+        "scheme",
+        "subset",
+        "without",
+        "with_block",
+    }
+    | _CONTRIBUTION,
+    "placebo.csv": {"crop", "seed", "r2"},
+    "federation_contribution.csv": {"subset", "model", "block"} | _CONTRIBUTION,
+    "location_validation.csv": {
+        "crop",
+        "trained_on",
+        "evaluated_on",
+        "scheme",
+        "model",
+        "r2",
+        "spearman",
+        "low_tercile",
+        "high_tercile",
+    },
 }
 _FUTURE_MODELS = {
-    "base: año anterior", "base: promedio histórico", "ridge: historial",
-    "ridge: historial+clima", "lgbm: historial", "lgbm: historial+clima+ENSO",
-    "lgbm: solo clima", "panel EF + clima"}
+    "baseline: previous year",
+    "baseline: historical mean",
+    "ridge: history",
+    "ridge: history+climate",
+    "lgbm: history",
+    "lgbm: history+climate+ENSO",
+    "lgbm: climate only",
+    "FE panel + climate",
+}
 
 pytestmark = pytest.mark.skipif(
-    not _PATHS.report.exists(), reason="the analysis has not been run")
+    not (_PATHS.results / "metrics.csv").exists(),
+    reason="the analysis has not been run",
+)
 
 
-def _read(name):
-    return pd.read_csv(_PATHS.results / name, dtype={"cod": str})
+def _read(name: str) -> pd.DataFrame:
+    return pd.read_csv(_PATHS.results / name, dtype={"code": str})
+
+
+def test_the_folder_has_exactly_the_delivered_files() -> None:
+    files = {path.name for path in _PATHS.results.iterdir()}
+    assert files == set(result_files.FILES.values())
 
 
 @pytest.mark.parametrize("name", sorted(_COLUMNS))
-def test_mandatory_columns(name):
+def test_mandatory_columns(name: str) -> None:
     table = _read(name)
     assert _COLUMNS[name] <= set(table.columns)
     assert len(table)
-    if "cultivo" in table:
-        assert set(table["cultivo"]) == {"CAFE", "CACAO"}
-    if "cod" in table:
-        assert table["cod"].str.fullmatch(r"\d{5}").all()
+    if "crop" in table:
+        assert set(table["crop"]) == {"coffee", "cocoa"}
+    if "code" in table:
+        assert table["code"].str.fullmatch(r"\d{5}").all()
 
 
-def test_predictions_are_complete_and_on_the_same_rows():
-    table = pd.read_parquet(_PATHS.results / "predicciones.parquet")
+def test_predictions_are_complete_and_on_the_same_rows() -> None:
+    table = pd.read_parquet(_PATHS.results / "predictions.parquet")
     assert list(table.columns) == [
-        "cultivo", "cod", "anio", "rend", "lag1", "esquema", "modelo", "pred"]
-    assert set(table.loc[table["esquema"] == "años futuros", "modelo"]) == _FUTURE_MODELS
-    assert not table.duplicated(["cultivo", "esquema", "modelo", "cod", "anio"]).any()
-    keys = pd.util.hash_pandas_object(table[["cod", "anio"]], index=False)
-    digests = keys.groupby([table["cultivo"], table["esquema"], table["modelo"]]).sum()
+        "crop",
+        "code",
+        "year",
+        "yield_t_ha",
+        "lag1",
+        "scheme",
+        "model",
+        "prediction",
+    ]
+    future = table.loc[table["scheme"] == "future years", "model"]
+    assert set(future) == _FUTURE_MODELS
+    keys = ["crop", "scheme", "model", "code", "year"]
+    assert not table.duplicated(keys).any()
+    row_keys = pd.util.hash_pandas_object(table[["code", "year"]], index=False)
+    digests = row_keys.groupby([
+        table["crop"],
+        table["scheme"],
+        table["model"],
+    ]).sum()
     assert (digests.groupby(level=[0, 1]).nunique() == 1).all()
 
 
-def test_metrics_come_from_the_predictions():
-    table = pd.read_parquet(_PATHS.results / "predicciones.parquet")
-    r2 = _read("metricas.csv").set_index(["esquema", "cultivo", "modelo"])["R2"]
-    for key, g in table.groupby(["esquema", "cultivo", "modelo"]):
-        residual = ((g["rend"] - g["pred"]) ** 2).sum()
-        total = ((g["rend"] - g["rend"].mean()) ** 2).sum()
+def test_metrics_come_from_the_predictions() -> None:
+    table = pd.read_parquet(_PATHS.results / "predictions.parquet")
+    keys = ["scheme", "crop", "model"]
+    r2 = _read("metrics.csv").set_index(keys)["r2"].to_dict()
+    for key, g in table.groupby(keys):
+        residual = ((g["yield_t_ha"] - g["prediction"]) ** 2).sum()
+        total = ((g["yield_t_ha"] - g["yield_t_ha"].mean()) ** 2).sum()
         assert r2[key] == pytest.approx(1 - residual / total, abs=1e-4)
 
 
-def test_mandatory_rows_and_repetitions():
-    assert (_read("placebo_lgbm.csv").groupby("cultivo")["semilla"].count() >= 20).all()
-    federation = _read("aporte_fnc.csv")
-    last_year = _read("serie_nacional.csv")["anio"].max()
-    assert f"todo 2014-{last_year}" in set(federation["subconjunto"])
-    assert {"regla", "ridge", "lgbm"} == set(federation["modelo"])
-    assert "+ producción FNC anual" in set(federation["bloque"])
-    assert "vecinos (10 más cercanos)" in set(_read("ubicacion_validacion.csv")["modelo"])
+def test_mandatory_rows_and_repetitions() -> None:
+    seeds = _read("placebo.csv").groupby("crop")["seed"].count()
+    assert (seeds >= 20).all()
+    federation = _read("federation_contribution.csv")
+    last_year = _read("national_series.csv")["year"].max()
+    assert f"all 2014-{last_year}" in set(federation["subset"])
+    assert set(federation["model"]) == {"rule", "ridge", "lgbm"}
+    assert "+ full-year Federation production" in set(federation["block"])
+    location_models = set(_read("location_validation.csv")["model"])
+    assert "neighbors (10 nearest)" in location_models
 
 
-def test_the_report_matches_the_tables():
+def test_the_report_matches_the_tables() -> None:
     text = _PATHS.report.read_text(encoding="utf-8")
     assert text == writer.render(_PATHS, result_tables.read_all(_PATHS.results))
     assert "nan" not in text.split()
     # A figure computed separately, so as not to depend only on the generator.
-    ratio = _read("eva_vs_fnc.csv").set_index("anio")["EVA/FNC"]
+    ratio = _read("eva_vs_federation.csv").set_index("year")[
+        "eva_federation_ratio"
+    ]
     before, since = ratio[ratio.index <= 2012], ratio[ratio.index >= 2013]
-    assert f"entre {before.min():.2f} y {before.max():.2f} veces" in text
-    assert f"entre {since.min():.2f} y {since.max():.2f} desde 2013" in text
+    assert f"between {before.min():.2f} and {before.max():.2f} times" in text
+    assert f"between {since.min():.2f} and {since.max():.2f} since 2013" in text
 
 
-@pytest.mark.skipif("DATABASE_URL" not in os.environ, reason="there is no database")
-def test_the_database_matches_the_tables():
-    location, climate = _read("ubicacion_validacion.csv"), _read("aporte_clima.csv")
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=rows.dict_row) as connection:
-        served = {r["crop"]: r for r in connection.execute(
-            "SELECT * FROM serving.crop_validation JOIN serving.location_accuracy USING (crop) "
-            "WHERE held_out = 'municipality'")}
+@pytest.mark.skipif(
+    "DATABASE_URL" not in os.environ, reason="there is no database"
+)
+def test_the_database_matches_the_tables() -> None:
+    location = _read("location_validation.csv")
+    climate = _read("climate_contribution.csv")
+    with psycopg.connect(
+        os.environ["DATABASE_URL"], row_factory=rows.dict_row
+    ) as connection:
+        accuracy = connection.execute(
+            "SELECT * FROM serving.crop_validation "
+            "JOIN serving.location_accuracy USING (crop) "
+            "WHERE held_out = 'municipality'"
+        )
+        served = {row["crop"]: row for row in accuracy}
         excluded = connection.execute(
-            "SELECT count(*) AS n FROM serving.yearly_yields WHERE yield_t_ha IS NULL"
-        ).fetchone()["n"]
-    assert excluded == len(_read("registros_excluidos.csv"))
-    for crop, published in (("coffee", "CAFE"), ("cocoa", "CACAO")):
+            "SELECT count(*) AS n FROM serving.yearly_yields "
+            "WHERE yield_t_ha IS NULL"
+        ).fetchall()
+    assert excluded == [{"n": len(_read("excluded_records.csv"))}]
+    for crop in ("coffee", "cocoa"):
         data = served[crop]
-        row = location.query(
-            "cultivo == @published and entrena == 'viejo' and evalua == 'nuevo' and "
-            "esquema == 'municipio no visto' and modelo == 'vecinos (10 más cercanos)'").iloc[0]
-        for field, column in (("r2", "R2"), ("spearman", "spearman"),
-                              ("low_tercile", "tercio_bajo"), ("high_tercile", "tercio_alto")):
-            assert data[field] == pytest.approx(row[column], abs=6e-4)
-        assert data["zone_supported"] == (row["spearman_ic_inf"] > 0)
-        future = climate.query(
-            "cultivo == @published and esquema == 'años futuros' and subconjunto == 'todo' and "
-            "sin == 'lgbm: historial'").iloc[0]
-        assert data["delta_r2"] == pytest.approx(future["delta_R2"], abs=6e-4)
+        row = location[
+            (location["crop"] == crop)
+            & (location["trained_on"] == "old")
+            & (location["evaluated_on"] == "new")
+            & (location["scheme"] == "held-out municipality")
+            & (location["model"] == "neighbors (10 nearest)")
+        ].iloc[0]
+        for field in ("r2", "spearman", "low_tercile", "high_tercile"):
+            assert data[field] == pytest.approx(row[field], abs=6e-4)
+        assert data["zone_supported"] == (row["spearman_ci_low"] > 0)
+        future = climate[
+            (climate["crop"] == crop)
+            & (climate["scheme"] == "future years")
+            & (climate["subset"] == "all")
+            & (climate["without"] == "lgbm: history")
+        ].iloc[0]
+        assert data["delta_r2"] == pytest.approx(future["delta_r2"], abs=6e-4)

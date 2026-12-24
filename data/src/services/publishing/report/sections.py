@@ -1,245 +1,514 @@
 """Detailed sections of the report, one function each."""
 
+from collections.abc import Mapping
+import types
+
 import pandas as pd
 
 from src.config import settings
-from src.io.schemas import output_contract
 from src.modeling.evaluation import schemes
 from src.services.experiments import base
 from src.services.experiments import model_specs
+from src.services.publishing.report import formatting
 from src.services.publishing.report import results as results_lib
-from src.services.publishing.report.formatting import (
-    CROP_LABELS, markdown_table, number, rank_with_interval, reading, select, with_interval)
 from src.transforms.location import relative_yield
 
-_label = output_contract.to_published
 _MIN_OUTLIERS = 10
-
-
-# Data quality ---------------------------------------------------------------
+_REASONS: Mapping[str, str] = types.MappingProxyType({
+    "no_harvest": "no harvested area",
+    "no_production": "no production",
+    "scale_error": "department and year with yields multiplied by ~10",
+    "above_maximum": f"yield above {settings.MAX_YIELD_T_HA:g} t/ha",
+})
 
 
 def data_quality(results: results_lib.Results) -> str:
-    """Problems of the yield records."""
-    audit, excluded = results["audit_by_year"], results["excluded_records"]
-    ratio = results["eva_vs_federation"].dropna().set_index("year")["eva_federation_ratio"]
+    """Describes the problems of the yield records.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown text.
+    """
+    number = formatting.number
+    excluded = results["excluded_records"]
+    ratio = (
+        results["eva_vs_federation"]
+        .dropna()
+        .set_index("year")["eva_federation_ratio"]
+    )
+    before, since = ratio.loc[:2012], ratio.loc[2013:]
     rows = [
-        (CROP_LABELS[r.crop], r.year, number(r.pct_repeats_yield, 0),
-         number(r.pct_same_factor, 0), number(r.median_factor),
-         number(r.previous_year_correlation), "sí" if r.uniform_adjustment else "")
-        for r in audit.itertuples()]
-    reasons = excluded.groupby(["crop", excluded["reason"].map(_label)]).size()
-    pairs = select(results["metrics"], scheme=schemes.RANDOM_SPLIT,
-                   model=model_specs.LGBM_CLIMATE)["n"].sum()
+        (
+            row["crop"],
+            row["year"],
+            number(row["pct_repeats_yield"], 0),
+            number(row["pct_same_factor"], 0),
+            number(row["median_factor"]),
+            number(row["previous_year_correlation"]),
+            "yes" if row["uniform_adjustment"] else "",
+        )
+        for _, row in results["audit_by_year"].iterrows()
+    ]
+    counts = (
+        excluded
+        .assign(reason=excluded["reason"].map(_REASONS))
+        .groupby(["crop", "reason"])
+        .size()
+        .reset_index(name="n")
+    )
+    reasons = [
+        f"{row['crop']}, {row['reason']}: {row['n']}"
+        for _, row in counts.iterrows()
+    ]
+    pairs = formatting.select(
+        results["metrics"],
+        scheme=schemes.RANDOM_SPLIT,
+        model=model_specs.LGBM_CLIMATE,
+    )["n"].sum()
     return "\n\n".join((
-        "## Calidad de los datos",
-        "Las EVA son la única fuente municipal de rendimiento y tienen problemas de origen que "
-        "no se pueden arreglar. Limitan lo que cualquier modelo puede aprender: un valor "
-        "copiado hace que «repetir el año anterior» parezca acertar.",
-        f"- Se usan {int(pairs)} pares de municipio y año con dato el año "
-        f"anterior. Se descartaron {len(excluded)} registros: "
-        + "; ".join(f"{CROP_LABELS[c]}, {m}: {n}" for (c, m), n in reasons.items()) + ".",
-        f"- Café: el total de las EVA fue entre {number(ratio.loc[:2012].min())} y "
-        f"{number(ratio.loc[:2012].max())} veces el de la Federación en "
-        f"{results.first_year}-2012, y entre {number(ratio.loc[2013:].min())} y "
-        f"{number(ratio.loc[2013:].max())} desde 2013. Las dos series están en la misma "
-        "unidad, café verde, aunque la nueva diga «pergamino».",
-        "Porcentaje de municipios que repite el rendimiento del año anterior, porcentaje que "
-        "cambia por el mismo factor (±1 %) y correlación con el año anterior:",
-        markdown_table(
-            ("Cultivo", "Año", "% repite", "% mismo factor", "Factor mediano", "Correlación",
-             "Ajuste uniforme"), rows),
+        "## Data quality",
+        "The EVA (municipal agricultural evaluations) are the only "
+        "municipal source of yields, and they have problems of origin that "
+        "cannot be fixed. These limit what any model can learn: a copied "
+        'value makes "repeat the previous year" look right.',
+        f"- {int(pairs)} pairs of municipality and year with data for the "
+        f"previous year are used. {len(excluded)} records were discarded: "
+        f"{'; '.join(reasons)}.",
+        f"- Coffee: the EVA total was between {number(before.min())} and "
+        f"{number(before.max())} times the Federation's in "
+        f"{results.first_year}-2012, and between {number(since.min())} and "
+        f"{number(since.max())} since 2013. Both series are in the same "
+        'unit, green coffee, although the new one says "parchment".',
+        "Percentage of municipalities that repeat the previous year's "
+        "yield, percentage that change by the same factor (±1%) and "
+        "correlation with the previous year:",
+        formatting.markdown_table(
+            (
+                "Crop",
+                "Year",
+                "% repeats",
+                "% same factor",
+                "Median factor",
+                "Correlation",
+                "Uniform adjustment",
+            ),
+            rows,
+        ),
     ))
 
 
-# Climate --------------------------------------------------------------------
-
-
 def climate(results: results_lib.Results) -> str:
-    """Question 1 in detail."""
+    """Details question 1.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown text.
+    """
     rows = [
-        (CROP_LABELS[r["crop"]], _label(r["scheme"]), _label(r["subset"]),
-         _label(r["with_block"]), number(r["r2_without"]), number(r["r2_with"]),
-         with_interval(r), reading(r))
-        for _, r in results["climate_contribution"].iterrows()]
+        (
+            row["crop"],
+            row["scheme"],
+            row["subset"],
+            row["with_block"],
+            formatting.number(row["r2_without"]),
+            formatting.number(row["r2_with"]),
+            formatting.with_interval(row),
+            formatting.reading(row),
+        )
+        for _, row in results["climate_contribution"].iterrows()
+    ]
     return "\n\n".join((
-        "## 1. Clima",
-        f"Modelos que predicen años futuros (prueba {settings.FIRST_TEST_YEAR}-"
-        f"{results.last_year}, entrenando solo con años anteriores):",
+        "## 1. Climate",
+        "Models that predict future years (test "
+        f"{settings.FIRST_TEST_YEAR}-{results.last_year}, trained only on "
+        "earlier years):",
         _metrics(results["metrics"], schemes.FUTURE_YEARS),
-        "Aporte del clima en cada forma de validar:",
-        markdown_table(
-            ("Cultivo", "Validación", "Años", "Modelo con clima", "R² sin", "R² con", "Cambio",
-             "Lectura"), rows),
-        "En los municipios nunca vistos, el modelo sí conoce otros municipios del mismo año. "
-        "Por eso el clima puede ayudarle a reconocer si fue un año bueno o malo para el país, "
-        "algo que no se sabe al predecir un año futuro.",
-        _placebo(results["placebo"]), _panel(results["panel_fixed_effects"]),
-        _sensitivity(results["hyperparameter_sensitivity"]), _random_split(results["metrics"]),
+        "What climate adds in each form of validation:",
+        formatting.markdown_table(
+            (
+                "Crop",
+                "Validation",
+                "Years",
+                "Model with climate",
+                "R² without",
+                "R² with",
+                "Change",
+                "Reading",
+            ),
+            rows,
+        ),
+        "For unseen municipalities, the model does know other "
+        "municipalities in the same year. Climate can then help it to "
+        "recognize whether the year was good or bad for the country, "
+        "which is unknown when predicting a future year.",
+        _placebo(results["placebo"]),
+        _panel(results["panel_fixed_effects"]),
+        _sensitivity(results["hyperparameter_sensitivity"]),
+        _random_split(results["metrics"]),
     ))
 
 
 def _metrics(metrics: pd.DataFrame, scheme: str) -> str:
-    return markdown_table(("Cultivo", "Modelo", "n", "R²", "RMSE", "MAE"), [
-        (CROP_LABELS[r.crop], _label(r.model), r.n, number(r.r2), number(r.rmse, 3),
-         number(r.mae, 3))
-        for r in select(metrics, scheme=scheme).itertuples()])
+    """Lists the accuracy of every model.
+
+    Args:
+        metrics: Metrics table.
+        scheme: Validation scheme to show.
+
+    Returns:
+        Markdown table.
+    """
+    return formatting.markdown_table(
+        ("Crop", "Model", "n", "R²", "RMSE", "MAE"),
+        [
+            (
+                row["crop"],
+                row["model"],
+                row["n"],
+                formatting.number(row["r2"]),
+                formatting.number(row["rmse"], 3),
+                formatting.number(row["mae"], 3),
+            )
+            for _, row in formatting.select(metrics, scheme=scheme).iterrows()
+        ],
+    )
 
 
 def _placebo(placebo: pd.DataFrame) -> str:
+    """Compares the real climate with the climate of shuffled years.
+
+    Args:
+        placebo: Placebo table. The row without seed has the real climate.
+
+    Returns:
+        One paragraph.
+    """
     phrases = []
     for crop in settings.CROPS:
         own = placebo[placebo["crop"] == crop]
         actual = own.loc[own["seed"].isna(), "r2"].iloc[0]
         chance = own.loc[own["seed"].notna(), "r2"]
+        median, low, high = (
+            formatting.number(value, 3)
+            for value in (chance.median(), chance.min(), chance.max())
+        )
         phrases.append(
-            f"{CROP_LABELS[crop]}, R² {number(actual, 3)} con el clima real y "
-            f"{number(chance.median(), 3)} de mediana (de {number(chance.min(), 3)} a "
-            f"{number(chance.max(), 3)}) con años barajados; el real supera a "
-            f"{int((chance < actual).sum())} de {len(chance)}")
-    return "**Placebo.** Mismo modelo con el clima de otros años: " + "; ".join(phrases) + "."
+            f"{crop}, R² {formatting.number(actual, 3)} with the real climate "
+            f"and a median of {median} ({low} to {high}) with shuffled years; "
+            f"the real one beats {int((chance < actual).sum())} of "
+            f"{len(chance)}"
+        )
+    return (
+        "**Placebo.** Same model with the climate of other years: "
+        f"{'; '.join(phrases)}."
+    )
 
 
 def _panel(panel: pd.DataFrame) -> str:
+    """Separates the national signal of climate from the local one.
+
+    Args:
+        panel: Fixed effects table.
+
+    Returns:
+        Markdown text.
+    """
     rows = [
-        (CROP_LABELS[r.crop], _label(r.fixed_effects), number(r.within_r2, 3),
-         number(r.shuffled_r2_median, 3), number(r.shuffled_r2_p95, 3), number(r.p_value, 3))
-        for r in panel.itertuples()]
+        (
+            row["crop"],
+            row["fixed_effects"],
+            *(
+                formatting.number(row[column], 3)
+                for column in (
+                    "within_r2",
+                    "shuffled_r2_median",
+                    "shuffled_r2_p95",
+                    "p_value",
+                )
+            ),
+        )
+        for _, row in panel.iterrows()
+    ]
     return "\n\n".join((
-        "**Panel: señal nacional o local.** Parte de la variación que explica el clima dentro "
-        "de la muestra. Con efecto de año solo queda la diferencia entre municipios en un "
-        "mismo año. Si el valor no supera al de años barajados, no hay señal:",
-        markdown_table(
-            ("Cultivo", "Efectos fijos", "R² dentro", "Barajado, mediana",
-             "Barajado, percentil 95", "p"), rows)))
+        "**Panel: national or local signal.** Share of the in-sample "
+        "variation that climate explains. With a year effect, only the "
+        "difference between municipalities in the same year remains. "
+        "Without beating the shuffled years, there is no signal:",
+        formatting.markdown_table(
+            (
+                "Crop",
+                "Fixed effects",
+                "Within R²",
+                "Shuffled, median",
+                "Shuffled, 95th percentile",
+                "p",
+            ),
+            rows,
+        ),
+    ))
 
 
 def _sensitivity(sensitivity: pd.DataFrame) -> str:
+    """Shows what climate adds with other hyperparameters.
+
+    Args:
+        sensitivity: Hyperparameter sensitivity table.
+
+    Returns:
+        Markdown text.
+    """
     rows = [
-        (CROP_LABELS[r["crop"]], _label(r["with_block"]), _label(r["variant"]),
-         number(r["r2_without"]), number(r["r2_with"]), with_interval(r))
-        for _, r in sensitivity.iterrows()]
+        (
+            row["crop"],
+            row["with_block"],
+            row["variant"],
+            formatting.number(row["r2_without"]),
+            formatting.number(row["r2_with"]),
+            formatting.with_interval(row),
+        )
+        for _, row in sensitivity.iterrows()
+    ]
     return "\n\n".join((
-        "**Otros hiperparámetros.** Aporte del clima en años futuros:",
-        markdown_table(("Cultivo", "Modelo", "Variante", "R² sin", "R² con", "Cambio"), rows)))
+        "**Other hyperparameters.** What climate adds in future years:",
+        formatting.markdown_table(
+            ("Crop", "Model", "Variant", "R² without", "R² with", "Change"),
+            rows,
+        ),
+    ))
 
 
 def _random_split(metrics: pd.DataFrame) -> str:
-    r2 = select(metrics, model=model_specs.LGBM_CLIMATE).set_index(["crop", "scheme"])["r2"]
+    """Shows how much a random split flatters the models.
+
+    Args:
+        metrics: Metrics table.
+
+    Returns:
+        One paragraph.
+    """
+    r2 = formatting.select(metrics, model=model_specs.LGBM_CLIMATE).set_index([
+        "crop",
+        "scheme",
+    ])["r2"]
     phrases = [
-        f"{CROP_LABELS[c]}, {number(r2[c, schemes.RANDOM_SPLIT])} frente a "
-        f"{number(r2[c, schemes.FUTURE_YEARS])}" for c in settings.CROPS]
-    return ("**Cuánto engaña la división aleatoria.** R² de LightGBM con solo clima al mezclar "
-            "filas al azar, frente al de años futuros: " + "; ".join(phrases) + ".")
-
-
-# Other data -----------------------------------------------------------------
+        f"{crop}, {formatting.number(r2[crop, schemes.RANDOM_SPLIT])} against "
+        f"{formatting.number(r2[crop, schemes.FUTURE_YEARS])}"
+        for crop in settings.CROPS
+    ]
+    return (
+        "**How misleading the random split is.** R² of LightGBM with climate "
+        "only when rows are mixed at random, against future years: "
+        f"{'; '.join(phrases)}."
+    )
 
 
 def other_data(results: results_lib.Results) -> str:
-    """Question 2 in detail."""
-    blocks = sorted(
-        ((CROP_LABELS[r["crop"]], _label(r["block"]), r["model"], with_interval(r), reading(r))
-         for _, r in select(results["other_data"], subset=base.ALL).iterrows()),
-        key=lambda row: row[:3])
+    """Details question 2.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown text.
+    """
+    everything = formatting.select(results["other_data"], subset=base.ALL)
+    blocks = [
+        (
+            row["crop"],
+            row["block"],
+            row["model"],
+            formatting.with_interval(row),
+            formatting.reading(row),
+        )
+        for _, row in everything.sort_values([
+            "crop",
+            "block",
+            "model",
+        ]).iterrows()
+    ]
     federation = [
-        (_label(r["subset"]), _label(r["model"]), _label(r["block"]), number(r["r2_without"]),
-         number(r["r2_with"]), with_interval(r), reading(r))
-        for _, r in results["federation_contribution"].iterrows()]
+        (
+            row["subset"],
+            row["model"],
+            row["block"],
+            formatting.number(row["r2_without"]),
+            formatting.number(row["r2_with"]),
+            formatting.with_interval(row),
+            formatting.reading(row),
+        )
+        for _, row in results["federation_contribution"].iterrows()
+    ]
     return "\n\n".join((
-        "## 2. Otros datos abiertos",
-        "Cambio de R² en años futuros al añadir cada bloque, por separado, al historial. Son "
-        f"{len(blocks)} comparaciones: por azar, alguna puede salir distinta de cero.",
-        markdown_table(("Cultivo", "Bloque", "Modelo", "Cambio", "Lectura"), blocks),
-        "**Producción nacional de café.** Usa solo la producción de la Federación del año y "
-        "los totales del año anterior, que se conocen antes de publicarse la EVA. Se evalúa "
-        "desde 2014, primer año con las dos fuentes de acuerdo el año anterior. `regla` es "
-        "repetir el rendimiento del año anterior.",
-        markdown_table(
-            ("Años", "Modelo", "Bloque", "R² sin", "R² con", "Cambio", "Lectura"), federation),
-        "Desde 2013 el total de las EVA coincide casi exactamente con el de la Federación. "
-        "Parte de esta mejora puede reflejar que las EVA se ajustan a esa cifra, y no una "
-        "predicción de la cosecha de cada municipio.",
+        "## 2. Other open data",
+        "Change in R² in future years when each block is added, on its "
+        f"own, to the history. There are {len(blocks)} comparisons: by "
+        "chance, some may differ from zero.",
+        formatting.markdown_table(
+            ("Crop", "Block", "Model", "Change", "Reading"), blocks
+        ),
+        "**National coffee production.** It only uses the Federation's "
+        "production of the year and the totals of the previous one, which "
+        "are known before the EVA are published. It is evaluated since "
+        "2014, the first year in which both sources agreed on the previous "
+        "one. `rule` is repeating the previous year's yield.",
+        formatting.markdown_table(
+            (
+                "Years",
+                "Model",
+                "Block",
+                "R² without",
+                "R² with",
+                "Change",
+                "Reading",
+            ),
+            federation,
+        ),
+        "Since 2013 the EVA total matches the Federation's almost exactly. "
+        "Part of this improvement may reflect that the EVA are adjusted to "
+        "that figure, and not a prediction of the harvest of each "
+        "municipality.",
     ))
-
-
-# Location -------------------------------------------------------------------
 
 
 def location(results: results_lib.Results) -> str:
-    """Question 3 in detail."""
+    """Details question 3.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown text.
+    """
+    number = formatting.number
     table = results["location_validation"]
     rows = []
-    for _, r in table[table["evaluated_on"] != relative_yield.OLD].iterrows():
-        ranks = pd.notna(r["spearman"])
+    for _, row in table[table["evaluated_on"] != relative_yield.OLD].iterrows():
+        ranks = pd.notna(row["spearman"])
         rows.append((
-            CROP_LABELS[r["crop"]], f"{_label(r['trained_on'])} → {_label(r['evaluated_on'])}",
-            _label(r["scheme"]), _label(r["model"]), number(r["r2"]),
-            rank_with_interval(r) if ranks else "",
-            number(r["low_tercile"]) if ranks else "",
-            number(r["high_tercile"]) if ranks else ""))
+            row["crop"],
+            f"{row['trained_on']} → {row['evaluated_on']}",
+            row["scheme"],
+            row["model"],
+            number(row["r2"]),
+            formatting.rank_with_interval(row) if ranks else "",
+            number(row["low_tercile"]) if ranks else "",
+            number(row["high_tercile"]) if ranks else "",
+        ))
     correct = [
-        f"{number(results.neighbors(c)['pct_high_correct'], 0)} % en {CROP_LABELS[c]}"
-        for c in settings.CROPS]
+        f"{number(results.neighbors(crop)['pct_high_correct'], 0)}% in {crop}"
+        for crop in settings.CROPS
+    ]
     return "\n\n".join((
-        "## 3. Ubicación",
-        "Rendimiento relativo al promedio nacional de cada año, promediado por municipio. "
-        f"«Viejo» es {results.old_period} y «nuevo», {results.new_period}. La prueba que se "
-        "parece a decidir una siembra es viejo → nuevo. Las columnas de tercios dan el "
-        "rendimiento relativo real de los municipios que el modelo puso en el tercio más bajo "
-        "y en el más alto.",
-        markdown_table(
-            ("Cultivo", "Entrena → evalúa", "Validación", "Modelo", "R²", "Spearman",
-             "Tercio bajo", "Tercio alto"), rows),
-        "De los municipios señalados como altos con los vecinos, viejo → nuevo, acabaron en el "
-        "tercio alto " + " y ".join(correct) + "; por azar sería 33 %.",
-        "La app muestra una clase de zona solo si el intervalo de Spearman de esa prueba queda "
-        "sobre cero. La regla original exigía además R² mayor que cero y se cambió después de "
-        "ver los resultados; el motivo está en DECISIONS.md.",
+        "## 3. Location",
+        "Yield relative to the national mean of each year, averaged by "
+        f'municipality. "old" is {results.old_period} and "new", '
+        f"{results.new_period}. The test that resembles choosing where to "
+        "sow is old → new. The tercile columns give the real relative "
+        "yield of the municipalities that the model placed in the lowest "
+        "and in the highest third.",
+        formatting.markdown_table(
+            (
+                "Crop",
+                "Trained on → evaluated on",
+                "Validation",
+                "Model",
+                "R²",
+                "Spearman",
+                "Low tercile",
+                "High tercile",
+            ),
+            rows,
+        ),
+        "Of the municipalities marked as high by the neighbors, old → "
+        f"new, these ended in the high tercile: {' and '.join(correct)}; "
+        "by chance it would be 33%.",
+        "The app shows a zone class only when the Spearman interval of "
+        "that test is above zero. The original rule also required an R² "
+        "above zero and was changed after seeing the results; the reason "
+        "is in DECISIONS.md.",
     ))
 
 
-# Limits ---------------------------------------------------------------------
-
-
 def limits(results: results_lib.Results) -> str:
-    """What the results cannot support."""
+    """Lists what the results cannot support.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown text.
+    """
     years = results.last_year - results.first_year + 1
     test_years = results.last_year - settings.FIRST_TEST_YEAR + 1
     return "\n".join((
-        "## Límites", "",
-        "- Los rendimientos son estimaciones municipales reportadas, no mediciones en lotes.",
-        "- En 2019 cambió el sistema de reporte. No se puede separar un cambio real de uno de "
-        "método, y eso afecta a la comparación viejo → nuevo.",
-        "- El clima es el de la cabecera municipal. NASA POWER usa celdas de unos 50 km, que en "
-        "la montaña mezclan altitudes muy distintas. Que no aporte aquí no significa que el "
-        "clima no afecte al cultivo.",
-        f"- Se dispone de pocos años: {years} de rendimiento y {test_years} de prueba. El clima "
-        "cambia casi igual en todo el país, así que la muestra efectiva es pequeña.",
-        "- El calendario de cosechas solo existe para los años recientes y se aplicó a todos.",
-        "- El rendimiento no dice nada de costos, calidad, precios ni acceso."))
+        "## Limits",
+        "",
+        "- Yields are reported municipal estimates, not measurements in plots.",
+        "- The reporting system changed in 2019. A real change cannot be "
+        "separated from one of method, which affects the old → new "
+        "comparison.",
+        "- Climate is that of the municipal seat. NASA POWER uses cells of "
+        "about 50 km, which in the mountains mix very different "
+        "elevations. That it adds nothing here does not mean that climate "
+        "does not affect the crop.",
+        f"- There are few years: {years} of yields and {test_years} for "
+        "testing. Climate changes almost equally in the whole country, so "
+        "the effective sample is small.",
+        "- The harvest calendar only exists for recent years and was "
+        "applied to all of them.",
+        "- Yield says nothing about costs, quality, prices or access.",
+    ))
 
 
 def _outliers(outliers: pd.DataFrame) -> list[str]:
-    """Years with many municipalities far below their neighboring years."""
+    """Finds years with many municipalities far below the years around them.
+
+    Args:
+        outliers: Outliers table.
+
+    Returns:
+        One bullet for each crop and year.
+    """
     return [
-        f"- Si son errores las cifras de {CROP_LABELS[crop]} de {year} en {len(g)} "
-        f"municipios: su rendimiento (mediana) es {number(g['ratio'].median())} veces el "
-        "menor de los años anterior y siguiente. Se conservaron."
-        for (crop, year), g in outliers.groupby(["crop", "year"]) if len(g) >= _MIN_OUTLIERS]
+        f"- Whether the {crop} figures of {year} in {len(group)} "
+        "municipalities are errors: their yield is a median of "
+        f"{formatting.number(group['ratio'].median())} times the lower of the "
+        "previous and next years. They were kept."
+        for (crop, year), group in outliers.groupby(["crop", "year"])
+        if len(group) >= _MIN_OUTLIERS
+    ]
 
 
 def unverified(results: results_lib.Results) -> str:
-    """What could not be checked."""
+    """Lists what could not be checked.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown text.
+    """
     lines = [
-        "## Lo que no se pudo comprobar", "",
-        "- Por qué se repiten o se ajustan los valores: las fuentes no lo documentan.",
+        "## What could not be checked",
+        "",
+        "- Why values are repeated or adjusted: the sources do not document "
+        "it.",
         *_outliers(results["outliers"]),
-        "- La edad y la variedad de los cultivos, que influyen mucho en el rendimiento: no hay "
-        "datos abiertos por municipio y año.",
-        "- El acierto dentro de un municipio: no hay datos por lote.",
-        "- El crédito FINAGRO empieza en 2020, así que su prueba usa muy pocos años."]
-    lines += [f"- No se pudo descargar {n}; se siguió sin esa fuente."
-              for n in results.unavailable]
-    lines += [f"- No se pudo actualizar {n}; se usó la copia anterior." for n in results.stale]
+        "- Age and variety of the crops, which strongly affect yield: there "
+        "are no open data by municipality and year.",
+        "- Accuracy within a municipality: there are no data by plot.",
+        "- FINAGRO credit starts in 2020, so its test uses very few years.",
+    ]
+    lines += [
+        f"- {name} could not be downloaded; the analysis went on without it."
+        for name in results.unavailable
+    ]
+    lines += [
+        f"- {name} could not be updated; the previous copy was used."
+        for name in results.stale
+    ]
     return "\n".join(lines)

@@ -13,15 +13,21 @@ from src.io.writers import json_files
 _LOG = logging.getLogger(__name__)
 
 
-def download_all(paths: settings.Paths, refresh: bool = False) -> downloads.DataVersion:
-    """Completes the raw folder; what is already there is not downloaded again.
+def download_all(
+    paths: settings.Paths, refresh: bool = False
+) -> downloads.DataVersion:
+    """Completes the raw folder without repeating what is already there.
 
     Args:
         paths: Project folders.
-        refresh: Requests again the sources that publish new versions.
+        refresh: Whether to request again the sources that publish new versions.
+
+    Returns:
+        The version of the raw data.
 
     Raises:
-        DownloadError: If an essential source fails. The others are only recorded.
+        DownloadError: If an essential source fails. The others are only
+            recorded.
     """
     paths.create()
     client = http.HttpClient()
@@ -33,8 +39,14 @@ def download_all(paths: settings.Paths, refresh: bool = False) -> downloads.Data
         except http.DownloadError as error:
             if source.essential:
                 raise
-            _LOG.warning("%s is not available; going on without it: %s", source.name, error)
+            _LOG.warning(
+                "%s is not available; going on without it: %s",
+                source.name,
+                error,
+            )
             unavailable[source.name] = str(error)
-    json_files.write(paths.raw / raw_files.UNAVAILABLE_SOURCES, unavailable, indent=1)
+    json_files.write(
+        paths.raw / raw_files.UNAVAILABLE_SOURCES, unavailable, indent=1
+    )
     json_files.write(paths.raw / raw_files.STALE_FILES, runner.stale, indent=1)
     return runner.version()
