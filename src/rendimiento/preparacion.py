@@ -39,9 +39,11 @@ def preparar(rutas: config.Rutas) -> Preparado:
     por_anio = auditoria.por_anio(depurada.validos)
     contraste = auditoria.contraste_federacion(sin_depurar, mensual)
 
-    power = clima.leer_power(crudos)
+    anio_final = int(depurada.validos["anio"].max())
+    _LOG.info("Último año con EVA completa: %d", anio_final)
+    power = clima.leer_power(crudos, anio_final)
     try:
-        chirps = clima.leer_chirps(crudos, municipios)
+        chirps = clima.leer_chirps(crudos, municipios, anio_final)
     except FileNotFoundError as error:
         _LOG.warning("Se sigue sin CHIRPS: %s", error)
         chirps = None
@@ -62,6 +64,7 @@ def preparar(rutas: config.Rutas) -> Preparado:
         "registros_excluidos.csv": depurada.excluidos[
             ["cultivo", "cod", "anio", "motivo", "cosechada", "produccion", "rend"]],
         "auditoria_por_anio.csv": por_anio,
+        "valores_atipicos.csv": auditoria.valores_atipicos(depurada.validos),
         "serie_nacional.csv": auditoria.serie_nacional(depurada.validos),
         "eva_vs_fnc.csv": contraste,
     }

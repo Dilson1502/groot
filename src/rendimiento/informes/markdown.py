@@ -15,7 +15,7 @@ from rendimiento.validacion import esquemas
 
 _NOMBRE = {config.CAFE: "café", config.CACAO: "cacao"}
 _MODELOS_CLIMA = {"ridge": aporte_clima.RIDGE_HC, "LightGBM": aporte_clima.LGBM_HCE}
-_TODO_FNC = "todo 2014-2025"
+_MINIMO_ATIPICOS = 10
 
 
 def _n(valor: float, decimales: int = 2) -> str:
@@ -56,9 +56,15 @@ def _elegir(tabla: pd.DataFrame, **condiciones) -> pd.DataFrame:
 class Informe:
     """Redacta el informe a partir de las tablas de resultados."""
 
-    def __init__(self, tablas: dict[str, pd.DataFrame], fallos: dict[str, str]):
+    def __init__(self, tablas: dict[str, pd.DataFrame], fallos: dict[str, str],
+                 viejas: dict[str, str]):
         self._t = tablas
         self._fallos = fallos
+        self._viejas = viejas
+        anios = tablas["serie_nacional.csv"]["anio"]
+        self._inicio, self._fin = int(anios.min()), int(anios.max())
+        corte = config.ULTIMO_ANIO_SERIE_VIEJA
+        self._viejo, self._nuevo = f"{self._inicio}-{corte}", f"{corte + 1}-{self._fin}"
 
     def texto(self) -> str:
         """Documento completo en Markdown."""
@@ -128,10 +134,11 @@ class Informe:
         return ("Bloques que mejoran la predicción de años futuros con los dos modelos: "
                 + "; ".join(frases) + ".")
 
-    def _fnc(self, modelo: str, recorte: str = _TODO_FNC,
-             bloque: str = otros_datos.FNC_ANUAL) -> pd.Series:
-        return _elegir(self._t["aporte_fnc.csv"], subconjunto=recorte, modelo=modelo,
-                       bloque=bloque).iloc[0]
+    def _fnc(self, modelo: str) -> pd.Series:
+        """Aporte de la producción anual de la Federación con todos los años de prueba."""
+        t = self._t["aporte_fnc.csv"]
+        t = t[t["subconjunto"].str.startswith(base.TODO)]
+        return _elegir(t, modelo=modelo, bloque=otros_datos.FNC_ANUAL).iloc[0]
 
     def _vecinos(self, cultivo: str, entrena: str = "viejo", evalua: str = "nuevo",
                  esquema: str = ubicacion.MUNICIPIO_NO_VISTO) -> pd.Series:
@@ -154,8 +161,8 @@ class Informe:
                 f"señalados como altos rindieron {_n(f['tercio_alto'])} veces el promedio nacional "
                 f"y los señalados como bajos, {_n(f['tercio_bajo'])}."
                 + (self._alternativa(cultivo) if f["spearman_ic_inf"] <= 0 else ""))
-        return ("Prueba: decidir con 2007-2018 según los diez municipios vecinos y mirar qué pasó "
-                "en 2019-2025. " + " ".join(frases))
+        return (f"Prueba: decidir con {self._viejo} según los diez municipios vecinos y mirar qué "
+                f"pasó en {self._nuevo}. " + " ".join(frases))
 
     def _alternativa(self, cultivo: str) -> str:
         """Mejor orden logrado por los otros modelos cuando los vecinos no ordenan."""
@@ -190,7 +197,7 @@ class Informe:
             f"anterior. Se descartaron {len(excluidos)} registros: "
             + "; ".join(f"{_NOMBRE[c]}, {m}: {n}" for (c, m), n in motivos.items()) + ".",
             f"- Café: el total de las EVA fue entre {_n(fnc.loc[:2012].min())} y "
-            f"{_n(fnc.loc[:2012].max())} veces el de la Federación en 2007-2012, y entre "
+            f"{_n(fnc.loc[:2012].max())} veces el de la Federación en {self._inicio}-2012, y entre "
             f"{_n(fnc.loc[2013:].min())} y {_n(fnc.loc[2013:].max())} desde 2013. Las dos series están en "
             "la misma unidad, café verde, aunque la nueva diga «pergamino».",
             "Porcentaje de municipios que repite el rendimiento del año anterior, porcentaje que "
@@ -213,7 +220,8 @@ class Informe:
             for _, f in aportes.iterrows()]
         return "\n\n".join((
             "## 1. Clima",
-            "Modelos que predicen años futuros (prueba 2013-2025, entrenando solo con años "
+            f"Modelos que predicen años futuros (prueba {config.PRIMER_ANIO_PRUEBA}-{self._fin}, "
+            "entrenando solo con años "
             "anteriores):",
             self._metricas(esquemas.ANIOS_FUTUROS),
             "Aporte del clima en cada forma de validar:",
@@ -320,7 +328,7 @@ class Informe:
         return "\n\n".join((
             "## 3. Ubicación",
             "Rendimiento relativo al promedio nacional de cada año, promediado por municipio. "
-            "«Viejo» es 2007-2018 y «nuevo», 2019-2025. La prueba que se parece a decidir una "
+            f"«Viejo» es {self._viejo} y «nuevo», {self._nuevo}. La prueba que se parece a decidir una "
             "siembra es viejo → nuevo. Las columnas de tercios dan el rendimiento relativo real "
             "de los municipios que el modelo puso en el tercio más bajo y en el más alto.",
             _tabla(("Cultivo", "Entrena → evalúa", "Validación", "Modelo", "R²", "Spearman",
@@ -343,27 +351,46 @@ class Informe:
             "- El clima es el de la cabecera municipal. NASA POWER usa celdas de unos 50 km, que en "
             "la montaña mezclan altitudes muy distintas. Que no aporte aquí no significa que el "
             "clima no afecte al cultivo.",
-            "- Se dispone de pocos años: 19 de rendimiento y 13 de prueba. El clima cambia casi "
+            f"- Se dispone de pocos años: {self._fin - self._inicio + 1} de rendimiento y "
+            f"{self._fin - config.PRIMER_ANIO_PRUEBA + 1} de prueba. El clima cambia casi "
             "igual en todo el país, así que la muestra efectiva es pequeña.",
-            "- El calendario de cosechas es de 2023-2025 y se aplicó a todos los años.",
+            "- El calendario de cosechas solo existe para los años recientes y se aplicó a todos.",
             "- El rendimiento no dice nada de costos, calidad, precios ni acceso."))
+
+    def _atipicos(self) -> list[str]:
+        """Años con muchos municipios muy por debajo de sus años vecinos."""
+        t = self._t["valores_atipicos.csv"]
+        lineas = []
+        for (cultivo, anio), g in t.groupby(["cultivo", "anio"]):
+            if len(g) >= _MINIMO_ATIPICOS:
+                lineas.append(
+                    f"- Si son errores las cifras de {_NOMBRE[cultivo]} de {anio} en {len(g)} "
+                    f"municipios: su rendimiento (mediana) es {_n(g['razon'].median())} veces el "
+                    "menor de los años anterior y siguiente. Se conservaron.")
+        return lineas
 
     def _sin_comprobar(self) -> str:
         lineas = [
             "## Lo que no se pudo comprobar", "",
             "- Por qué se repiten o se ajustan los valores: las fuentes no lo documentan.",
-            "- Si las cifras de unos 15 municipios cafeteros en 2020, cerca de un quinto de lo "
-            "habitual, son un error de digitación. Se conservaron.",
+            *self._atipicos(),
             "- La edad y la variedad de los cultivos, que influyen mucho en el rendimiento: no hay "
             "datos abiertos por municipio y año.",
             "- El acierto dentro de un municipio: no hay datos por lote.",
             "- El crédito FINAGRO empieza en 2020, así que su prueba usa muy pocos años."]
         lineas += [f"- No se pudo descargar {n}; se siguió sin esa fuente." for n in self._fallos]
+        lineas += [f"- No se pudo actualizar {n}; se usó la copia anterior." for n in self._viejas]
         return "\n".join(lineas)
+
+
+def redactar(rutas: config.Rutas, tablas: dict[str, pd.DataFrame]) -> str:
+    """Texto del informe, con las fuentes que fallaron en la última descarga."""
+    fallos, viejas = (
+        json.loads((rutas.crudos / a).read_text(encoding="utf-8"))
+        for a in (descarga.ARCHIVO_FALLOS, descarga.ARCHIVO_SIN_ACTUALIZAR))
+    return Informe(tablas, fallos, viejas).texto()
 
 
 def escribir(rutas: config.Rutas, tablas: dict[str, pd.DataFrame]) -> None:
     """Escribe el informe en la raíz del proyecto."""
-    fallos = json.loads((rutas.crudos / descarga.ARCHIVO_FALLOS).read_text(encoding="utf-8"))
-    rutas.informe.write_text(
-        Informe(tablas, fallos).texto(), encoding="utf-8", newline="\n")
+    rutas.informe.write_text(redactar(rutas, tablas), encoding="utf-8", newline="\n")

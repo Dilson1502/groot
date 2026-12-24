@@ -10,6 +10,8 @@ _TOLERANCIA_FACTOR = 0.01
 _DECIMALES_PUBLICADOS = 2
 # Desde este porcentaje de municipios con el mismo factor, el año se marca como ajustado.
 UMBRAL_AJUSTE_PCT = 30.0
+# Un registro es atípico si no llega a esta parte del menor de sus dos años vecinos.
+_RAZON_ATIPICA = 0.3
 
 
 def cambios_anuales(datos: pd.DataFrame) -> pd.DataFrame:
@@ -47,6 +49,20 @@ def por_anio(datos: pd.DataFrame) -> pd.DataFrame:
         (tabla["factor_mediano"] - 1).abs() > _TOLERANCIA_FACTOR
     )
     return tabla
+
+
+def valores_atipicos(datos: pd.DataFrame) -> pd.DataFrame:
+    """Registros muy por debajo del año anterior y del siguiente a la vez.
+
+    Puede ser un error de digitación o una mala cosecha: no se descartan, solo se listan.
+    """
+    columnas = ["cultivo", "cod", "anio", "rend"]
+    base = datos[columnas]
+    for nombre, salto in (("rend_prev", 1), ("rend_sig", -1)):
+        vecino = datos[columnas].assign(anio=datos["anio"] + salto)
+        base = base.merge(vecino.rename(columns={"rend": nombre}), on=columnas[:3])
+    base["razon"] = base["rend"] / base[["rend_prev", "rend_sig"]].min(axis=1)
+    return base[base["razon"] <= _RAZON_ATIPICA].reset_index(drop=True)
 
 
 def serie_nacional(datos: pd.DataFrame) -> pd.DataFrame:

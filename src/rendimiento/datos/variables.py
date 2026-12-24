@@ -116,14 +116,14 @@ class ConstructorTabla:
         return TablaModelado(cultivo, filas, bloques, clima_anual.join(enso_anual))
 
     def _clima_y_enso(self, cultivo: str, desde: int) -> tuple[pd.DataFrame, pd.DataFrame]:
-        anios = range(desde, config.ANIO_FINAL + 1)
+        anios = range(desde, self._power.anio_final + 1)
         calendario = self._calendario[cultivo]
         por_fase = clima.por_fase(self._power, cultivo, calendario, anios)
         enso = clima.enso_por_fase(self._oni, self._power.codigos, cultivo, calendario, anios)
         return por_fase, enso
 
     def _lluvia_chirps(self, cultivo: str, desde: int) -> pd.DataFrame:
-        anios = range(desde, config.ANIO_FINAL + 1)
+        anios = range(desde, self._chirps.anio_final + 1)
         return clima.por_fase(self._chirps, cultivo, self._calendario[cultivo], anios)
 
     def _climatologia(self) -> pd.DataFrame:

@@ -35,22 +35,25 @@ EXPERIMENTOS: tuple[tuple[base.Experimento, tuple[str, ...]], ...] = (
     (ubicacion.Ubicacion(), ("ubicacion_validacion.csv",)),
 )
 _AUDITORIA = (
-    "registros_excluidos.csv", "auditoria_por_anio.csv", "serie_nacional.csv", "eva_vs_fnc.csv")
+    "registros_excluidos.csv", "auditoria_por_anio.csv", "valores_atipicos.csv",
+    "serie_nacional.csv", "eva_vs_fnc.csv")
 
 
 class Pipeline:
-    """Arma las fases del proyecto sobre unas rutas."""
+    """Arma las fases del proyecto sobre unas rutas y una versión de los datos."""
 
-    def __init__(self, rutas: config.Rutas):
+    def __init__(self, rutas: config.Rutas, datos: descarga.Descarga):
         self._rutas = rutas
+        self._datos = datos
         self._escritor = salidas.EscritorTablas(rutas.resultados)
         self._ruta_preparado = rutas.intermedios / "preparado.pkl"
 
     def fases(self) -> list[fases.Fase]:
         """Fases posteriores a la descarga, en orden."""
         paquete = pathlib.Path(__file__).parent
-        analisis = fases.huella_codigo(paquete, sin=("informes",))
-        completa = fases.huella_codigo(paquete)
+        # Una fase vale mientras no cambien ni el código ni los datos de los que sale.
+        analisis = f"{fases.huella_codigo(paquete, sin=('informes',))} {self._datos.contenido}"
+        completa = f"{fases.huella_codigo(paquete)} {self._datos.contenido} {self._datos.fechas}"
         resultados = self._rutas.resultados
         lista = [fases.Fase(
             "preparación y auditoría",
@@ -99,10 +102,10 @@ class Pipeline:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     rutas = config.rutas_por_defecto()
-    descarga.descargar_todo(rutas)
+    datos = descarga.descargar_todo(rutas, descarga.pide_actualizar())
     corredor = fases.Corredor(
         rutas.intermedios / "fases", forzar=os.environ.get("FORZAR", "0") == "1")
-    corredor.correr(Pipeline(rutas).fases())
+    corredor.correr(Pipeline(rutas, datos).fases())
     _LOG.info("Análisis completo")
 
 

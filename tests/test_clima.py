@@ -27,7 +27,7 @@ def test_pesos_de_fase_ubica_los_meses_previos():
 
 def test_anomalias_usan_solo_el_periodo_de_referencia():
     azar = np.random.default_rng(0)
-    meses = (config.ANIO_FINAL - config.ANIO_INICIAL_CLIMA + 1) * 12
+    meses = (2025 - config.ANIO_INICIAL_CLIMA + 1) * 12
     valores = azar.normal(20, 1, meses)
     referencia = (config.REFERENCIA_CLIMA[1] - config.REFERENCIA_CLIMA[0] + 1) * 12
     antes = _cubo(valores).anomalias()[0, 0, :referencia]
@@ -38,7 +38,7 @@ def test_anomalias_usan_solo_el_periodo_de_referencia():
 
 
 def test_por_fase_toma_el_mes_correcto():
-    meses = (config.ANIO_FINAL - config.ANIO_INICIAL_CLIMA + 1) * 12
+    meses = (2025 - config.ANIO_INICIAL_CLIMA + 1) * 12
     valores = np.zeros(meses)
     enero_2010 = (2010 - config.ANIO_INICIAL_CLIMA) * 12
     valores[enero_2010] = 1

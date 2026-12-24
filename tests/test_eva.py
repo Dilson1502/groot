@@ -1,6 +1,9 @@
 """Pruebas de la limpieza de las EVA."""
 
+import json
+
 import pandas as pd
+import pytest
 
 from rendimiento import auditoria
 from rendimiento.datos import eva
@@ -48,3 +51,18 @@ def test_auditoria_distingue_copia_de_ajuste_uniforme():
     assert not tabla.loc[2011, "ajuste_uniforme"]
     assert tabla.loc[2012, "pct_mismo_factor"] == 100
     assert tabla.loc[2012, "ajuste_uniforme"]
+
+
+@pytest.mark.parametrize("nuevos, esperado", [(100, 2026), (30, 2025)])
+def test_un_anio_a_medio_publicar_no_cuenta(tmp_path, nuevos, esperado):
+    filas = [{"a_o": str(a)} for a in (2024, 2025) for _ in range(100)]
+    filas += [{"a_o": "2026"}] * nuevos
+    (tmp_path / eva.ARCHIVO_NUEVA).write_text(json.dumps(filas), encoding="utf-8")
+    assert eva.ultimo_anio(tmp_path) == esperado
+
+
+def test_valores_atipicos_exige_caer_frente_a_los_dos_vecinos():
+    filas = [("05001", 2019, 100, 100), ("05001", 2020, 100, 20), ("05001", 2021, 100, 100),
+             ("05002", 2019, 100, 100), ("05002", 2020, 100, 20), ("05002", 2021, 100, 20)]
+    tabla = auditoria.valores_atipicos(eva.depurar(_registros(filas)).validos)
+    assert tabla[["cod", "anio"]].values.tolist() == [["05001", 2020]]

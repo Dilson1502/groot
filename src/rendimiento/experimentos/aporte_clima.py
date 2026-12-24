@@ -157,7 +157,8 @@ class AporteClima:
     ) -> list[dict]:
         """Repite años futuros quitando los años dudosos también del entrenamiento."""
         filas = []
-        casos = {"sin 2019 (reentrenado)": (2019,)}
+        primero = config.ULTIMO_ANIO_SERIE_VIEJA + 1
+        casos = {f"sin {primero} (reentrenado)": (primero,)}
         if ajuste:
             casos["sin años de ajuste uniforme (reentrenado)"] = ajuste
         for nombre, fuera in casos.items():

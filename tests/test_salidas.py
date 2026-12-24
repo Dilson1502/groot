@@ -6,7 +6,6 @@ import pandas as pd
 import pytest
 
 from rendimiento import config
-from rendimiento.descarga import __main__ as descarga
 from rendimiento.experimentos import ubicacion
 from rendimiento.informes import markdown
 
@@ -17,6 +16,7 @@ _COLUMNAS = {
     "registros_excluidos.csv": {"cultivo", "cod", "anio", "motivo"},
     "auditoria_por_anio.csv": {
         "cultivo", "anio", "pct_repite_rend", "pct_mismo_factor", "correl_anio_anterior"},
+    "valores_atipicos.csv": {"cultivo", "cod", "anio", "rend", "razon"},
     "serie_nacional.csv": {
         "cultivo", "anio", "produccion", "cosechada", "rend_nacional", "millones_sacos_60kg"},
     "eva_vs_fnc.csv": {"anio", "EVA_t", "FNC_t", "EVA/FNC"},
@@ -75,7 +75,8 @@ def test_metricas_salen_de_las_predicciones():
 def test_filas_y_repeticiones_obligatorias():
     assert (_leer("placebo_lgbm.csv").groupby("cultivo")["semilla"].count() >= 20).all()
     fnc = _leer("aporte_fnc.csv")
-    assert "todo 2014-2025" in set(fnc["subconjunto"])
+    ultimo = _leer("serie_nacional.csv")["anio"].max()
+    assert f"todo 2014-{ultimo}" in set(fnc["subconjunto"])
     assert {"regla", "ridge", "lgbm"} == set(fnc["modelo"])
     assert "+ producción FNC anual" in set(fnc["bloque"])
     assert "vecinos (10 más cercanos)" in set(_leer("ubicacion_validacion.csv")["modelo"])
@@ -83,10 +84,8 @@ def test_filas_y_repeticiones_obligatorias():
 
 def test_el_informe_coincide_con_los_csv():
     tablas = {r.name: _leer(r.name) for r in _RUTAS.resultados.glob("*.csv")}
-    ruta_fallos = _RUTAS.crudos / descarga.ARCHIVO_FALLOS
-    fallos = json.loads(ruta_fallos.read_text(encoding="utf-8"))
     texto = _RUTAS.informe.read_text(encoding="utf-8")
-    assert texto == markdown.Informe(tablas, fallos).texto()
+    assert texto == markdown.redactar(_RUTAS, tablas)
     assert "nan" not in texto.split()
     # Una cifra calculada aparte, para no depender solo del generador.
     razon = tablas["eva_vs_fnc.csv"].set_index("anio")["EVA/FNC"]

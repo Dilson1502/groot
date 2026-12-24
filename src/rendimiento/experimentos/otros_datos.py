@@ -94,7 +94,7 @@ class ProduccionNacional:
             factor = factor_nacional(contexto.eva_nacional_t, contexto.fnc_mensual_t, mes)
             filas[f"factor_{sufijo}"] = filas["anio"].map(factor)
             filas[f"lag1_{sufijo}"] = filas["lag1"] * filas[f"factor_{sufijo}"]
-        esquema = esquemas.AniosFuturos(range(_PRIMER_ANIO_COINCIDENTE + 1, config.ANIO_FINAL + 1))
+        esquema = esquemas.AniosFuturos(desde=_PRIMER_ANIO_COINCIDENTE + 1)
         salida = []
         for modelo, especificaciones in self._modelos(tabla).items():
             ancha = evaluador.en_columnas(evaluador.predecir(filas, esquema, especificaciones))
@@ -110,9 +110,10 @@ class ProduccionNacional:
     @staticmethod
     def _recortes(ancha: pd.DataFrame, ajuste: tuple[int, ...]) -> dict[str, pd.DataFrame]:
         recortes = base.subconjuntos(ancha, ajuste)
-        recortes["todo 2014-2025"] = recortes.pop(base.TODO)
-        recortes["2014-2018"] = recortes.pop("2013-2018")
-        return recortes
+        anio = ancha.index.get_level_values("anio")
+        # Va al final para conservar el orden de las filas del CSV.
+        todo = recortes.pop(base.TODO)
+        return {**recortes, f"{base.TODO} {anio.min()}-{anio.max()}": todo}
 
     @staticmethod
     def _modelos(

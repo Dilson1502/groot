@@ -35,6 +35,10 @@ class CuboMensual:
     anio_inicial: int
     valores: np.ndarray
 
+    @property
+    def anio_final(self) -> int:
+        return self.anio_inicial + self.valores.shape[2] // 12 - 1
+
     def climatologia(self) -> tuple[np.ndarray, np.ndarray]:
         """Media y desviación de cada mes del año en el periodo de referencia."""
         inicio, fin = (a - self.anio_inicial for a in config.REFERENCIA_CLIMA)
@@ -63,12 +67,12 @@ def _dias_del_mes(anio_inicial: int, meses: int) -> np.ndarray:
     )
 
 
-def leer_power(crudos: pathlib.Path) -> CuboMensual:
-    """Lee NASA POWER; el mes 13 (promedio anual) se omite y la lluvia pasa a mm/mes."""
+def leer_power(crudos: pathlib.Path, anio_final: int) -> CuboMensual:
+    """Lee NASA POWER hasta `anio_final`; el mes 13 (promedio anual) se omite y la lluvia pasa a mm/mes."""
     archivos = sorted((crudos / "power").glob("*.json"))
     claves = [
         f"{anio}{mes:02d}"
-        for anio in range(config.ANIO_INICIAL_CLIMA, config.ANIO_FINAL + 1)
+        for anio in range(config.ANIO_INICIAL_CLIMA, anio_final + 1)
         for mes in range(1, 13)
     ]
     valores = np.empty((len(archivos), len(fuentes.VARIABLES_POWER), len(claves)))
@@ -94,16 +98,20 @@ def _leer_pixeles(archivo: pathlib.Path, lon: np.ndarray, lat: np.ndarray) -> np
     return datos[fila - fila.min(), columna - columna.min()].astype(float)
 
 
-def leer_chirps(crudos: pathlib.Path, municipios: pd.DataFrame) -> CuboMensual:
+def leer_chirps(
+    crudos: pathlib.Path, municipios: pd.DataFrame, anio_final: int
+) -> CuboMensual:
     """Extrae la lluvia CHIRPS del píxel de cada cabecera municipal.
 
     Raises:
         FileNotFoundError: Si faltan meses.
     """
-    archivos = sorted((crudos / "chirps").glob("*.tif"))
-    esperados = (config.ANIO_FINAL - config.ANIO_INICIAL_CLIMA + 1) * 12
-    if len(archivos) != esperados:
-        raise FileNotFoundError(f"CHIRPS: {len(archivos)} meses de {esperados}")
+    archivos = [
+        crudos / "chirps" / f"{anio}{mes:02d}.tif"
+        for anio in range(config.ANIO_INICIAL_CLIMA, anio_final + 1) for mes in range(1, 13)]
+    faltan = sum(not a.exists() for a in archivos)
+    if faltan:
+        raise FileNotFoundError(f"CHIRPS: faltan {faltan} meses de {len(archivos)}")
     lon, lat = municipios["lon"].to_numpy(), municipios["lat"].to_numpy()
     meses = [_leer_pixeles(archivo, lon, lat) for archivo in archivos]
     valores = np.stack(meses, axis=1)[:, None, :]
@@ -190,10 +198,12 @@ def por_fase(
     return pd.DataFrame(columnas, index=indice)
 
 
-def oni_como_cubo(oni: pd.Series, codigos: tuple[str, ...]) -> np.ndarray:
+def oni_como_cubo(
+    oni: pd.Series, codigos: tuple[str, ...], anio_final: int
+) -> np.ndarray:
     """Repite el ONI para todos los municipios, alineado con los cubos de clima."""
     meses = pd.period_range(
-        f"{config.ANIO_INICIAL_CLIMA}-01", f"{config.ANIO_FINAL}-12", freq="M"
+        f"{config.ANIO_INICIAL_CLIMA}-01", f"{anio_final}-12", freq="M"
     )
     serie = oni.reindex(meses).ffill().to_numpy()
     return np.broadcast_to(serie, (len(codigos), 1, len(meses)))
@@ -205,7 +215,7 @@ def enso_por_fase(
 ) -> pd.DataFrame:
     """ONI medio de cada fase. Ya es una anomalía, así que no se vuelve a estandarizar."""
     cubo = _CuboSinEstandarizar(
-        codigos, ("ONI",), config.ANIO_INICIAL_CLIMA, oni_como_cubo(oni, codigos)
+        codigos, ("ONI",), config.ANIO_INICIAL_CLIMA, oni_como_cubo(oni, codigos, anios[-1])
     )
     return por_fase(cubo, cultivo, calendario, anios)
 

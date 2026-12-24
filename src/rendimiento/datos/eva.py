@@ -1,6 +1,7 @@
 """Evaluaciones Agropecuarias Municipales (EVA): lectura, unión y limpieza."""
 
 import dataclasses
+import json
 import pathlib
 
 import numpy as np
@@ -8,6 +9,10 @@ import pandas as pd
 
 from rendimiento import config
 
+ARCHIVO_VIEJA = "eva_2007_2018.json"
+ARCHIVO_NUEVA = "eva_desde_2019.json"
+# Parte de los registros del año anterior que debe tener un año para darlo por publicado.
+_MINIMO_PUBLICADO = 0.8
 _COLUMNAS_VIEJA = {
     "c_d_mun": "cod", "a_o": "anio", "cultivo": "cultivo", "rea_sembrada_ha": "sembrada",
     "rea_cosechada_ha": "cosechada", "producci_n_t": "produccion",
@@ -43,12 +48,26 @@ def normalizar_codigo(codigos: pd.Series) -> pd.Series:
     return codigos.astype(str).str.strip().str.zfill(5)
 
 
+def ultimo_anio(crudos: pathlib.Path) -> int:
+    """Último año publicado por completo; decide hasta dónde llega todo el análisis.
+
+    Un año recién abierto, con muchos menos registros que el anterior, no cuenta todavía.
+    """
+    filas = json.loads((crudos / ARCHIVO_NUEVA).read_text(encoding="utf-8"))
+    por_anio = pd.Series([int(f["a_o"]) for f in filas]).value_counts().sort_index()
+    ultimo = por_anio.index[-1]
+    while (ultimo - 1) in por_anio.index and (
+            por_anio[ultimo] < _MINIMO_PUBLICADO * por_anio[ultimo - 1]):
+        ultimo -= 1
+    return int(ultimo)
+
+
 def leer(crudos: pathlib.Path) -> pd.DataFrame:
-    """Une las dos series con nombres de columna comunes, sin descartar nada."""
+    """Une las dos series con nombres comunes, hasta el último año completo."""
     partes = []
     for archivo, columnas in (
-        ("eva_2007_2018.json", _COLUMNAS_VIEJA),
-        ("eva_2019_2025.json", _COLUMNAS_NUEVA),
+        (ARCHIVO_VIEJA, _COLUMNAS_VIEJA),
+        (ARCHIVO_NUEVA, _COLUMNAS_NUEVA),
     ):
         parte = pd.read_json(crudos / archivo, dtype=str)
         partes.append(parte.rename(columns=columnas)[list(columnas.values())])
@@ -56,6 +75,7 @@ def leer(crudos: pathlib.Path) -> pd.DataFrame:
     datos["cod"] = normalizar_codigo(datos["cod"])
     datos["cultivo"] = datos["cultivo"].map(_CULTIVOS)
     datos["anio"] = datos["anio"].astype(int)
+    datos = datos[datos["anio"] <= ultimo_anio(crudos)].reset_index(drop=True)
     for columna in ("sembrada", "cosechada", "produccion"):
         datos[columna] = pd.to_numeric(datos[columna], errors="coerce")
     if datos.duplicated(["cultivo", "cod", "anio"]).any():

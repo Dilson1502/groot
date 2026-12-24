@@ -16,6 +16,8 @@ from rendimiento.descarga import tipos
 
 _LOG = logging.getLogger(__name__)
 _MAXIMO_EN_PARALELO = 5
+# Una versión nueva mucho más pequeña suele ser una respuesta incompleta.
+_MINIMO_FRENTE_A_ANTERIOR = 0.7
 
 
 class ErrorDescarga(RuntimeError):
@@ -61,11 +63,20 @@ class ClienteHttp:
 
 
 class Descargador:
-    """Guarda cada tarea una sola vez y anota cuándo se descargó."""
+    """Guarda cada tarea una sola vez y anota cuándo se descargó.
 
-    def __init__(self, carpeta: pathlib.Path, cliente: ClienteHttp):
+    Args:
+        carpeta: Carpeta de los crudos.
+        cliente: Cliente HTTP.
+        actualizar: Si es verdadero, vuelve a pedir las tareas actualizables. Si una
+            falla o llega recortada, se conserva la copia anterior.
+    """
+
+    def __init__(self, carpeta: pathlib.Path, cliente: ClienteHttp, actualizar: bool = False):
         self._carpeta = carpeta
         self._cliente = cliente
+        self._actualizar = actualizar
+        self.sin_actualizar: dict[str, str] = {}
         self._ruta_registro = carpeta / "registro_descargas.json"
         self._registro = {}
         if self._ruta_registro.exists():
@@ -78,7 +89,7 @@ class Descargador:
         Raises:
             ErrorDescarga: Si queda algún archivo sin descargar.
         """
-        pendientes = [t for t in fuente.tareas() if not (self._carpeta / t.destino).exists()]
+        pendientes = [t for t in fuente.tareas() if self._pendiente(t)]
         if not pendientes:
             _LOG.info("%s: completo", fuente.nombre)
             return
@@ -87,6 +98,27 @@ class Descargador:
         self._guardar_registro()
         if fallos:
             raise ErrorDescarga(f"{fuente.nombre}: {len(fallos)} fallos; primero: {fallos[0]}")
+
+    def huella(self) -> str:
+        """Resume el contenido descargado: cambia solo si cambian los datos."""
+        partes = [f"{d}:{v['sha256']}" for d, v in sorted(self._registro.items())]
+        return hashlib.sha256("\n".join(partes).encode()).hexdigest()
+
+    def fechas(self) -> str:
+        """Resume cuándo se descargó cada archivo."""
+        partes = [f"{d}:{v['fecha']}" for d, v in sorted(self._registro.items())]
+        return hashlib.sha256("\n".join(partes).encode()).hexdigest()
+
+    def _pendiente(self, tarea: tipos.Tarea) -> bool:
+        return not self._utilizable(tarea) or (self._actualizar and tarea.actualizable)
+
+    def _utilizable(self, tarea: tipos.Tarea) -> bool:
+        """Indica si la copia guardada existe y responde a la consulta actual."""
+        if not (self._carpeta / tarea.destino).exists():
+            return False
+        guardados = self._registro.get(tarea.destino, {}).get("parametros", {})
+        actuales = dict(tarea.parametros)
+        return all(guardados.get(p, actuales[p]) == actuales[p] for p in tarea.vigencia)
 
     def _en_paralelo(self, fuente: tipos.Fuente, pendientes: Sequence[tipos.Tarea]) -> list:
         fallos = []
@@ -102,8 +134,28 @@ class Descargador:
         return fallos
 
     def _descargar(self, tarea: tipos.Tarea, pausa_s: float) -> None:
+        try:
+            self._guardar(tarea, *self._pedir(tarea))
+        except ErrorDescarga as error:
+            if not self._utilizable(tarea):
+                raise
+            _LOG.warning("%s: se conserva la copia anterior (%s)", tarea.destino, error)
+            with self._candado:
+                self.sin_actualizar[tarea.destino] = str(error)
+        time.sleep(pausa_s)
+
+    def _pedir(self, tarea: tipos.Tarea) -> tuple[str, bytes]:
+        """Devuelve la dirección y el contenido, si no llega recortado."""
         url = tarea.url() if callable(tarea.url) else tarea.url
         contenido = self._cliente.obtener(url, tarea.parametros, tarea.validador)
+        destino = self._carpeta / tarea.destino
+        if self._utilizable(tarea):
+            anterior = destino.stat().st_size
+            if len(contenido) < _MINIMO_FRENTE_A_ANTERIOR * anterior:
+                raise ErrorDescarga(f"{url}: llegó recortado, {len(contenido)} de {anterior} bytes")
+        return url, contenido
+
+    def _guardar(self, tarea: tipos.Tarea, url: str, contenido: bytes) -> None:
         destino = self._carpeta / tarea.destino
         destino.parent.mkdir(parents=True, exist_ok=True)
         # Se escribe aparte y se renombra: un corte no deja archivos a medias.
@@ -118,7 +170,6 @@ class Descargador:
                 "bytes": len(contenido),
                 "sha256": hashlib.sha256(contenido).hexdigest(),
             }
-        time.sleep(pausa_s)
 
     def _guardar_registro(self) -> None:
         with self._candado:

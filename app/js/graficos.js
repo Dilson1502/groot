@@ -72,23 +72,25 @@ function marcaHistoria(x, y, marca) {
  * Historia anual del rendimiento de un municipio.
  * @param {!Array<!Array>} historia Filas [año, t/ha o nulo, hectáreas, marca].
  * @param {string} titulo
+ * @param {!Object} meta Años que abarcan los datos.
  * @return {!HTMLElement}
  */
-export function graficoHistoria(historia, titulo) {
+export function graficoHistoria(historia, titulo, meta) {
   const [ancho, alto, x0, x1, y0, y1] = [340, 180, 34, 332, 10, 154];
+  const {anioInicial: inicio, anioFinal: fin, ultimoAnioSerieVieja: corteAnio} = meta;
   const conDato = historia.filter((f) => f[1] !== null);
   const maximo = tope(Math.max(...conDato.map((f) => f[1])), 0.5);
-  const x = (anio) => x0 + 8 + (anio - 2007) / 18 * (x1 - x0 - 16);
+  const x = (anio) => x0 + 8 + (anio - inicio) / (fin - inicio) * (x1 - x0 - 16);
   const y = (v) => y1 - v / maximo * (y1 - y0);
   const tramos = conDato.map((f, i) => {
-    const seguido = i > 0 && conDato[i - 1][0] === f[0] - 1 && f[0] !== 2019;
+    const seguido = i > 0 && conDato[i - 1][0] === f[0] - 1 && f[0] !== corteAnio + 1;
     return `${seguido ? 'L' : 'M'}${x(f[0]).toFixed(1)} ${y(f[1]).toFixed(1)}`;
   }).join('');
-  const corte = (x(2018) + x(2019)) / 2;
+  const corte = (x(corteAnio) + x(corteAnio + 1)) / 2;
   const svg = s('svg', {viewBox: `0 0 ${ancho} ${alto}`, role: 'img', 'aria-label': titulo},
       ejeVertical(maximo, maximo > 2 ? 1 : 0.5, y, x0, x1, 1),
       s('line', {class: 'corte', x1: corte, x2: corte, y1: y0, y2: y1}),
-      [2007, 2013, 2019, 2025].map((a) => s('text',
+      [inicio, (inicio + corteAnio + 1) / 2, corteAnio + 1, fin].map((a) => s('text',
           {class: 'eje', x: x(a), y: y1 + 18, 'text-anchor': 'middle'}, String(a))),
       s('path', {class: 'linea', d: tramos}),
       conDato.map((f) => marcaHistoria(x(f[0]), y(f[1]), f[3])),

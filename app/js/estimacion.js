@@ -7,8 +7,17 @@ import {distanciaKm} from './geo.js';
 /** @const {!Array<string>} */
 export const PERIODOS = ['viejo', 'nuevo'];
 
-/** @const {!Object<string, string>} */
-export const NOMBRE_PERIODO = {viejo: '2007-2018', nuevo: '2019-2025'};
+/**
+ * Años que abarca cada periodo, según los datos cargados.
+ * @param {!Object} meta
+ * @return {!Object<string, string>}
+ */
+export function nombrePeriodos(meta) {
+  return {
+    viejo: `${meta.anioInicial}-${meta.ultimoAnioSerieVieja}`,
+    nuevo: `${meta.ultimoAnioSerieVieja + 1}-${meta.anioFinal}`,
+  };
+}
 
 /** @enum {string} */
 export const Estado = {

@@ -116,3 +116,10 @@ def test_factor_nacional_no_usa_la_eva_del_mismo_anio():
     assert antes[2015] == despues[2015]
     assert antes[2016] != despues[2016]
     assert antes[2015] == pytest.approx(13 * 12 / (100 + 2014))
+
+
+def test_anios_futuros_incluye_un_anio_nuevo_sin_cambiar_el_codigo():
+    filas = pd.DataFrame({"cod": "05001", "anio": range(2007, 2028)})
+    probados = [int(filas["anio"].iloc[p[0]])
+                for _, p in esquemas.AniosFuturos().particiones(filas)]
+    assert probados == list(range(2013, 2028))

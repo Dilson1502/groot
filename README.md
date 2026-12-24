@@ -32,9 +32,32 @@ análisis sin volver a descargar, define `FORZAR=1` antes de levantar:
 $env:FORZAR=1; docker compose up --build; Remove-Item Env:FORZAR
 ```
 
-El avance se escribe en `logs/analisis.log`.
+## Actualizar cada mes
 
-## Estructura
+```powershell
+$env:ACTUALIZAR=1; docker compose up --build; Remove-Item Env:ACTUALIZAR
+```
+
+Con `ACTUALIZAR=1` el pipeline hace esto, sin tocar el código:
+
+1. Vuelve a pedir las fuentes que publican versiones nuevas: EVA, Federación, ONI, precios,
+   crédito, coca, suelos, aptitud, calendario y municipios. Si una falla o llega recortada,
+   conserva la copia anterior, y el informe lo dice.
+2. Toma como año final el último que las EVA tengan completo. Si aparece un año nuevo, descarga su
+   clima y lo añade a las pruebas.
+3. Si cambió algún dato, repite la limpieza y la auditoría, entrena de nuevo los modelos y rehace
+   las tablas. Si no cambió ninguno, salta el análisis y solo renueva las fechas.
+4. Reescribe los datos de la app y `RESULTADOS.md`.
+
+Las EVA se publican una vez al año, así que la mayoría de los meses solo cambian los datos
+nacionales y los modelos dan resultados iguales o muy parecidos.
+
+Los modelos se entrenan en cada corrida con semilla e hiperparámetros fijos en el código
+(`modelos/aprendizaje.py`). No hay modelos guardados ni pasos manuales.
+
+## Avance y estructura
+
+El avance se escribe en `logs/analisis.log`.
 
 | Carpeta | Contenido |
 |---|---|

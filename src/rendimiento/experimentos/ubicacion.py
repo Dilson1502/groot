@@ -16,10 +16,11 @@ from rendimiento.modelos import vecinos
 from rendimiento.validacion import esquemas
 from rendimiento.validacion import metricas
 
+# Años que abarca cada periodo. «todo» y «nuevo» llegan hasta el último año disponible.
 PERIODOS = {
-    "todo": (2007, config.ANIO_FINAL),
-    "viejo": (2007, config.ULTIMO_ANIO_SERIE_VIEJA),
-    "nuevo": (config.ULTIMO_ANIO_SERIE_VIEJA + 1, config.ANIO_FINAL),
+    "todo": (0, np.inf),
+    "viejo": (0, config.ULTIMO_ANIO_SERIE_VIEJA),
+    "nuevo": (config.ULTIMO_ANIO_SERIE_VIEJA + 1, np.inf),
 }
 # «viejo → nuevo» es la prueba decisiva: decide con lo sabido y mira lo que pasó después.
 _COMBINACIONES = (("todo", "todo"), ("viejo", "viejo"), ("nuevo", "nuevo"), ("viejo", "nuevo"))

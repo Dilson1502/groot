@@ -6,6 +6,7 @@ from typing import Protocol
 
 import pandas as pd
 
+from rendimiento import config
 from rendimiento.datos import variables
 from rendimiento.validacion import metricas
 
@@ -33,6 +34,11 @@ class Contexto:
     eva_nacional_t: pd.Series
     fnc_mensual_t: pd.Series
     anios_ajuste: Mapping[str, tuple[int, ...]]
+
+    @property
+    def anio_final(self) -> int:
+        """Último año de rendimiento disponible."""
+        return int(self.validos["anio"].max())
 
 
 class Experimento(Protocol):
@@ -66,11 +72,12 @@ def fila_aporte(ancha: pd.DataFrame, sin: str, con: str) -> dict[str, float]:
 def subconjuntos(ancha: pd.DataFrame, anios_ajuste: tuple[int, ...]) -> dict[str, pd.DataFrame]:
     """Recortes por años de unas mismas predicciones."""
     anio = ancha.index.get_level_values("anio")
+    corte = config.ULTIMO_ANIO_SERIE_VIEJA
     recortes = {
         TODO: ancha,
-        "sin 2019": ancha[anio != 2019],
-        "2013-2018": ancha[anio <= 2018],
-        "2019-2025": ancha[anio >= 2019],
+        f"sin {corte + 1}": ancha[anio != corte + 1],
+        f"{anio.min()}-{corte}": ancha[anio <= corte],
+        f"{corte + 1}-{anio.max()}": ancha[anio > corte],
     }
     if anios_ajuste:
         recortes["sin años de ajuste uniforme"] = ancha[~anio.isin(anios_ajuste)]

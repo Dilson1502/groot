@@ -4,7 +4,7 @@
 
 import {h, numero} from './dom.js';
 import {idDe} from './comparador.js';
-import {equivalenciaTermica, Estado, NOMBRE_PERIODO, PERIODOS} from './estimacion.js';
+import {equivalenciaTermica, Estado, nombrePeriodos, PERIODOS} from './estimacion.js';
 import {graficoHistoria, graficoLluvia, tabla} from './graficos.js';
 
 const NOMBRE_CULTIVO = {CAFE: 'café', CACAO: 'cacao'};
@@ -47,13 +47,14 @@ function veredictoConZona(analisis, meta) {
     h('div', {class: 'tabla-ancha tabla-justa'}, tabla(
         ['En t/ha', 'Zona', 'Promedio', 'Rango', 'País'],
         PERIODOS.filter((p) => zona[p]).map((p) => [
-          NOMBRE_PERIODO[p], zona[p].clase, numero(zona[p].media, 2),
+          nombrePeriodos(meta)[p], zona[p].clase, numero(zona[p].media, 2),
           `${numero(zona[p].rango[0], 2)} a ${numero(zona[p].rango[1], 2)}`,
           numero(zona[p].nacional, 2)]))),
   ];
   if (viejo && nuevo && viejo.clase !== nuevo.clase) {
     partes.push(h('p', {class: 'nota'}, `La zona cambió de clase: era de rendimiento ` +
-        `${viejo.clase} en 2007-2018 y es ${nuevo.clase} en 2019-2025. En 2019 también cambió ` +
+        `${viejo.clase} en ${nombrePeriodos(meta).viejo} y es ${nuevo.clase} en ` +
+        `${nombrePeriodos(meta).nuevo}. En ${meta.ultimoAnioSerieVieja + 1} también cambió ` +
         'la forma de reportar los datos, así que el cambio puede no ser real.'));
   }
   if (!meta.cultivos[cultivo].nivelRespaldado) {
@@ -135,14 +136,14 @@ function seccionClima(municipio, meta) {
 }
 
 /** Historia anual y calidad del dato. */
-function seccionHistoria(municipio, cultivo) {
+function seccionHistoria(municipio, cultivo, meta) {
   const datos = municipio.cultivos[cultivo];
   const hayDatos = datos?.historia.some((f) => f[1] !== null);
   const titulo = `Rendimiento de ${NOMBRE_CULTIVO[cultivo]} en ${titular(municipio.nombre)}, t/ha`;
   return h('section', {class: 'tarjeta tarjeta-ancha'}, h('h3', {}, 'Historia del municipio'),
       hayDatos ? [
         h('p', {}, h('strong', {}, 'Calidad del dato. '), CALIDAD[datos.calidad]),
-        graficoHistoria(datos.historia, titulo),
+        graficoHistoria(datos.historia, titulo, meta),
         h('p', {class: 'nota'}, 'La línea vertical marca el cambio de sistema de reporte en ' +
             '2019: los dos tramos no son del todo comparables.'),
       ] : h('p', {}, `No hay registros de ${NOMBRE_CULTIVO[cultivo]} en este municipio.`));
@@ -169,7 +170,7 @@ export function vistaResultado(analisis, meta, alComparar) {
         h('button', {type: 'button', onclick: alComparar}, 'Agregar a la comparación')),
     h('div', {class: 'tarjetas'}, seccionAptitud(municipio, cultivo),
         estado === Estado.LEJOS ? null : seccionAltitud(analisis),
-        seccionClima(municipio, meta), seccionHistoria(municipio, cultivo)),
+        seccionClima(municipio, meta), seccionHistoria(municipio, cultivo, meta)),
   ];
 }
 
@@ -197,8 +198,8 @@ export function vistaComparador(analisis, meta, alQuitar) {
     const aptitud = a.municipio.cultivos[a.cultivo]?.aptitud;
     const lluvia = a.municipio.lluvia?.reduce((x, y) => x + y, 0);
     const datos = [
-      ['2007-2018', textoZona(a, 'viejo')],
-      ['2019-2025', textoZona(a, 'nuevo')],
+      [nombrePeriodos(meta).viejo, textoZona(a, 'viejo')],
+      [nombrePeriodos(meta).nuevo, textoZona(a, 'nuevo')],
       ['Aptitud alta o media', aptitud ? `${numero(aptitud.alta + aptitud.media)} %` : 'sin dato'],
       ['Lluvia al año', lluvia ? `${numero(Math.round(lluvia / 10) * 10)} mm` : 'sin dato'],
       ['Temperatura', `${termica.grados >= 0 ? '+' : ''}${numero(termica.grados, 1)} °C ` +
@@ -228,7 +229,8 @@ export function vistaFiabilidad(meta) {
     return h('section', {class: 'tarjeta'}, h('h3', {}, titular(nombre)),
         h('p', {}, h('strong', {}, c.respaldada ? 'Mostramos la clase de zona. ' :
             'No mostramos una clase de zona. '),
-        `Entrenamos con 2007-2018 y comprobamos en 2019-2025, con municipios que el método no ` +
+        `Entrenamos con ${nombrePeriodos(meta).viejo} y comprobamos en ` +
+        `${nombrePeriodos(meta).nuevo}, con municipios que el método no ` +
         `había visto. La relación entre el orden previsto y el real fue ${intervalo(m, 'spearman')}; ` +
         '1 sería perfecto y 0, azar.'),
         h('p', {}, `De los municipios señalados como altos, ${numero(m.pct_alto_acertado)} % lo ` +

@@ -1,6 +1,6 @@
 """Formas de separar entrenamiento y prueba. Cada esquema responde otra pregunta."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from typing import Protocol
 
 import numpy as np
@@ -26,16 +26,18 @@ class Esquema(Protocol):
 
 
 class AniosFuturos:
-    """Entrena solo con años anteriores al que se predice."""
+    """Entrena solo con años anteriores al que se predice.
 
-    def __init__(self, anios: Sequence[int] = config.ANIOS_PRUEBA):
-        self._anios = anios
+    Prueba todos los años con datos a partir de `desde`: un año nuevo entra solo.
+    """
+
+    def __init__(self, desde: int = config.PRIMER_ANIO_PRUEBA):
+        self._desde = desde
 
     def particiones(self, filas: pd.DataFrame) -> Iterator[Particion]:
         anio = filas["anio"].to_numpy()
-        for prueba in self._anios:
-            if (anio == prueba).any():
-                yield np.flatnonzero(anio < prueba), np.flatnonzero(anio == prueba)
+        for prueba in np.unique(anio[anio >= self._desde]):
+            yield np.flatnonzero(anio < prueba), np.flatnonzero(anio == prueba)
 
 
 class GruposNuevos:

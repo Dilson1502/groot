@@ -10,6 +10,7 @@ from rendimiento import auditoria
 from rendimiento import config
 from rendimiento import preparacion
 from rendimiento.datos import clima
+from rendimiento.datos import eva
 from rendimiento.experimentos import aporte_clima
 from rendimiento.experimentos import base
 from rendimiento.experimentos import ubicacion
@@ -25,8 +26,8 @@ _ID_COLOMBIA = "170"
 _DATOS_ABIERTOS = "https://www.datos.gov.co/d/"
 # Nombre, prefijo del archivo descargado y dirección para el lector.
 _FUENTES = (
-    ("EVA 2007-2018, Ministerio de Agricultura", "eva_2007", _DATOS_ABIERTOS + "2pnw-mmge"),
-    ("EVA 2019-2025, UPRA", "eva_2019", _DATOS_ABIERTOS + "uejq-wxrr"),
+    ("EVA 2007-2018, Ministerio de Agricultura", eva.ARCHIVO_VIEJA, _DATOS_ABIERTOS + "2pnw-mmge"),
+    ("EVA desde 2019, UPRA", eva.ARCHIVO_NUEVA, _DATOS_ABIERTOS + "uejq-wxrr"),
     ("Aptitud para café, UPRA", "aptitud_cafe", _DATOS_ABIERTOS + "kwvf-nwea"),
     ("Aptitud para cacao, UPRA", "aptitud_cacao", _DATOS_ABIERTOS + "jdjx-qer4"),
     ("Municipios (DIVIPOLA), DANE", "divipola", _DATOS_ABIERTOS + "gdxc-w37w"),
@@ -42,7 +43,7 @@ def validacion_por_cultivo(tabla: pd.DataFrame) -> dict[str, dict]:
     """Decide si la app puede clasificar zonas para cada cultivo.
 
     La app solo ordena zonas (bajo, medio, alto), así que se exige que los vecinos,
-    entrenados con 2007-2018, ordenen los municipios no vistos en 2019-2025: el intervalo
+    entrenados con la serie vieja, ordenen los municipios no vistos en la nueva: el intervalo
     de Spearman debe quedar por encima de cero. No se exige R² > 0, que mide el nivel
     exacto; `nivelRespaldado` lo informa aparte para que la app lo advierta. El cambio
     frente a la regla original está explicado en DECISIONES.md.
@@ -200,7 +201,9 @@ class ExportadorApp:
         return {
             "cultivos": cultivos, "vecinos": vecinos.VECINOS, "radioKm": _RADIO_MAXIMO_KM,
             "gradosPorKm": _GRADOS_POR_METRO * 1000, "aniosTendencia": _ANIOS_TENDENCIA,
-            "anioInicialClima": config.ANIO_INICIAL_CLIMA, "anioFinal": config.ANIO_FINAL,
+            "anioInicialClima": config.ANIO_INICIAL_CLIMA, "anioFinal": contexto.anio_final,
+            "anioInicial": int(contexto.validos["anio"].min()),
+            "ultimoAnioSerieVieja": config.ULTIMO_ANIO_SERIE_VIEJA,
             "fuentes": self._fuentes(), "contorno": self._contorno(),
         }
 

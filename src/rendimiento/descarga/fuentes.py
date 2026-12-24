@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterable, Sequence
 
 from rendimiento import config
+from rendimiento.datos import eva
 from rendimiento.descarga import descargador
 from rendimiento.descarga import tipos
 
@@ -22,6 +23,7 @@ _BANCO_MUNDIAL = (
     "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/"
     "related/CMO-Historical-Data-Monthly.xlsx"
 )
+_PAGINA_BANCO_MUNDIAL = "https://www.worldbank.org/en/research/commodity-markets"
 _CONTORNO = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json"
 VARIABLES_POWER = (
     "PRECTOTCORR", "T2M", "T2M_MAX", "T2M_MIN", "RH2M", "ALLSKY_SFC_SW_DWN", "GWETROOT",
@@ -43,10 +45,26 @@ def leer_divipola(crudos: pathlib.Path) -> list[dict]:
     ]
 
 
+def buscar_enlace(cliente: descargador.ClienteHttp, pagina: str, patron: str) -> str:
+    """Primer enlace de una página que cumple el patrón.
+
+    Raises:
+        ErrorDescarga: Si la página no responde o no tiene ese enlace.
+    """
+    hallado = re.search(
+        patron, cliente.obtener(pagina).decode("utf-8", "replace"), re.IGNORECASE)
+    if not hallado:
+        raise descargador.ErrorDescarga(f"{pagina}: no se encontró el archivo")
+    return hallado.group(0)
+
+
 def _consulta(destino: str, conjunto: str, **clausulas: str) -> tipos.Tarea:
+    # Con un orden fijo, los mismos datos dan siempre el mismo archivo.
+    clausulas.setdefault("order", clausulas.get("group", ":id"))
     parametros = {"$limit": "200000", **{f"${k}": v for k, v in clausulas.items()}}
     return tipos.Tarea(
-        destino, _SOCRATA.format(conjunto), tipos.es_json, tuple(parametros.items()))
+        destino, _SOCRATA.format(conjunto), tipos.es_json, tuple(parametros.items()),
+        actualizable=True)
 
 
 class DatosAbiertos:
@@ -58,8 +76,8 @@ class DatosAbiertos:
     pausa_s = 0.0
 
     def tareas(self) -> Iterable[tipos.Tarea]:
-        yield _consulta("eva_2007_2018.json", "2pnw-mmge", where="cultivo in('CAFE','CACAO')")
-        yield _consulta("eva_2019_2025.json", "uejq-wxrr", where="cultivo in('Café','Cacao')")
+        yield _consulta(eva.ARCHIVO_VIEJA, "2pnw-mmge", where="cultivo in('CAFE','CACAO')")
+        yield _consulta(eva.ARCHIVO_NUEVA, "uejq-wxrr", where="cultivo in('Café','Cacao')")
         yield _consulta("divipola.json", "gdxc-w37w")
         yield _consulta(
             "calendario.json", "6nv9-uruw",
@@ -96,7 +114,7 @@ class DatosAbiertosComplementarios:
 
 
 class NasaPower:
-    """Clima mensual por punto, un archivo por municipio."""
+    """Clima mensual por punto, un archivo por municipio, hasta el último año de las EVA."""
 
     nombre = "NASA POWER"
     esencial = True
@@ -107,27 +125,31 @@ class NasaPower:
         self._crudos = crudos
 
     def tareas(self) -> Iterable[tipos.Tarea]:
+        anio_final = eva.ultimo_anio(self._crudos)
         for m in leer_divipola(self._crudos):
             parametros = {
                 "parameters": ",".join(VARIABLES_POWER), "community": "AG", "format": "JSON",
                 "longitude": str(m["lon"]), "latitude": str(m["lat"]),
-                "start": str(config.ANIO_INICIAL_CLIMA), "end": str(config.ANIO_FINAL),
+                "start": str(config.ANIO_INICIAL_CLIMA), "end": str(anio_final),
             }
             yield tipos.Tarea(
-                f"power/{m['cod']}.json", _POWER, tipos.es_json, tuple(parametros.items())
-            )
+                f"power/{m['cod']}.json", _POWER, tipos.es_json, tuple(parametros.items()),
+                vigencia=("end", "latitude", "longitude"))
 
 
 class Chirps:
-    """Lluvia mensual en cuadrícula de unos 5 km."""
+    """Lluvia mensual en cuadrícula de unos 5 km, hasta el último año de las EVA."""
 
     nombre = "CHIRPS v3"
     esencial = False
     hilos = 5
     pausa_s = 0.0
 
+    def __init__(self, crudos: pathlib.Path):
+        self._crudos = crudos
+
     def tareas(self) -> Iterable[tipos.Tarea]:
-        for anio in range(config.ANIO_INICIAL_CLIMA, config.ANIO_FINAL + 1):
+        for anio in range(config.ANIO_INICIAL_CLIMA, eva.ultimo_anio(self._crudos) + 1):
             for mes in range(1, 13):
                 yield tipos.Tarea(
                     f"chirps/{anio}{mes:02d}.tif", _CHIRPS.format(anio=anio, mes=mes),
@@ -153,7 +175,7 @@ class Altitud:
             puntos = "|".join(f"{m['lat']},{m['lon']}" for m in municipios[i:i + self._LOTE])
             yield tipos.Tarea(
                 f"altitud/{i // self._LOTE:02d}.json", _ALTITUD, tipos.es_json,
-                (("locations", puntos),),
+                (("locations", puntos),), vigencia=("locations",),
             )
 
 
@@ -169,15 +191,11 @@ class Federacion:
         self._cliente = cliente
 
     def tareas(self) -> Iterable[tipos.Tarea]:
-        yield tipos.Tarea("fnc.xlsx", self._buscar_url, tipos.es_excel)
+        yield tipos.Tarea("fnc.xlsx", self._buscar_url, tipos.es_excel, actualizable=True)
 
     def _buscar_url(self) -> str:
-        pagina = self._cliente.obtener(_FNC).decode("utf-8", "replace")
-        patron = r'https?://[^"\s]+/Precios-area-y-produccion[^"\s]*\.xlsx'
-        hallado = re.search(patron, pagina, re.IGNORECASE)
-        if not hallado:
-            raise descargador.ErrorDescarga(f"{_FNC}: no se encontró el Excel")
-        return hallado.group(0)
+        return buscar_enlace(
+            self._cliente, _FNC, r'https?://[^"\s]+/Precios-area-y-produccion[^"\s]*\.xlsx')
 
 
 class IndicesGlobales:
@@ -189,27 +207,39 @@ class IndicesGlobales:
     pausa_s = 0.0
 
     def tareas(self) -> Iterable[tipos.Tarea]:
-        yield tipos.Tarea("oni.txt", _ONI, tipos.es_texto)
+        yield tipos.Tarea("oni.txt", _ONI, tipos.es_texto, actualizable=True)
         yield tipos.Tarea("contorno.json", _CONTORNO, tipos.es_json)
 
 
 class PreciosInternacionales:
-    """Pink Sheet mensual del Banco Mundial."""
+    """Pink Sheet del Banco Mundial; su dirección cambia y se lee de su página."""
 
     nombre = "precios del Banco Mundial"
     esencial = False
     hilos = 1
     pausa_s = 0.0
 
+    def __init__(self, cliente: descargador.ClienteHttp):
+        self._cliente = cliente
+
     def tareas(self) -> Iterable[tipos.Tarea]:
-        yield tipos.Tarea("precios_banco_mundial.xlsx", _BANCO_MUNDIAL, tipos.es_excel)
+        yield tipos.Tarea(
+            "precios_banco_mundial.xlsx", self._buscar_url, tipos.es_excel, actualizable=True)
+
+    def _buscar_url(self) -> str:
+        try:
+            return buscar_enlace(
+                self._cliente, _PAGINA_BANCO_MUNDIAL,
+                r'https?://[^"\s]+/CMO-Historical-Data-Monthly\.xlsx')
+        except descargador.ErrorDescarga:
+            return _BANCO_MUNDIAL
 
 
 def catalogo(
     crudos: pathlib.Path, cliente: descargador.ClienteHttp
 ) -> Sequence[tipos.Fuente]:
-    """Fuentes en orden: DIVIPOLA va primero porque POWER y altitud la necesitan."""
+    """Fuentes en orden: las EVA y DIVIPOLA van primero porque deciden años y puntos."""
     return (
         DatosAbiertos(), DatosAbiertosComplementarios(), Federacion(cliente), IndicesGlobales(),
-        PreciosInternacionales(), Altitud(crudos), NasaPower(crudos), Chirps(),
+        PreciosInternacionales(cliente), Altitud(crudos), NasaPower(crudos), Chirps(crudos),
     )

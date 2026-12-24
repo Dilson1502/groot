@@ -38,12 +38,16 @@ class Tarea:
         url: Dirección, o función que la averigua cuando cambia cada mes.
         validador: Decide si lo recibido es utilizable.
         parametros: Parámetros de la consulta.
+        actualizable: Si la fuente publica versiones nuevas en la misma dirección.
+        vigencia: Parámetros que, si cambian, obligan a pedir de nuevo el archivo.
     """
 
     destino: str
     url: str | Callable[[], str]
     validador: Validador
     parametros: tuple[tuple[str, str], ...] = ()
+    actualizable: bool = False
+    vigencia: tuple[str, ...] = ()
 
 
 class Fuente(Protocol):

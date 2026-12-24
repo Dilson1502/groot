@@ -49,11 +49,11 @@ CAFE = "CAFE"
 CACAO = "CACAO"
 CULTIVOS = (CAFE, CACAO)
 
+# El último año no se fija aquí: sale de los datos (`datos.eva.ultimo_anio`).
 ANIO_INICIAL_CLIMA = 1991
-ANIO_FINAL = 2025
 # Periodo de referencia de las anomalías: anterior a toda la serie de las EVA.
 REFERENCIA_CLIMA = (1991, 2006)
-ANIOS_PRUEBA = tuple(range(2013, 2026))
+PRIMER_ANIO_PRUEBA = 2013
 ULTIMO_ANIO_SERIE_VIEJA = 2018
 
 RENDIMIENTO_MAXIMO_T_HA = 3.0
