@@ -38,6 +38,9 @@ $env:FORZAR=1; docker compose up --build; Remove-Item Env:FORZAR
 $env:ACTUALIZAR=1; docker compose up --build; Remove-Item Env:ACTUALIZAR
 ```
 
+`up` detiene la app hasta que termina el análisis. Si ya está abierta y prefieres que siga
+disponible, usa `docker compose run --rm --build analisis` en lugar de `docker compose up --build`.
+
 Con `ACTUALIZAR=1` el pipeline hace esto, sin tocar el código:
 
 1. Vuelve a pedir las fuentes que publican versiones nuevas: EVA, Federación, ONI, precios,

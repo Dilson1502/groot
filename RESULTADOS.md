@@ -200,18 +200,22 @@ Cambio de R² en años futuros al añadir cada bloque, por separado, al historia
 | --- | --- | --- | --- | --- | --- | --- |
 | sin 2019 | regla | + producción FNC anual | 0.35 | 0.43 | 0.087 (IC 95 %: 0.021 a 0.181) | mejora |
 | sin 2019 | regla | + producción FNC enero-septiembre | 0.35 | 0.42 | 0.067 (IC 95 %: -0.011 a 0.168) | no se distingue de cero |
+| 2014-2018 | regla | + producción FNC anual | 0.50 | 0.56 | 0.058 (IC 95 %: -0.026 a 0.339) | no se distingue de cero |
+| 2014-2018 | regla | + producción FNC enero-septiembre | 0.50 | 0.54 | 0.045 (IC 95 %: -0.028 a 0.306) | no se distingue de cero |
 | 2019-2025 | regla | + producción FNC anual | 0.15 | 0.24 | 0.091 (IC 95 %: 0.016 a 0.184) | mejora |
 | 2019-2025 | regla | + producción FNC enero-septiembre | 0.15 | 0.22 | 0.071 (IC 95 %: -0.030 a 0.178) | no se distingue de cero |
 | sin años de ajuste uniforme | regla | + producción FNC anual | 0.06 | 0.13 | 0.070 (IC 95 %: -0.002 a 0.213) | no se distingue de cero |
 | sin años de ajuste uniforme | regla | + producción FNC enero-septiembre | 0.06 | 0.10 | 0.040 (IC 95 %: -0.041 a 0.185) | no se distingue de cero |
 | todo 2014-2025 | regla | + producción FNC anual | 0.27 | 0.34 | 0.080 (IC 95 %: 0.014 a 0.172) | mejora |
 | todo 2014-2025 | regla | + producción FNC enero-septiembre | 0.27 | 0.33 | 0.062 (IC 95 %: -0.014 a 0.159) | no se distingue de cero |
-| 2014-2018 | regla | + producción FNC anual | 0.50 | 0.56 | 0.058 (IC 95 %: -0.026 a 0.339) | no se distingue de cero |
-| 2014-2018 | regla | + producción FNC enero-septiembre | 0.50 | 0.54 | 0.045 (IC 95 %: -0.028 a 0.306) | no se distingue de cero |
 | sin 2019 | ridge | + producción FNC anual | 0.32 | 0.32 | 0.000 (IC 95 %: -0.023 a 0.018) | no se distingue de cero |
 | sin 2019 | ridge | + producción FNC enero-septiembre | 0.32 | 0.32 | -0.002 (IC 95 %: -0.026 a 0.014) | no se distingue de cero |
 | sin 2019 | ridge | + clima | 0.32 | 0.30 | -0.022 (IC 95 %: -0.081 a 0.031) | no se distingue de cero |
 | sin 2019 | ridge | + producción FNC anual y clima | 0.32 | 0.29 | -0.036 (IC 95 %: -0.120 a 0.030) | no se distingue de cero |
+| 2014-2018 | ridge | + producción FNC anual | 0.38 | 0.36 | -0.022 (IC 95 %: -0.081 a 0.001) | no se distingue de cero |
+| 2014-2018 | ridge | + producción FNC enero-septiembre | 0.38 | 0.37 | -0.016 (IC 95 %: -0.061 a 0.005) | no se distingue de cero |
+| 2014-2018 | ridge | + clima | 0.38 | 0.38 | -0.004 (IC 95 %: -0.025 a 0.043) | no se distingue de cero |
+| 2014-2018 | ridge | + producción FNC anual y clima | 0.38 | 0.39 | 0.004 (IC 95 %: -0.033 a 0.097) | no se distingue de cero |
 | 2019-2025 | ridge | + producción FNC anual | 0.25 | 0.27 | 0.011 (IC 95 %: -0.015 a 0.030) | no se distingue de cero |
 | 2019-2025 | ridge | + producción FNC enero-septiembre | 0.25 | 0.26 | 0.005 (IC 95 %: -0.020 a 0.023) | no se distingue de cero |
 | 2019-2025 | ridge | + clima | 0.25 | 0.22 | -0.032 (IC 95 %: -0.119 a 0.036) | no se distingue de cero |
@@ -224,14 +228,14 @@ Cambio de R² en años futuros al añadir cada bloque, por separado, al historia
 | todo 2014-2025 | ridge | + producción FNC enero-septiembre | 0.30 | 0.30 | -0.001 (IC 95 %: -0.022 a 0.013) | no se distingue de cero |
 | todo 2014-2025 | ridge | + clima | 0.30 | 0.28 | -0.023 (IC 95 %: -0.077 a 0.024) | no se distingue de cero |
 | todo 2014-2025 | ridge | + producción FNC anual y clima | 0.30 | 0.26 | -0.033 (IC 95 %: -0.111 a 0.026) | no se distingue de cero |
-| 2014-2018 | ridge | + producción FNC anual | 0.38 | 0.36 | -0.022 (IC 95 %: -0.081 a 0.001) | no se distingue de cero |
-| 2014-2018 | ridge | + producción FNC enero-septiembre | 0.38 | 0.37 | -0.016 (IC 95 %: -0.061 a 0.005) | no se distingue de cero |
-| 2014-2018 | ridge | + clima | 0.38 | 0.38 | -0.004 (IC 95 %: -0.025 a 0.043) | no se distingue de cero |
-| 2014-2018 | ridge | + producción FNC anual y clima | 0.38 | 0.39 | 0.004 (IC 95 %: -0.033 a 0.097) | no se distingue de cero |
 | sin 2019 | lgbm | + producción FNC anual | 0.32 | 0.32 | -0.001 (IC 95 %: -0.104 a 0.087) | no se distingue de cero |
 | sin 2019 | lgbm | + producción FNC enero-septiembre | 0.32 | 0.34 | 0.016 (IC 95 %: -0.110 a 0.114) | no se distingue de cero |
 | sin 2019 | lgbm | + clima | 0.32 | 0.30 | -0.022 (IC 95 %: -0.074 a 0.029) | no se distingue de cero |
 | sin 2019 | lgbm | + producción FNC anual y clima | 0.32 | 0.33 | 0.005 (IC 95 %: -0.068 a 0.077) | no se distingue de cero |
+| 2014-2018 | lgbm | + producción FNC anual | 0.37 | 0.26 | -0.116 (IC 95 %: -0.264 a 0.104) | no se distingue de cero |
+| 2014-2018 | lgbm | + producción FNC enero-septiembre | 0.37 | 0.25 | -0.121 (IC 95 %: -0.365 a 0.086) | no se distingue de cero |
+| 2014-2018 | lgbm | + clima | 0.37 | 0.32 | -0.053 (IC 95 %: -0.142 a 0.053) | no se distingue de cero |
+| 2014-2018 | lgbm | + producción FNC anual y clima | 0.37 | 0.35 | -0.016 (IC 95 %: -0.130 a 0.164) | no se distingue de cero |
 | 2019-2025 | lgbm | + producción FNC anual | 0.22 | 0.28 | 0.057 (IC 95 %: -0.017 a 0.116) | no se distingue de cero |
 | 2019-2025 | lgbm | + producción FNC enero-septiembre | 0.22 | 0.31 | 0.090 (IC 95 %: 0.028 a 0.150) | mejora |
 | 2019-2025 | lgbm | + clima | 0.22 | 0.22 | 0.001 (IC 95 %: -0.050 a 0.056) | no se distingue de cero |
@@ -244,10 +248,6 @@ Cambio de R² en años futuros al añadir cada bloque, por separado, al historia
 | todo 2014-2025 | lgbm | + producción FNC enero-septiembre | 0.27 | 0.29 | 0.022 (IC 95 %: -0.099 a 0.118) | no se distingue de cero |
 | todo 2014-2025 | lgbm | + clima | 0.27 | 0.26 | -0.016 (IC 95 %: -0.071 a 0.034) | no se distingue de cero |
 | todo 2014-2025 | lgbm | + producción FNC anual y clima | 0.27 | 0.28 | 0.010 (IC 95 %: -0.058 a 0.080) | no se distingue de cero |
-| 2014-2018 | lgbm | + producción FNC anual | 0.37 | 0.26 | -0.116 (IC 95 %: -0.264 a 0.104) | no se distingue de cero |
-| 2014-2018 | lgbm | + producción FNC enero-septiembre | 0.37 | 0.25 | -0.121 (IC 95 %: -0.365 a 0.086) | no se distingue de cero |
-| 2014-2018 | lgbm | + clima | 0.37 | 0.32 | -0.053 (IC 95 %: -0.142 a 0.053) | no se distingue de cero |
-| 2014-2018 | lgbm | + producción FNC anual y clima | 0.37 | 0.35 | -0.016 (IC 95 %: -0.130 a 0.164) | no se distingue de cero |
 
 Desde 2013 el total de las EVA coincide casi exactamente con el de la Federación. Parte de esta mejora puede reflejar que las EVA se ajustan a esa cifra, y no una predicción de la cosecha de cada municipio.
 
@@ -330,13 +330,13 @@ La app muestra una clase de zona solo si el intervalo de Spearman de esa prueba 
 - En 2019 cambió el sistema de reporte. No se puede separar un cambio real de uno de método, y eso afecta a la comparación viejo → nuevo.
 - El clima es el de la cabecera municipal. NASA POWER usa celdas de unos 50 km, que en la montaña mezclan altitudes muy distintas. Que no aporte aquí no significa que el clima no afecte al cultivo.
 - Se dispone de pocos años: 19 de rendimiento y 13 de prueba. El clima cambia casi igual en todo el país, así que la muestra efectiva es pequeña.
-- El calendario de cosechas es de 2023-2025 y se aplicó a todos los años.
+- El calendario de cosechas solo existe para los años recientes y se aplicó a todos.
 - El rendimiento no dice nada de costos, calidad, precios ni acceso.
 
 ## Lo que no se pudo comprobar
 
 - Por qué se repiten o se ajustan los valores: las fuentes no lo documentan.
-- Si las cifras de unos 15 municipios cafeteros en 2020, cerca de un quinto de lo habitual, son un error de digitación. Se conservaron.
+- Si son errores las cifras de café de 2020 en 23 municipios: su rendimiento (mediana) es 0.22 veces el menor de los años anterior y siguiente. Se conservaron.
 - La edad y la variedad de los cultivos, que influyen mucho en el rendimiento: no hay datos abiertos por municipio y año.
 - El acierto dentro de un municipio: no hay datos por lote.
 - El crédito FINAGRO empieza en 2020, así que su prueba usa muy pocos años.
