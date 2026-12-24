@@ -1,13 +1,14 @@
 # Coffee and cocoa yields in Colombia
 
-Reproducible project that studies the municipal yield of coffee and cocoa with open data: how much
-climate adds, which other data help, and whether location helps to choose where to sow. The answers
-are in [RESULTADOS.md](RESULTADOS.md) (in Spanish) and the choices made, in
-[DECISIONS.md](DECISIONS.md).
+Reproducible project that studies the municipal yield of coffee and cocoa with
+open data: how much climate adds, which other data help, and whether location
+helps to choose where to sow. The answers are in [RESULTS.md](RESULTS.md) and
+the choices made, in [DECISIONS.md](DECISIONS.md).
 
 ## Usage
 
-Only Docker is needed. Start everything (downloads, analysis and app at http://localhost:8080):
+Only Docker is needed. Start everything (downloads, analysis and app at
+http://localhost:8080):
 
 ```sh
 docker compose up --build
@@ -25,9 +26,9 @@ Stop:
 docker compose down
 ```
 
-Data flow: `data` (pipeline) → Postgres → `backend` (FastAPI) → `frontend`. The first run downloads
-about 2 GB. Later runs skip the finished stages. To repeat the whole
-analysis without downloading again, set `FORCE=1`:
+Data flow: `data` (pipeline) → Postgres → `backend` (FastAPI) → `frontend`. The
+first run downloads about 2 GB. Later runs skip the finished stages. To repeat
+the whole analysis without downloading again, set `FORCE=1`:
 
 ```powershell
 $env:FORCE=1; docker compose up --build; Remove-Item Env:FORCE
@@ -39,24 +40,27 @@ $env:FORCE=1; docker compose up --build; Remove-Item Env:FORCE
 $env:REFRESH=1; docker compose up --build; Remove-Item Env:REFRESH
 ```
 
-`up` stops the app until the analysis ends. If it is already open and should stay available, use
-`docker compose run --rm --build data` instead of `docker compose up --build`: the backend loads the
-new data on its own.
+`up` stops the app until the analysis ends. If it is already open and should
+stay available, use `docker compose run --rm --build data` instead of `docker
+compose up --build`: the backend loads the new data on its own.
 
 With `REFRESH=1` the pipeline does the following, without code changes:
 
-1. Requests again the sources that publish new versions: yields (EVA), Coffee Federation, ONI,
-   prices, credit, coca, soils, suitability, harvest calendar and municipalities. When one fails or
-   arrives truncated, the previous copy is kept and the report says so.
-2. Takes as final year the last one that the EVA have complete. A new year triggers the download of
-   its climate and is added to the tests.
-3. If any data changed, repeats the cleaning and the audit, trains the models again and rebuilds the
-   tables. If nothing changed, skips the analysis and only updates the dates.
-4. Loads the processed data into Postgres and rewrites `RESULTADOS.md`.
+1. Requests again the sources that publish new versions: yields (EVA), Coffee
+   Federation, ONI, prices, credit, coca, soils, suitability, harvest calendar
+   and municipalities. When one fails or arrives truncated, the previous copy is
+   kept and the report says so.
+2. Takes as final year the last one that the EVA have complete. A new year
+   triggers the download of its climate and is added to the tests.
+3. If any data changed, repeats the cleaning and the audit, trains the models
+   again and rebuilds the tables. If nothing changed, skips the analysis and
+   only updates the dates.
+4. Loads the processed data into Postgres and rewrites `RESULTS.md`.
 
-The EVA are published once a year, so in most months only the national data change and the results
-are equal or very similar. Models are trained on every run, with the seed and hyperparameters fixed
-in the code. There are no stored models or manual steps.
+The EVA are published once a year, so in most months only the national data
+change and the results are equal or very similar. Models are trained on every
+run, with the seed and hyperparameters fixed in the code. There are no stored
+models or manual steps.
 
 ## Structure
 
@@ -65,10 +69,12 @@ in the code. There are no stored models or manual steps.
 | `data/` | Pipeline: downloads, cleaning, models, result tables, report and load into Postgres |
 | `backend/` | API (FastAPI) that reads Postgres and assesses a site |
 | `frontend/` | Static site (HTML, CSS and JavaScript, no build step), served by nginx |
-| `resultados/` | Delivered tables, CSV and Parquet |
+| `results/` | Delivered tables, CSV and Parquet |
+| `tools/` | Checks of style, types, language and results |
+| `.claude/` | Skills and agents that help Claude Code to contribute |
 
-Each of the first three has its own `Dockerfile`, `src/` and `tests/`, and `docker-compose.yml` joins
-them. `src/` is split by responsibility:
+Each of the first three parts has its own `Dockerfile`, `src/` and `tests/`, and
+`docker-compose.yml` joins them. `src/` is split by responsibility:
 
 | Layer | `data/src` | `backend/src` |
 |---|---|---|
@@ -80,18 +86,38 @@ them. `src/` is split by responsibility:
 | `services` | Ingestion, preparation, `experiments`, `publishing` and `pipeline` | Dataset store, site validation and assessment |
 | `api` | | HTTP routes |
 
-`frontend/src` has `clients` (backend), `components` (views, charts and map), `services` (logic
-without DOM), `i18n` (every text of the page) and `styles`.
+`frontend/src` has `clients` (backend), `components` (views, charts and map),
+`services` (logic without DOM), `i18n` (every text of the page) and `styles`.
 
-The code is in English. The delivered tables, the report and the page are in Spanish: the table
-names are defined only in `data/src/io/schemas/output_contract.py`, and the page texts, in
-`frontend/src/i18n/es.js`.
+To add a source, write a class with `tasks()` and list it in
+`clients/sources/catalog.py`. To add a model, implement `fit` and `predict`. To
+add an experiment, implement `run` and list it in `EXPERIMENTS`
+(`services/pipeline/pipeline.py`).
 
-To add a source, write a class with `tasks()` and list it in `clients/sources/catalog.py`. To add a
-model, implement `fit` and `predict`. To add an experiment, implement `run` and list it in
-`EXPERIMENTS` (`services/pipeline/pipeline.py`).
+## Contributing
 
-## Tests
+[CLAUDE.md](CLAUDE.md) has the rules of the code and the steps of the usual
+changes. They are useful for people too. One command checks the language, the
+style, the types and the tests of the whole repository:
+
+```sh
+docker compose run --rm checks
+```
+
+To fix the format automatically before checking:
+
+```sh
+docker compose run --rm checks fix
+```
+
+To see whether a change altered the delivered tables, compared with the last
+commit:
+
+```sh
+docker compose run --rm --entrypoint python checks tools/compare_results.py
+```
+
+The tests that need the database are skipped there. They run with:
 
 ```sh
 docker compose run --rm data pytest -q tests
@@ -100,12 +126,6 @@ docker compose run --rm data pytest -q tests
 ```sh
 docker compose run --rm --no-deps backend pytest -q tests
 ```
-
-```sh
-node --test frontend/tests/app.test.mjs
-```
-
-The ones that need the database are skipped when `DATABASE_URL` is not set.
 
 The pipeline writes its progress to `data/logs/pipeline.log`.
 
@@ -117,6 +137,6 @@ The tables are defined in `data/src/io/schemas/serving.sql`. To query them:
 docker compose exec postgres psql -U yields -c "SELECT * FROM serving.crop_validation"
 ```
 
-The data stay in the `postgres-data` volume, and `docker compose down` keeps it. If the volume is
-deleted (`docker compose down -v`), the next `docker compose up` loads it again without repeating
-the analysis.
+The data stay in the `postgres-data` volume, and `docker compose down` keeps it.
+If the volume is deleted (`docker compose down -v`), the next `docker compose
+up` loads it again without repeating the analysis.
