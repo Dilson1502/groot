@@ -2,13 +2,20 @@
  * @fileoverview Client of the backend.
  */
 
+/**
+ * @import {
+ *   Assessment, Crop, InvalidSite, Metadata, Municipality, Point,
+ * } from '../types.js'
+ */
+
 const BASE = '/api/v1';
 
 /** The API rejected a query or did not answer. */
 export class ApiError extends Error {
   /**
+   * Creates the error.
    * @param {string} code Code of the API, or `unavailable`.
-   * @param {?{lat: number, lon: number}=} suggestion Point the person may have meant.
+   * @param {Point|null} suggestion Point the person may have meant.
    */
   constructor(code, suggestion = null) {
     super(code);
@@ -17,7 +24,12 @@ export class ApiError extends Error {
   }
 }
 
-/** Requests a resource and turns failures into `ApiError`. */
+/**
+ * Requests a resource and turns failures into `ApiError`.
+ * @param {string} path Path of the resource.
+ * @param {Record<string, string>} params Query parameters.
+ * @return {Promise<any>} Body of the response.
+ */
 async function request(path, params = {}) {
   let response;
   try {
@@ -29,18 +41,36 @@ async function request(path, params = {}) {
   return response.json();
 }
 
-/** @return {!Promise<!Object>} Periods, validation results, sources and outline. */
-export const fetchMetadata = () => request('metadata');
-
-/** @return {!Promise<!Array<!Object>>} */
-export const fetchMunicipalities = () => request('municipalities');
+/**
+ * Requests periods, validation results, sources and outline.
+ * @return {Promise<Metadata>} The metadata.
+ */
+export function fetchMetadata() {
+  return request('metadata');
+}
 
 /**
- * @param {{lat: number, lon: number, crop: string}} site
- * @return {!Promise<!Object>} What happened around the site. Fails when the API rejects it.
+ * Requests the municipalities.
+ * @return {Promise<Municipality[]>} Every municipality.
+ */
+export function fetchMunicipalities() {
+  return request('municipalities');
+}
+
+/**
+ * Requests what happened around a site. Fails when the API rejects it.
+ * @param {Point & {crop: Crop}} site Site and crop.
+ * @return {Promise<Assessment>} The assessment.
  */
 export async function fetchAssessment({lat, lon, crop}) {
-  const body = await request('assessment', {lat, lon, crop});
-  if (body.status === 'invalid_site') throw new ApiError(body.code, body.suggestion);
+  /** @type {Assessment|InvalidSite} */
+  const body = await request('assessment', {
+    lat: String(lat),
+    lon: String(lon),
+    crop,
+  });
+  if (body.status === 'invalid_site') {
+    throw new ApiError(body.code, body.suggestion);
+  }
   return body;
 }

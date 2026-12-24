@@ -1,0 +1,18 @@
+{
+  "name": "frontend",
+  "private": true,
+  "description": "Only the tools that check the code. The page has no build step.",
+  "type": "module",
+  "scripts": {
+    "check": "prettier --check . && eslint --max-warnings 0 . && tsc",
+    "fix": "prettier --write . && eslint --fix .",
+    "test": "node --test tests/app.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-jsdoc": "65.10.0",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
+  }
+}

@@ -2,47 +2,109 @@
  * @fileoverview Connects the API, the form, the map and the views.
  */
 
-import {fetchAssessment, fetchMetadata, fetchMunicipalities} from './clients/backend.js';
+import {
+  ApiError,
+  fetchAssessment,
+  fetchMetadata,
+  fetchMunicipalities,
+} from './clients/backend.js';
 import {reliabilityView, sourcesView} from './components/about_view.js';
 import {comparisonView} from './components/comparison_view.js';
 import {h} from './components/dom.js';
 import {CountryMap} from './components/map.js';
 import {resultView} from './components/result_view.js';
 import {
-  apiErrorMessage, COMPARISON, FORM, MAP, placeName, STATIC_TEXT,
-} from './i18n/es.js';
+  apiErrorMessage,
+  COMPARISON,
+  FORM,
+  MAP,
+  placeName,
+  STATIC_TEXT,
+} from './i18n/en.js';
 import {AddResult, ComparisonList, LIMIT} from './services/comparison_list.js';
-import {MAX_ELEVATION_M, parseCoordinates, parseElevation} from './services/coordinates.js';
+import {
+  MAX_ELEVATION_M,
+  parseCoordinates,
+  parseElevation,
+} from './services/coordinates.js';
 import {MunicipalityIndex} from './services/municipality_index.js';
+import {CROPS} from './services/summaries.js';
 
-const byId = (id) => document.getElementById(id);
+/**
+ * @import {
+ *   ComparedSite, Crop, Metadata, Municipality, Point, Site,
+ * } from './types.js'
+ */
+
+/**
+ * Finds an element of the page.
+ * @param {string} id Identifier.
+ * @return {HTMLElement} The element.
+ */
+function byId(id) {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`Missing element: ${id}`);
+  return node;
+}
+
+/**
+ * Finds a text field of the page.
+ * @param {string} id Identifier.
+ * @return {HTMLInputElement} The field.
+ */
+function inputById(id) {
+  return /** @type {HTMLInputElement} */ (byId(id));
+}
+
+/**
+ * Explains a failure to the person.
+ * @param {unknown} failure What was thrown.
+ * @return {string} The message.
+ */
+function describeFailure(failure) {
+  if (!(failure instanceof ApiError)) throw failure;
+  return apiErrorMessage(failure.code, failure.suggestion);
+}
 
 /** Coordinates the page. */
 class Application {
+  /**
+   * Creates the parts of the page.
+   * @param {Municipality[]} municipalities Every municipality.
+   * @param {Metadata} metadata Validation results, sources and outline.
+   */
   constructor(municipalities, metadata) {
     this.municipalities_ = municipalities;
     this.metadata_ = metadata;
     this.index_ = new MunicipalityIndex(municipalities);
-    this.form_ = byId('query-form');
+    this.siteInput_ = inputById('site');
+    this.elevationInput_ = inputById('elevation');
+    /** @type {Site|null} */
     this.site_ = null;
     this.lastQuery_ = 0;
     this.comparison_ = new ComparisonList(browserStorage());
-    this.map_ = new CountryMap(
-        byId('map'), metadata.outline, (point) => this.selectPoint_(point));
+    this.map_ = new CountryMap(byId('map'), metadata.outline, (point) => {
+      this.selectPoint_(point);
+    });
   }
 
-  /** Connects the events and draws the initial state. */
+  /**
+   * Connects the events and draws the initial state.
+   * @return {Promise<void>} Resolves when the comparison is drawn.
+   */
   start() {
-    byId('municipality-list').append(
-        ...this.municipalities_.map((m) => h('option', {value: placeName(m)})));
+    const names = this.municipalities_.map((m) =>
+      h('option', {value: placeName(m)}),
+    );
+    byId('municipality-list').append(...names);
     byId('reliability').append(...reliabilityView(this.metadata_));
     byId('sources').append(...sourcesView(this.metadata_.sources));
-    this.form_.addEventListener('submit', (event) => {
+    byId('query-form').addEventListener('submit', (event) => {
       event.preventDefault();
       this.query_({moveFocus: true});
     });
-    for (const radio of this.form_.crop) {
-      radio.addEventListener('change', () => {
+    for (const crop of CROPS) {
+      inputById(`crop-${crop}`).addEventListener('change', () => {
         this.drawMunicipalities_();
         if (this.site_) this.query_();
       });
@@ -51,42 +113,62 @@ class Application {
     return this.drawComparison_();
   }
 
+  /**
+   * Reads the chosen crop.
+   * @return {Crop} The crop.
+   * @private
+   */
   get crop_() {
-    return this.form_.crop.value;
+    return inputById('crop-cocoa').checked ? 'cocoa' : 'coffee';
   }
 
-  /** @private */
+  /**
+   * Queries a point of the map.
+   * @param {Point} point Touched point.
+   * @return {void}
+   * @private
+   */
   selectPoint_({lat, lon}) {
-    this.form_.site.value = `${lat}, ${lon}`;
+    this.siteInput_.value = `${lat}, ${lon}`;
     this.query_();
   }
 
-  /** @private */
+  /**
+   * Queries the site of the form and shows the result.
+   * @param {{moveFocus?: boolean}} options Whether to go to the result.
+   * @return {Promise<void>} Resolves when the result is drawn.
+   * @private
+   */
   async query_({moveFocus = false} = {}) {
     const query = ++this.lastQuery_;
     const crop = this.crop_;
-    let assessment = null;
-    let {site, error} = this.readSite_();
-    if (!error) {
-      try {
-        assessment = await fetchAssessment({...site, crop});
-      } catch (failure) {
-        error = apiErrorMessage(failure.code, failure.suggestion);
-      }
+    const site = this.readSite_();
+    if (typeof site === 'string') {
+      this.showError_(site);
+      return;
+    }
+    let assessment;
+    let error = '';
+    try {
+      assessment = await fetchAssessment({...site, crop});
+    } catch (failure) {
+      error = describeFailure(failure);
     }
     // A later query may have finished first: its result is the one that counts.
     if (query !== this.lastQuery_) return;
-    byId('notice').textContent = error ?? '';
-    this.form_.site.setAttribute('aria-invalid', String(Boolean(error)));
-    this.site_ = error ? null : site;
-    const result = byId('result');
-    if (error) {
-      result.replaceChildren();
+    if (!assessment) {
+      this.showError_(error);
       return;
     }
+    byId('notice').textContent = '';
+    this.siteInput_.setAttribute('aria-invalid', 'false');
+    this.site_ = site;
     this.map_.mark(site);
-    result.replaceChildren(...resultView(
-        assessment, site, this.metadata_, () => this.compare_({...site, crop})));
+    const view = resultView(assessment, site, this.metadata_, () => {
+      this.compare_({...site, crop});
+    });
+    const result = byId('result');
+    result.replaceChildren(...view);
     if (moveFocus) {
       result.focus({preventScroll: true});
       result.scrollIntoView({block: 'start'});
@@ -94,56 +176,85 @@ class Application {
   }
 
   /**
+   * Explains why there is no result.
+   * @param {string} message Explanation.
+   * @return {void}
+   * @private
+   */
+  showError_(message) {
+    byId('notice').textContent = message;
+    this.siteInput_.setAttribute('aria-invalid', 'true');
+    this.site_ = null;
+    byId('result').replaceChildren();
+  }
+
+  /**
    * Reads the form.
-   * @return {{site: (!Object|undefined), error: (string|undefined)}}
+   * @return {Site|string} The site, or what is wrong with the form.
    * @private
    */
   readSite_() {
-    const elevationText = this.form_.elevation.value.trim();
+    const elevationText = this.elevationInput_.value.trim();
     const elevation = elevationText ? parseElevation(elevationText) : null;
-    if (Number.isNaN(elevation)) return {error: FORM.invalidElevation(MAX_ELEVATION_M)};
-    const text = this.form_.site.value.trim();
-    if (!text) return {error: FORM.emptySite};
+    if (Number.isNaN(elevation)) return FORM.invalidElevation(MAX_ELEVATION_M);
+    const text = this.siteInput_.value.trim();
+    if (!text) return FORM.emptySite;
     const point = parseCoordinates(text);
-    if (point) return {site: {...point, elevation, name: `${point.lat}, ${point.lon}`}};
+    if (point) return {...point, elevation, name: `${point.lat}, ${point.lon}`};
     const matches = this.index_.find(text);
-    if (matches.length > 1) return {error: FORM.ambiguousSite(matches)};
-    if (!matches.length) return {error: FORM.unknownSite};
+    if (matches.length > 1) return FORM.ambiguousSite(matches);
+    if (!matches.length) return FORM.unknownSite;
     const [{lat, lon}] = matches;
-    return {site: {lat, lon, elevation, name: placeName(matches[0])}};
+    return {lat, lon, elevation, name: placeName(matches[0])};
   }
 
-  /** @private */
+  /**
+   * Adds a site to the comparison and shows it.
+   * @param {ComparedSite} site Site to add.
+   * @return {Promise<void>} Resolves when the comparison is drawn.
+   * @private
+   */
   async compare_(site) {
-    const messages = {
-      [AddResult.ADDED]: () => COMPARISON.added(this.comparison_.sites.length, LIMIT),
-      [AddResult.DUPLICATE]: () => COMPARISON.duplicate,
-      [AddResult.FULL]: () => COMPARISON.full(LIMIT),
-    };
-    byId('comparison-notice').textContent = messages[this.comparison_.add(site)]();
+    const outcome = this.comparison_.add(site);
+    let message = COMPARISON.added(this.comparison_.sites.length, LIMIT);
+    if (outcome === AddResult.DUPLICATE) message = COMPARISON.duplicate;
+    if (outcome === AddResult.FULL) message = COMPARISON.full(LIMIT);
+    byId('comparison-notice').textContent = message;
     await this.drawComparison_();
     byId('comparison-title').scrollIntoView({block: 'start'});
   }
 
-  /** @private */
+  /**
+   * Draws the comparison.
+   * @return {Promise<void>} Resolves when it is drawn.
+   * @private
+   */
   async drawComparison_() {
     let entries;
     try {
-      entries = await Promise.all(this.comparison_.sites.map(
-          async (site) => ({site, assessment: await fetchAssessment(site)})));
+      entries = await Promise.all(
+        this.comparison_.sites.map(async (site) => {
+          const assessment = await fetchAssessment(site);
+          return {site, assessment};
+        }),
+      );
     } catch (failure) {
-      byId('comparison-notice').textContent =
-          apiErrorMessage(failure.code, failure.suggestion);
+      byId('comparison-notice').textContent = describeFailure(failure);
       return;
     }
-    byId('comparison').replaceChildren(comparisonView(entries, this.metadata_, (id) => {
+    const view = comparisonView(entries, this.metadata_, (id) => {
       this.comparison_.remove(id);
       byId('comparison-notice').textContent = COMPARISON.removed;
       this.drawComparison_();
-    }));
+    });
+    byId('comparison').replaceChildren(view);
   }
 
-  /** @private */
+  /**
+   * Draws the municipalities with the chosen crop.
+   * @return {void}
+   * @private
+   */
   drawMunicipalities_() {
     const crop = this.crop_;
     const withCrop = this.municipalities_.filter((m) => m.crops.includes(crop));
@@ -152,7 +263,10 @@ class Application {
   }
 }
 
-/** Local storage, or null when the browser blocks it. */
+/**
+ * Finds the local storage.
+ * @return {Storage|null} Null when the browser blocks it.
+ */
 function browserStorage() {
   try {
     return window.localStorage;
@@ -161,14 +275,24 @@ function browserStorage() {
   }
 }
 
-for (const node of document.querySelectorAll('[data-text]')) {
-  node.textContent = STATIC_TEXT[node.dataset.text];
+/**
+ * Loads the data and starts the page.
+ * @return {Promise<void>} Resolves when the page is ready.
+ */
+async function main() {
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.getAttribute('data-text') ?? '';
+    node.textContent = STATIC_TEXT[key];
+  }
+  try {
+    const [municipalities, metadata] = await Promise.all([
+      fetchMunicipalities(),
+      fetchMetadata(),
+    ]);
+    await new Application(municipalities, metadata).start();
+  } catch (failure) {
+    byId('notice').textContent = describeFailure(failure);
+  }
 }
-try {
-  const [municipalities, metadata] =
-      await Promise.all([fetchMunicipalities(), fetchMetadata()]);
-  await new Application(municipalities, metadata).start();
-} catch (error) {
-  byId('notice').textContent = apiErrorMessage(error.code, error.suggestion);
-  throw error;
-}
+
+await main();

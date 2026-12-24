@@ -1,33 +1,64 @@
 /**
- * @fileoverview Result of a query: the verdict first, then what is known of the place.
+ * @fileoverview Result of a query: the verdict first, then what is known of the
+ * place.
  */
 
 import {
-  CHARTS, CLIMATE_CARD, ELEVATION_CARD, formatNumber, HISTORY_CARD, RESULT, SUITABILITY,
+  CHARTS,
+  CLIMATE_CARD,
+  ELEVATION_CARD,
+  formatNumber,
+  HISTORY_CARD,
+  RESULT,
+  SUITABILITY,
   SUITABILITY_CARD,
-} from '../i18n/es.js';
+} from '../i18n/en.js';
 import {periodLabels, PERIODS, yearlyRainfall} from '../services/summaries.js';
 import {historyChart, rainfallChart} from './charts.js';
 import {h, table} from './dom.js';
+
+/**
+ * @import {
+ *   Assessment, ClassifiedAssessment, Metadata, Site, SuitabilityClass,
+ * } from '../types.js'
+ */
 
 const UPRA_URL = 'https://sipra.upra.gov.co/nacional';
 /** Closer than this, the site is the municipal seat itself. */
 const SEAT_DISTANCE_KM = 0.5;
 
-/** Verdict of a classified zone. */
+/**
+ * Shows the class of a zone and the figures behind it.
+ * @param {ClassifiedAssessment} assessment Answer of the API.
+ * @param {Metadata} metadata Validation results and years.
+ * @return {Node[]} Content of the verdict.
+ */
 function classifiedVerdict({zone, crop}, metadata) {
   const labels = periodLabels(metadata);
+  const {yield_class: yieldClass} = zone.all;
+  const rows = PERIODS.flatMap((period) => {
+    const values = zone[period];
+    return values ? [RESULT.periodRow(labels[period], values)] : [];
+  });
   const parts = [
-    h('p', {class: `zone-class zone-${zone.all.yield_class}`},
-        h('span', {class: 'swatch', 'aria-hidden': 'true'}), RESULT.zone(zone.all.yield_class)),
+    h(
+      'p',
+      {class: `zone-class zone-${yieldClass}`},
+      h('span', {'class': 'swatch', 'aria-hidden': 'true'}),
+      RESULT.zone(yieldClass),
+    ),
     h('p', {}, RESULT.usualRange(metadata.neighbors, crop, zone.all)),
-    h('div', {class: 'table-scroll table-tight'}, table(RESULT.periodHeaders,
-        PERIODS.filter((p) => zone[p]).map((p) => RESULT.periodRow(labels[p], zone[p])))),
+    h(
+      'div',
+      {class: 'table-scroll table-tight'},
+      table(RESULT.periodHeaders, rows),
+    ),
   ];
-  const [before, after] = PERIODS.map((p) => zone[p]?.yield_class);
+  const [before, after] = PERIODS.map((period) => zone[period]?.yield_class);
   if (before && after && before !== after) {
-    parts.push(h('p', {class: 'note'}, RESULT.classChanged(
-        before, after, labels, metadata.last_year_old_series + 1)));
+    const year = metadata.last_year_old_series + 1;
+    const text = RESULT.classChanged(before, after, labels, year);
+    parts.push(h('p', {class: 'note'}, text));
   }
   if (!metadata.crops[crop].level_supported) {
     parts.push(h('p', {class: 'note'}, RESULT.levelNotSupported));
@@ -35,81 +66,175 @@ function classifiedVerdict({zone, crop}, metadata) {
   return parts;
 }
 
-/** Verdict, by status of the assessment. */
+/**
+ * Shows the verdict that fits the status of the assessment.
+ * @param {Assessment} assessment Answer of the API.
+ * @param {Metadata} metadata Validation results and years.
+ * @return {Node[]} Content of the verdict.
+ */
 function verdict(assessment, metadata) {
   const {status, crop, nearest_with_crop: nearest} = assessment;
   if (status === 'classified') return classifiedVerdict(assessment, metadata);
-  const [title, detail] = status === 'too_far' ?
-      [RESULT.tooFar, RESULT.tooFarDetail(crop, nearest, metadata.max_distance_km)] :
-      [RESULT.notSupported(crop), RESULT.notSupportedDetail(crop)];
+  const [title, detail] =
+    status === 'too_far'
+      ? [
+          RESULT.tooFar,
+          RESULT.tooFarDetail(crop, nearest, metadata.max_distance_km),
+        ]
+      : [RESULT.notSupported(crop), RESULT.notSupportedDetail(crop)];
   return [h('p', {class: 'zone-class'}, title), h('p', {}, detail)];
 }
 
-/** Official suitability of the municipality. */
+/**
+ * Shows the official suitability of the municipality.
+ * @param {Assessment} assessment Answer of the API.
+ * @return {HTMLElement} The card.
+ */
 function suitabilityCard({municipality, crop_record: record}) {
   const shares = record?.suitability_pct;
-  return h('section', {class: 'card'}, h('h3', {}, SUITABILITY_CARD.title),
-      shares ? [
-        h('p', {}, SUITABILITY_CARD.intro(municipality)),
-        h('ul', {class: 'suitability'}, Object.entries(SUITABILITY).map(([key, text]) =>
-          h('li', {}, h('span', {}, text),
-              h('span', {class: 'track', 'aria-hidden': 'true'},
-                  h('span', {class: 'fill', style: `width:${shares[key]}%`})),
-              h('strong', {}, `${formatNumber(shares[key], 1)} %`)))),
-      ] : h('p', {}, SUITABILITY_CARD.missing),
-      h('p', {}, SUITABILITY_CARD.anyClass,
-          h('a', {href: UPRA_URL, target: '_blank', rel: 'noopener'}, SUITABILITY_CARD.link),
-          '.'));
-}
-
-/** Elevation of the neighboring municipalities and of the plot. */
-function elevationCard({neighbor_elevation: range}, elevation) {
-  if (!range) return null;
-  return h('section', {class: 'card'}, h('h3', {}, ELEVATION_CARD.title),
-      h('p', {}, ELEVATION_CARD.neighbors(range)),
-      Number.isFinite(elevation) ? h('p', {}, ELEVATION_CARD.site(elevation, range)) : null);
-}
-
-/** Rainfall and temperature trend. */
-function climateCard({municipality, monthly_rainfall_mm: rainfall, warming}, metadata) {
-  return h('section', {class: 'card'}, h('h3', {}, CLIMATE_CARD.title),
-      rainfall ? [h('p', {}, CLIMATE_CARD.rainfall(municipality, yearlyRainfall(rainfall))),
-        rainfallChart(rainfall)] : null,
-      warming ? [h('p', {}, CLIMATE_CARD.warming(warming, metadata)),
-        h('p', {class: 'note'}, CLIMATE_CARD.notAProjection)] : null);
-}
-
-/** Yearly history and data quality. */
-function historyCard({municipality, crop, crop_record: record}, metadata) {
-  const hasYields = record?.history.some((r) => r.yield_t_ha !== null);
-  return h('section', {class: 'card card-wide'}, h('h3', {}, HISTORY_CARD.title),
-      hasYields ? [
-        h('p', {}, h('strong', {}, HISTORY_CARD.quality),
-            HISTORY_CARD.qualityDetail(record.quality)),
-        historyChart(record.history, CHARTS.historyTitle(crop, municipality), metadata),
-        h('p', {class: 'note'}, HISTORY_CARD.seriesBreak(metadata.last_year_old_series + 1)),
-      ] : h('p', {}, HISTORY_CARD.missing(crop)));
+  const link = {href: UPRA_URL, target: '_blank', rel: 'noopener'};
+  /** @type {Node[]} */
+  let content = [h('p', {}, SUITABILITY_CARD.missing)];
+  if (shares) {
+    const classes = /** @type {SuitabilityClass[]} */ (
+      Object.keys(SUITABILITY)
+    );
+    const items = classes.map((key) =>
+      h(
+        'li',
+        {},
+        h('span', {}, SUITABILITY[key]),
+        h(
+          'span',
+          {'class': 'track', 'aria-hidden': 'true'},
+          h('span', {class: 'fill', style: `width:${shares[key]}%`}),
+        ),
+        h('strong', {}, `${formatNumber(shares[key], 1)}%`),
+      ),
+    );
+    content = [
+      h('p', {}, SUITABILITY_CARD.intro(municipality)),
+      h('ul', {class: 'suitability'}, items),
+    ];
+  }
+  return h(
+    'section',
+    {class: 'card'},
+    h('h3', {}, SUITABILITY_CARD.title),
+    content,
+    h(
+      'p',
+      {},
+      SUITABILITY_CARD.anyClass,
+      h('a', link, SUITABILITY_CARD.link),
+      '.',
+    ),
+  );
 }
 
 /**
- * Complete result of a site.
- * @param {!Object} assessment Answer of the API.
- * @param {{name: string, elevation: ?number}} site
- * @param {!Object} metadata
- * @param {function()} onCompare
- * @return {!Array<!Node>}
+ * Shows the elevation of the neighboring municipalities and of the plot.
+ * @param {Assessment} assessment Answer of the API.
+ * @param {number|null} elevation Elevation of the plot.
+ * @return {HTMLElement|null} The card, or null without neighbors.
+ */
+function elevationCard({neighbor_elevation: range}, elevation) {
+  if (!range) return null;
+  const site =
+    elevation === null
+      ? null
+      : h('p', {}, ELEVATION_CARD.site(elevation, range));
+  return h(
+    'section',
+    {class: 'card'},
+    h('h3', {}, ELEVATION_CARD.title),
+    h('p', {}, ELEVATION_CARD.neighbors(range)),
+    site,
+  );
+}
+
+/**
+ * Shows the rainfall and the temperature trend.
+ * @param {Assessment} assessment Answer of the API.
+ * @param {Metadata} metadata Years covered by the climate.
+ * @return {HTMLElement} The card.
+ */
+function climateCard(assessment, metadata) {
+  const {municipality, monthly_rainfall_mm: rainfall, warming} = assessment;
+  /** @type {Node[]} */
+  const content = [];
+  if (rainfall) {
+    const text = CLIMATE_CARD.rainfall(municipality, yearlyRainfall(rainfall));
+    content.push(h('p', {}, text), rainfallChart(rainfall));
+  }
+  if (warming) {
+    content.push(
+      h('p', {}, CLIMATE_CARD.warming(warming, metadata)),
+      h('p', {class: 'note'}, CLIMATE_CARD.notAProjection),
+    );
+  }
+  const title = h('h3', {}, CLIMATE_CARD.title);
+  return h('section', {class: 'card'}, title, content);
+}
+
+/**
+ * Shows the yearly history and the quality of the data.
+ * @param {Assessment} assessment Answer of the API.
+ * @param {Metadata} metadata Years covered by the data.
+ * @return {HTMLElement} The card.
+ */
+function historyCard({municipality, crop, crop_record: record}, metadata) {
+  /** @type {Node[]} */
+  let content = [h('p', {}, HISTORY_CARD.missing(crop))];
+  if (record?.history.some((r) => r.yield_t_ha !== null)) {
+    const title = CHARTS.historyTitle(crop, municipality);
+    const changeYear = metadata.last_year_old_series + 1;
+    content = [
+      h(
+        'p',
+        {},
+        h('strong', {}, HISTORY_CARD.quality),
+        HISTORY_CARD.qualityDetail(record.quality),
+      ),
+      historyChart(record.history, title, metadata),
+      h('p', {class: 'note'}, HISTORY_CARD.seriesBreak(changeYear)),
+    ];
+  }
+  const heading = h('h3', {}, HISTORY_CARD.title);
+  return h('section', {class: 'card card-wide'}, heading, content);
+}
+
+/**
+ * Shows the complete result of a site.
+ * @param {Assessment} assessment Answer of the API.
+ * @param {Site} site Site that was queried.
+ * @param {Metadata} metadata Validation results and years.
+ * @param {() => void} onCompare Adds the site to the comparison.
+ * @return {Node[]} Content of the section.
  */
 export function resultView(assessment, site, metadata, onCompare) {
   const {municipality, crop} = assessment;
   const isSeat = municipality.distance_km < SEAT_DISTANCE_KM;
+  const seat = isSeat
+    ? RESULT.isSeat(municipality)
+    : RESULT.nearestSeat(municipality);
+  const button = {type: 'button', onclick: onCompare};
   return [
-    h('div', {class: 'verdict'},
-        h('h2', {}, RESULT.title(crop, site.name)), verdict(assessment, metadata),
-        h('p', {class: 'help'},
-            isSeat ? RESULT.isSeat(municipality) : RESULT.nearestSeat(municipality)),
-        h('button', {type: 'button', onclick: onCompare}, RESULT.addToComparison)),
-    h('div', {class: 'cards'}, suitabilityCard(assessment),
-        elevationCard(assessment, site.elevation), climateCard(assessment, metadata),
-        historyCard(assessment, metadata)),
+    h(
+      'div',
+      {class: 'verdict'},
+      h('h2', {}, RESULT.title(crop, site.name)),
+      verdict(assessment, metadata),
+      h('p', {class: 'help'}, seat),
+      h('button', button, RESULT.addToComparison),
+    ),
+    h(
+      'div',
+      {class: 'cards'},
+      suitabilityCard(assessment),
+      elevationCard(assessment, site.elevation),
+      climateCard(assessment, metadata),
+      historyCard(assessment, metadata),
+    ),
   ];
 }

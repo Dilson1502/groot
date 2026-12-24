@@ -1,75 +1,100 @@
-<!DOCTYPE html>
-<!-- The text comes from i18n/es.js: each data-text attribute names a message. -->
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title data-text="pageTitle"></title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles/main.css">
-  <script type="module" src="main.js"></script>
-</head>
-<body>
-  <a class="skip-link" href="#result" data-text="skipToResult"></a>
-  <header class="page-header">
-    <h1 data-text="heading"></h1>
-    <p data-text="intro"></p>
-  </header>
+<!doctype html>
+<!-- The text comes from i18n/en.js: each data-text attribute names a message. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title data-text="pageTitle"></title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles/main.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#result" data-text="skipToResult"></a>
+    <header class="page-header">
+      <h1 data-text="heading"></h1>
+      <p data-text="intro"></p>
+    </header>
 
-  <main>
-    <section class="query" aria-labelledby="crop-legend">
-      <form id="query-form" novalidate>
-        <fieldset class="crops">
-          <legend id="crop-legend" data-text="cropLegend"></legend>
-          <label><input type="radio" name="crop" value="coffee" checked>
-            <span data-text="coffeeOption"></span></label>
-          <label><input type="radio" name="crop" value="cocoa">
-            <span data-text="cocoaOption"></span></label>
-        </fieldset>
-        <div class="field">
-          <label for="site" data-text="siteLabel"></label>
-          <input id="site" name="site" list="municipality-list" autocomplete="off"
-            placeholder="1.85, -76.05" aria-describedby="site-help notice">
-          <datalist id="municipality-list"></datalist>
-          <p id="site-help" class="help" data-text="siteHelp"></p>
-        </div>
-        <div class="field field-short">
-          <label for="elevation" data-text="elevationLabel"></label>
-          <input id="elevation" name="elevation" inputmode="numeric" autocomplete="off">
-        </div>
-        <button type="submit" class="primary" data-text="submit"></button>
-        <p id="notice" class="notice" role="alert"></p>
-      </form>
-      <figure class="map">
-        <svg id="map" role="img" aria-labelledby="map-caption"></svg>
-        <figcaption id="map-caption"></figcaption>
-      </figure>
-    </section>
+    <main>
+      <section class="query" aria-labelledby="crop-legend">
+        <form id="query-form" novalidate>
+          <fieldset class="crops">
+            <legend id="crop-legend" data-text="cropLegend"></legend>
+            <label
+              ><input
+                type="radio"
+                id="crop-coffee"
+                name="crop"
+                value="coffee"
+                checked />
+              <span data-text="coffeeOption"></span
+            ></label>
+            <label
+              ><input type="radio" id="crop-cocoa" name="crop" value="cocoa" />
+              <span data-text="cocoaOption"></span
+            ></label>
+          </fieldset>
+          <div class="field">
+            <label for="site" data-text="siteLabel"></label>
+            <input
+              id="site"
+              name="site"
+              list="municipality-list"
+              autocomplete="off"
+              placeholder="1.85, -76.05"
+              aria-describedby="site-help notice"
+            />
+            <datalist id="municipality-list"></datalist>
+            <p id="site-help" class="help" data-text="siteHelp"></p>
+          </div>
+          <div class="field field-short">
+            <label for="elevation" data-text="elevationLabel"></label>
+            <input
+              id="elevation"
+              name="elevation"
+              inputmode="numeric"
+              autocomplete="off"
+            />
+          </div>
+          <button type="submit" class="primary" data-text="submit"></button>
+          <p id="notice" class="notice" role="alert"></p>
+        </form>
+        <figure class="map">
+          <svg id="map" role="img" aria-labelledby="map-caption"></svg>
+          <figcaption id="map-caption"></figcaption>
+        </figure>
+      </section>
 
-    <section id="result" class="result" aria-live="polite" tabindex="-1"></section>
+      <section
+        id="result"
+        class="result"
+        aria-live="polite"
+        tabindex="-1"
+      ></section>
 
-    <section aria-labelledby="comparison-title">
-      <h2 id="comparison-title" data-text="comparisonTitle"></h2>
-      <p id="comparison-notice" class="notice" role="status"></p>
-      <div id="comparison"></div>
-    </section>
+      <section aria-labelledby="comparison-title">
+        <h2 id="comparison-title" data-text="comparisonTitle"></h2>
+        <p id="comparison-notice" class="notice" role="status"></p>
+        <div id="comparison"></div>
+      </section>
 
-    <section aria-labelledby="reliability-title">
-      <h2 id="reliability-title" data-text="reliabilityTitle"></h2>
-      <div id="reliability"></div>
-    </section>
+      <section aria-labelledby="reliability-title">
+        <h2 id="reliability-title" data-text="reliabilityTitle"></h2>
+        <div id="reliability"></div>
+      </section>
 
-    <section aria-labelledby="advice-title">
-      <h2 id="advice-title" data-text="adviceTitle"></h2>
-      <p data-text="advice"></p>
-    </section>
+      <section aria-labelledby="advice-title">
+        <h2 id="advice-title" data-text="adviceTitle"></h2>
+        <p data-text="advice"></p>
+      </section>
 
-    <section aria-labelledby="sources-title">
-      <h2 id="sources-title" data-text="sourcesTitle"></h2>
-      <ul id="sources" class="sources"></ul>
-    </section>
-  </main>
-  <noscript>Esta página necesita JavaScript para consultar los datos.</noscript>
-</body>
+      <section aria-labelledby="sources-title">
+        <h2 id="sources-title" data-text="sourcesTitle"></h2>
+        <ul id="sources" class="sources"></ul>
+      </section>
+    </main>
+    <noscript>This page needs JavaScript to query the data.</noscript>
+  </body>
 </html>

@@ -1,0 +1,160 @@
+/**
+ * @fileoverview Types of the data that the API returns and the page handles.
+ *
+ * There is no code here: `tsc` reads these comments to check every other file.
+ */
+
+/** @typedef {'coffee'|'cocoa'} Crop */
+/** @typedef {'old'|'new'} Period */
+/** @typedef {'low'|'medium'|'high'} YieldClass */
+/** @typedef {'good'|'fair'|'low'|'insufficient'} Quality */
+
+/**
+ * @typedef {'high'|'medium'|'low'|'unsuitable'|'excluded'} SuitabilityClass
+ */
+
+/**
+ * @typedef {object} Point
+ * @property {number} lat Latitude in decimal degrees.
+ * @property {number} lon Longitude in decimal degrees.
+ */
+
+/**
+ * @typedef {object} Place
+ * @property {string} name Name of the municipality, in capitals.
+ * @property {string} department Name of the department, in capitals.
+ */
+
+/**
+ * @typedef {Point & Place & {code: string, crops: Crop[]}} Municipality
+ */
+
+/**
+ * @typedef {Place & {code: string, distance_km: number}} NearbyMunicipality
+ */
+
+/**
+ * @typedef {object} YearRecord
+ * @property {number} year Year.
+ * @property {number|null} yield_t_ha Yield, or null when it was discarded.
+ * @property {number|null} harvested_ha Harvested area.
+ * @property {string} flag Whether it was copied, adjusted or discarded.
+ */
+
+/**
+ * @typedef {object} CropRecord
+ * @property {YearRecord[]} history One record per reported year.
+ * @property {Quality} quality Reliability of the history.
+ * @property {Record<SuitabilityClass, number>|null} suitability_pct Percentage
+ *     of the territory in each official class.
+ */
+
+/**
+ * @typedef {object} PeriodZone
+ * @property {YieldClass} yield_class Position among the zones of the country.
+ * @property {number} mean_t_ha Mean yield of the neighbors.
+ * @property {number} low_t_ha Lower end of the usual range.
+ * @property {number} high_t_ha Upper end of the usual range.
+ * @property {number} national_t_ha National yield.
+ */
+
+/** @typedef {Record<Period, PeriodZone|null> & {all: PeriodZone}} Zone */
+
+/**
+ * @typedef {object} ElevationRange
+ * @property {number} min_m Lowest elevation.
+ * @property {number} max_m Highest elevation.
+ */
+
+/**
+ * @typedef {object} Warming
+ * @property {number} degrees_c Degrees gained in the period.
+ * @property {number} equivalent_m Change of elevation that equals them.
+ * @property {number} years Length of the period.
+ */
+
+/**
+ * @typedef {object} AssessmentFacts
+ * @property {Crop} crop Crop assessed.
+ * @property {NearbyMunicipality} municipality Municipality of the nearest seat.
+ * @property {NearbyMunicipality} nearest_with_crop Nearest one with the crop.
+ * @property {ElevationRange|null} neighbor_elevation Elevation of the
+ *     neighbors.
+ * @property {number[]|null} monthly_rainfall_mm Mean rainfall of each month.
+ * @property {Warming|null} warming Observed warming.
+ * @property {CropRecord|null} crop_record What is known of the crop there.
+ */
+
+/**
+ * @typedef {AssessmentFacts & {status: 'classified', zone: Zone}}
+ *     ClassifiedAssessment
+ */
+
+/**
+ * @typedef {AssessmentFacts & {status: 'too_far'|'not_supported', zone: null}}
+ *     UnclassifiedAssessment
+ */
+
+/** @typedef {ClassifiedAssessment|UnclassifiedAssessment} Assessment */
+
+/**
+ * @typedef {object} InvalidSite
+ * @property {'invalid_site'} status Always the same.
+ * @property {string} code Reason of the rejection.
+ * @property {Point|null} suggestion Point the person may have meant.
+ */
+
+/**
+ * @typedef {object} Accuracy
+ * @property {number} spearman Rank correlation.
+ * @property {number} spearman_ci_low Lower end of its interval.
+ * @property {number} spearman_ci_high Upper end of its interval.
+ * @property {number} low_tercile Relative yield of the zones marked as low.
+ * @property {number} high_tercile Relative yield of the ones marked as high.
+ * @property {number} pct_high_correct Percentage of high zones that were so.
+ */
+
+/**
+ * @typedef {object} Contribution
+ * @property {number} r2_without R² without climate.
+ * @property {number} r2_with R² with climate.
+ * @property {number} ci_low Lower end of the interval of the change.
+ * @property {number} ci_high Upper end of the interval of the change.
+ */
+
+/**
+ * @typedef {object} CropValidation
+ * @property {boolean} zone_supported Whether zones can be classified.
+ * @property {boolean} level_supported Whether the exact level is reliable.
+ * @property {Accuracy} held_out_municipality Accuracy in unseen municipalities.
+ * @property {Contribution} climate_contribution What climate adds.
+ */
+
+/**
+ * @typedef {object} Source
+ * @property {string} id Identifier.
+ * @property {string} url Page of the source.
+ * @property {string} downloaded_on Date as YYYY-MM-DD.
+ */
+
+/**
+ * @typedef {object} Metadata
+ * @property {Record<Crop, CropValidation>} crops Validation of each crop.
+ * @property {number} neighbors Municipalities that define a zone.
+ * @property {number} max_distance_km Farthest neighbor that can be classified.
+ * @property {number} lapse_rate_c_per_km Degrees lost per kilometer.
+ * @property {number} first_climate_year First year with climate.
+ * @property {number} first_year First year with yields.
+ * @property {number} last_year Last year with yields.
+ * @property {number} last_year_old_series Last year of the old series.
+ * @property {Source[]} sources External sources.
+ * @property {number[][][]} outline Rings of [lon, lat] points.
+ */
+
+/**
+ * @typedef {Point & {name: string, elevation: number|null}} Site
+ */
+
+/** @typedef {Site & {crop: Crop}} ComparedSite */
+
+export {};
