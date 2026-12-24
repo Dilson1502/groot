@@ -8,34 +8,57 @@ from src.io.schemas import dataset
 
 
 class DatasetSource(Protocol):
-    """Where the dataset comes from. May raise `dataset.DatasetUnavailableError`."""
+    """Where the dataset comes from."""
 
     def version(self) -> datetime.datetime:
-        """Time of the last publication."""
+        """Reads the time of the last publication.
+
+        Returns:
+            The time.
+
+        Raises:
+            DatasetUnavailableError: If there is nothing to read.
+        """
 
     def read(self) -> tuple[datetime.datetime, dataset.Dataset]:
-        """The whole dataset and the time of its publication."""
+        """Reads the whole dataset.
+
+        Returns:
+            The time of its publication and the dataset.
+
+        Raises:
+            DatasetUnavailableError: If there is nothing to read.
+        """
 
 
 class DatasetStore:
     """Gives access to the current dataset.
 
-    Assessing a site compares it with every municipality, so the data are kept in memory.
-    The pipeline may publish while the backend is running: each access asks the source for
-    its version, which is a very small query, and reads everything again if it changed.
+    Assessing a site compares it with every municipality, so the data are kept
+    in memory. The pipeline may publish while the backend is running: each
+    access asks the source for its version, which is a very small query, and
+    reads everything again if it changed.
     """
 
-    def __init__(self, source: DatasetSource):
+    def __init__(self, source: DatasetSource) -> None:
+        """Creates the store, without reading yet.
+
+        Args:
+            source: Where the dataset comes from.
+        """
         self._source = source
         self._lock = threading.Lock()
         self._version: datetime.datetime | None = None
         self._dataset: dataset.Dataset | None = None
 
     def get(self) -> dataset.Dataset:
-        """Returns the dataset, reading it again only when it was published again.
+        """Returns the dataset, reading it only when it was published again.
+
+        Returns:
+            The current dataset.
 
         Raises:
-            dataset.DatasetUnavailableError: If there is nothing to serve.
+            DatasetUnavailableError: If there is nothing to serve.
         """
         version = self._source.version()
         with self._lock:

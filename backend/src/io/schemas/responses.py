@@ -1,8 +1,8 @@
 """Output data: what the API returns."""
 
+from collections.abc import Mapping
 import dataclasses
 import enum
-from collections.abc import Mapping
 
 from src.io.schemas import dataset
 
@@ -26,7 +26,16 @@ class YieldClass(enum.StrEnum):
 
 @dataclasses.dataclass(frozen=True)
 class MunicipalitySummary:
-    """Entry of the municipality list. `crops` has the ones with yield records."""
+    """Entry of the municipality list.
+
+    Attributes:
+        code: Official five-digit code.
+        name: Name.
+        department: Department.
+        lat: Latitude of the seat.
+        lon: Longitude of the seat.
+        crops: Crops with yield records.
+    """
 
     code: str
     name: str
@@ -38,7 +47,14 @@ class MunicipalitySummary:
 
 @dataclasses.dataclass(frozen=True)
 class NearbyMunicipality:
-    """A municipality and its distance to the site."""
+    """A municipality and its distance to the site.
+
+    Attributes:
+        code: Official five-digit code.
+        name: Name.
+        department: Department.
+        distance_km: Distance to its seat.
+    """
 
     code: str
     name: str
@@ -48,7 +64,16 @@ class NearbyMunicipality:
 
 @dataclasses.dataclass(frozen=True)
 class PeriodZone:
-    """Yield of the neighboring municipalities in one period."""
+    """Yield of the neighboring municipalities in one period.
+
+    Attributes:
+        yield_class: Position among the zones of the country.
+        relative_yield: Mean against the national yield.
+        mean_t_ha: Mean yield.
+        low_t_ha: Lower end of the usual range.
+        high_t_ha: Upper end of the usual range.
+        national_t_ha: National yield.
+    """
 
     yield_class: YieldClass
     relative_yield: float
@@ -60,7 +85,13 @@ class PeriodZone:
 
 @dataclasses.dataclass(frozen=True)
 class Warming:
-    """Observed temperature trend and the change of elevation that equals it."""
+    """Observed temperature trend.
+
+    Attributes:
+        degrees_c: Degrees gained in the period.
+        equivalent_m: Change of elevation that equals them.
+        years: Length of the period.
+    """
 
     degrees_c: float
     equivalent_m: int
@@ -69,7 +100,12 @@ class Warming:
 
 @dataclasses.dataclass(frozen=True)
 class NeighborElevation:
-    """Lowest and highest elevation among the neighboring municipalities."""
+    """Range of elevations among the neighboring municipalities.
+
+    Attributes:
+        min_m: Lowest elevation.
+        max_m: Highest elevation.
+    """
 
     min_m: int
     max_m: int
@@ -80,10 +116,16 @@ class SiteAssessment:
     """What happened around a site. It does not predict a harvest.
 
     Attributes:
+        crop: Crop assessed.
+        site: Site assessed.
+        status: Whether the zone is classified and, if not, why.
         municipality: Municipality with the nearest seat.
         nearest_with_crop: Nearest municipality with yield records of the crop.
-        zone: Yield by period, only when the status is `classified`. A period without
-            enough neighbors is null.
+        zone: Yield by period, only when the status is `classified`. A period
+            without enough neighbors is null.
+        neighbor_elevation: Elevations of the neighbors.
+        monthly_rainfall_mm: Mean rainfall in the nearest municipality.
+        warming: Observed warming in the nearest municipality.
         crop_record: What is known about the crop in the nearest municipality.
     """
 
@@ -101,7 +143,13 @@ class SiteAssessment:
 
 @dataclasses.dataclass(frozen=True)
 class InvalidSite:
-    """Why a site was rejected and, when it can be guessed, the intended point."""
+    """Why a site was rejected.
+
+    Attributes:
+        code: Reason.
+        suggestion: Intended point, when it can be guessed.
+        status: Always `invalid_site`.
+    """
 
     code: str
     suggestion: dataset.Point | None
@@ -110,6 +158,10 @@ class InvalidSite:
 
 @dataclasses.dataclass(frozen=True)
 class Health:
-    """State of the service."""
+    """State of the service.
+
+    Attributes:
+        status: "ok" when the dataset can be read.
+    """
 
     status: str

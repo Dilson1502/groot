@@ -12,11 +12,20 @@ from src.services import site_assessment
 
 router = fastapi.APIRouter(prefix="/api/v1")
 
-# Without limits on purpose: the validation explains what is wrong with each site.
+# Without limits on purpose: the validation explains what is wrong with each
+# site.
 _Degrees = Annotated[float, fastapi.Query(allow_inf_nan=False)]
 
 
 def _current_dataset(request: fastapi.Request) -> dataset.Dataset:
+    """Gives the current dataset to the routes.
+
+    Args:
+        request: Request received.
+
+    Returns:
+        The dataset.
+    """
     store: dataset_store.DatasetStore = request.app.state.store
     return store.get()
 
@@ -26,20 +35,41 @@ _Data = Annotated[dataset.Dataset, fastapi.Depends(_current_dataset)]
 
 @router.get("/health")
 def health(data: _Data) -> responses.Health:
-    """Answers only when the dataset can be read."""
+    """Answers only when the dataset can be read.
+
+    Args:
+        data: Current dataset.
+
+    Returns:
+        The state of the service.
+    """
     del data
     return responses.Health("ok")
 
 
 @router.get("/metadata")
 def metadata(data: _Data) -> dataset.Metadata:
-    """Periods, validation results, sources and country outline."""
+    """Returns periods, validation results, sources and country outline.
+
+    Args:
+        data: Current dataset.
+
+    Returns:
+        The metadata.
+    """
     return data.metadata
 
 
 @router.get("/municipalities")
 def municipalities(data: _Data) -> list[responses.MunicipalitySummary]:
-    """Municipalities with coordinates and crops."""
+    """Returns the municipalities with their coordinates and crops.
+
+    Args:
+        data: Current dataset.
+
+    Returns:
+        One entry per municipality.
+    """
     return catalog.list_municipalities(data)
 
 
@@ -47,5 +77,15 @@ def municipalities(data: _Data) -> list[responses.MunicipalitySummary]:
 def assessment(
     data: _Data, lat: _Degrees, lon: _Degrees, crop: dataset.Crop
 ) -> responses.SiteAssessment | responses.InvalidSite:
-    """What happened around a site for a crop, or why the site cannot be assessed."""
+    """Returns what happened around a site for a crop.
+
+    Args:
+        data: Current dataset.
+        lat: Latitude in decimal degrees.
+        lon: Longitude in decimal degrees.
+        crop: Crop.
+
+    Returns:
+        The assessment, or why the site cannot be assessed.
+    """
     return site_assessment.assess(dataset.Point(lat, lon), crop, data)

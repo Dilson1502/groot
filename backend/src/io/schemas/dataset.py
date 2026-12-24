@@ -1,8 +1,8 @@
 """Input data: what the pipeline publishes for the backend."""
 
+from collections.abc import Mapping
 import dataclasses
 import enum
-from collections.abc import Mapping
 
 
 class DatasetUnavailableError(Exception):
@@ -17,7 +17,7 @@ class Crop(enum.StrEnum):
 
 
 class Period(enum.StrEnum):
-    """Groups of years: before and after the reporting system changed, and all of them."""
+    """Groups of years, split when the reporting system changed."""
 
     OLD = "old"
     NEW = "new"
@@ -26,7 +26,12 @@ class Period(enum.StrEnum):
 
 @dataclasses.dataclass(frozen=True)
 class Point:
-    """Coordinates in decimal degrees."""
+    """Coordinates in decimal degrees.
+
+    Attributes:
+        lat: Latitude.
+        lon: Longitude.
+    """
 
     lat: float
     lon: float
@@ -34,7 +39,14 @@ class Point:
 
 @dataclasses.dataclass(frozen=True)
 class YearRecord:
-    """Yield of one year. The flag tells copied, adjusted or discarded records."""
+    """Yield of one year.
+
+    Attributes:
+        year: Year.
+        yield_t_ha: Yield in t/ha, or None when the record was discarded.
+        harvested_ha: Harvested area, or None when it was discarded.
+        flag: Whether the record is copied, adjusted or discarded, and why.
+    """
 
     year: int
     yield_t_ha: float | None
@@ -60,12 +72,24 @@ class CropRecord:
 
     @property
     def has_yields(self) -> bool:
+        """Whether any year has a yield."""
         return any(r.yield_t_ha is not None for r in self.history)
 
 
 @dataclasses.dataclass(frozen=True)
 class Municipality:
-    """Fixed attributes, climate summary and crops of a municipality."""
+    """Fixed attributes, climate summary and crops of a municipality.
+
+    Attributes:
+        code: Official five-digit code.
+        name: Name.
+        department: Department.
+        location: Coordinates of the seat.
+        elevation_m: Elevation of the seat.
+        monthly_rainfall_mm: Mean rainfall of each month.
+        warming_c_per_decade: Trend of the temperature.
+        crops: What is known about each crop.
+    """
 
     code: str
     name: str
@@ -77,13 +101,26 @@ class Municipality:
     crops: Mapping[str, CropRecord]
 
     def grows(self, crop: Crop) -> bool:
-        """Tells whether there is any yield record of the crop."""
+        """Tells whether there is any yield record of a crop.
+
+        Args:
+            crop: Crop.
+
+        Returns:
+            Whether there is one.
+        """
         return crop in self.crops and self.crops[crop].has_yields
 
 
 @dataclasses.dataclass(frozen=True)
 class SourceInfo:
-    """External source and the date of its last download."""
+    """External source.
+
+    Attributes:
+        id: Identifier, which the frontend turns into a name.
+        url: Page of the source.
+        downloaded_on: Date of the last download.
+    """
 
     id: str
     url: str
@@ -115,7 +152,21 @@ class CropValidation:
 
 @dataclasses.dataclass(frozen=True)
 class Metadata:
-    """Parameters and validation results shared by every query."""
+    """Parameters and validation results shared by every query.
+
+    Attributes:
+        crops: Validation of each crop.
+        neighbors: Municipalities that define a zone.
+        max_distance_km: Farthest nearest neighbor that can be classified.
+        lapse_rate_c_per_km: Degrees lost per kilometer of elevation.
+        trend_years: Years covered by the observed warming.
+        first_climate_year: First year with climate.
+        first_year: First year with yields.
+        last_year: Last year with yields.
+        last_year_old_series: Last year before the reporting system changed.
+        sources: External sources.
+        outline: Rings of [lon, lat] points of the country.
+    """
 
     crops: Mapping[str, CropValidation]
     neighbors: int
@@ -132,7 +183,12 @@ class Metadata:
 
 @dataclasses.dataclass(frozen=True)
 class Dataset:
-    """Everything the backend needs, in memory."""
+    """Everything the backend needs, in memory.
+
+    Attributes:
+        municipalities: Every municipality.
+        metadata: Parameters and validation results.
+    """
 
     municipalities: tuple[Municipality, ...]
     metadata: Metadata

@@ -16,5 +16,12 @@ class Settings:
 
 
 def from_environment() -> Settings:
-    """Reads DATABASE_URL. There is no default on purpose."""
+    """Reads DATABASE_URL. There is no default on purpose.
+
+    Returns:
+        The settings.
+
+    Raises:
+        KeyError: If the variable is not set.
+    """
     return Settings(database_url=os.environ["DATABASE_URL"])
