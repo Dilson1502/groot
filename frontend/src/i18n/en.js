@@ -1,9 +1,9 @@
 /**
- * @fileoverview Every text of the page, in English.
- *
- * To offer another language, copy this file, translate it and import it in
- * `main.js` and in the components.
+ * @fileoverview Every text of the page, in English. The other languages have
+ * the same exports.
  */
+
+import {formatDate, numberFormatter, placeName, titleCase} from './format.js';
 
 /**
  * @import {
@@ -14,8 +14,6 @@
  */
 
 const LOCALE = 'en-US';
-/** The names of the places are in Spanish. */
-const PLACE_LOCALE = 'es';
 
 /**
  * Texts of `index.html`, by the value of their `data-text` attribute.
@@ -49,45 +47,8 @@ export const STATIC_TEXT = {
   sourcesTitle: 'Sources',
 };
 
-/**
- * Writes a number in the local format.
- * @param {number} value Number.
- * @param {number} decimals Digits after the decimal point.
- * @return {string} The formatted number.
- */
-export function formatNumber(value, decimals = 0) {
-  return value.toLocaleString(LOCALE, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-    signDisplay: 'negative', // Avoids "-0.00".
-  });
-}
-
-/**
- * Turns the uppercase name of a place into title case.
- * @param {string} text Name in capitals.
- * @return {string} Name in title case.
- */
-export function titleCase(text) {
-  const minor = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y']);
-  const words = text.toLocaleLowerCase(PLACE_LOCALE).split(' ');
-  const titled = words.map((word, i) => {
-    if (i && minor.has(word)) return word;
-    return word.replace(/^[^\p{L}]*\p{L}/u, (start) =>
-      start.toLocaleUpperCase(PLACE_LOCALE),
-    );
-  });
-  return titled.join(' ');
-}
-
-/**
- * Writes the full name of a municipality.
- * @param {Place} municipality Municipality.
- * @return {string} Name and department.
- */
-export function placeName({name, department}) {
-  return `${titleCase(name)}, ${titleCase(department)}`;
-}
+/** Writes a number, with the decimals that are asked for. */
+export const formatNumber = numberFormatter(LOCALE);
 
 /**
  * Writes a yield with its unit.
@@ -671,10 +632,6 @@ export const SOURCES = {
    * @return {string} End of the sentence that starts with the name.
    */
   downloadedOn(date) {
-    const day = new Date(date).toLocaleDateString(LOCALE, {
-      dateStyle: 'long',
-      timeZone: 'UTC',
-    });
-    return `, downloaded on ${day}`;
+    return `, downloaded on ${formatDate(date, LOCALE)}`;
   },
 };

@@ -4,6 +4,7 @@
  * There is no code here: `tsc` reads these comments to check every other file.
  */
 
+/** @typedef {'es'|'en'} Language */
 /** @typedef {'coffee'|'cocoa'} Crop */
 /** @typedef {'old'|'new'} Period */
 /** @typedef {'low'|'medium'|'high'} YieldClass */

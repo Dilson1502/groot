@@ -87,11 +87,15 @@ taken.
 - **Backend.** Assessing a site compares it with every municipality, so the
   backend keeps the data in memory and reads Postgres again when the pipeline
   publishes. Its connections are read-only.
-- **Everything is in English:** code, documents, page, report, and the names,
+- **Everything is in English:** code, documents, report, and the names,
   columns and values of the tables. Only the names that the Colombian sources
   use for their columns and values stay in Spanish, inside the modules that
-  query and read those sources. The page keeps its texts in one file,
-  `frontend/src/i18n/en.js`, so another language can be added.
+  query and read those sources.
+- **The page is in Spanish and in English.** Its readers are mostly in Colombia,
+  so it starts in Spanish, whatever the language of the browser. The person can
+  change it, the browser remembers it, and `?lang=en` in the address shares the
+  page in English. Each language has one file with the same texts in
+  `frontend/src/i18n`, and the API only returns codes, never sentences.
 - **Google style, enforced by tools.** `ruff` (80 columns, docstrings, imports),
   `mypy --strict`, Prettier, ESLint and TypeScript over JSDoc comments,
   ShellCheck and shfmt. Two checks of our own cover what they do not: every

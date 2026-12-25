@@ -2,7 +2,7 @@
  * @fileoverview Small SVG charts. Each one has an equivalent table.
  */
 
-import {CHARTS, DISCARD_REASON, formatNumber, RECORD_FLAG} from '../i18n/en.js';
+import {messages} from '../i18n/index.js';
 import {h, s, table} from './dom.js';
 
 /** @import {Metadata, YearRecord} from '../types.js' */
@@ -33,7 +33,7 @@ function figure(title, svg, legend, headers, rows) {
   const data = h(
     'details',
     {},
-    h('summary', {}, CHARTS.showTable),
+    h('summary', {}, messages.CHARTS.showTable),
     h('div', {class: 'table-scroll'}, table(headers, rows)),
   );
   const caption = h('figcaption', {}, title);
@@ -65,7 +65,7 @@ function verticalAxis(max, step, y, decimals) {
     const label = {'x': PLOT.left - 6, 'y': y(v) + 4, 'text-anchor': 'end'};
     nodes.push(
       s('line', {class: 'grid', ...line}),
-      s('text', {class: 'axis', ...label}, formatNumber(v, decimals)),
+      s('text', {class: 'axis', ...label}, messages.formatNumber(v, decimals)),
     );
   }
   return nodes;
@@ -96,9 +96,9 @@ function historyMark(x, y, flag) {
 function historyRow({year, yield_t_ha: value, harvested_ha: area, flag}) {
   return [
     String(year),
-    value === null ? CHARTS.noValue : formatNumber(value, 2),
-    area === null ? '' : formatNumber(area),
-    RECORD_FLAG[flag] ?? DISCARD_REASON[flag] ?? flag,
+    value === null ? messages.CHARTS.noValue : messages.formatNumber(value, 2),
+    area === null ? '' : messages.formatNumber(area),
+    messages.RECORD_FLAG[flag] ?? messages.DISCARD_REASON[flag] ?? flag,
   ];
 }
 
@@ -135,7 +135,7 @@ function historyPath(known, x, y, lastOld) {
  */
 function historyLegend() {
   const box = {'viewBox': '0 0 12 12', 'class': 'sample', 'aria-hidden': true};
-  const items = Object.entries(RECORD_FLAG).map(([flag, text]) =>
+  const items = Object.entries(messages.RECORD_FLAG).map(([flag, text]) =>
     h('li', {}, s('svg', box, historyMark(6, 6, flag)), text),
   );
   return h('ul', {class: 'legend'}, items);
@@ -180,7 +180,7 @@ export function historyChart(history, title, metadata) {
       'y': PLOT.top,
       'width': 16,
       'height': bottom - PLOT.top,
-      'data-detail': CHARTS.historyDetail(record),
+      'data-detail': messages.CHARTS.historyDetail(record),
     }),
   );
   const svg = s(
@@ -200,7 +200,13 @@ export function historyChart(history, title, metadata) {
     areas,
   );
   const rows = history.map(historyRow);
-  return figure(title, svg, historyLegend(), CHARTS.historyHeaders, rows);
+  return figure(
+    title,
+    svg,
+    historyLegend(),
+    messages.CHARTS.historyHeaders,
+    rows,
+  );
 }
 
 /**
@@ -226,7 +232,7 @@ export function rainfallChart(rainfall) {
    * @return {number} Horizontal position of its left side.
    */
   const left = (month) => PLOT.left + month * cell;
-  const {months, rainfallTitle: title} = CHARTS;
+  const {months, rainfallTitle: title} = messages.CHARTS;
   const bars = rainfall.map((value, i) => {
     const path = barPath(left(i) + 3, y(value), cell - 6, bottom);
     return s('path', {class: 'bar', d: path});
@@ -238,7 +244,7 @@ export function rainfallChart(rainfall) {
   });
   const areas = rainfall.map((value, i) => {
     const box = {x: left(i), y: PLOT.top, width: cell, height};
-    const detail = `${months[i]}: ${formatNumber(value)} mm`;
+    const detail = `${months[i]}: ${messages.formatNumber(value)} mm`;
     return s('rect', {'class': 'hit-area', ...box, 'data-detail': detail});
   });
   const svg = s(
@@ -249,8 +255,11 @@ export function rainfallChart(rainfall) {
     labels,
     areas,
   );
-  const rows = rainfall.map((value, i) => [months[i], formatNumber(value)]);
-  return figure(title, svg, null, CHARTS.rainfallHeaders, rows);
+  const rows = rainfall.map((value, i) => [
+    months[i],
+    messages.formatNumber(value),
+  ]);
+  return figure(title, svg, null, messages.CHARTS.rainfallHeaders, rows);
 }
 
 /**

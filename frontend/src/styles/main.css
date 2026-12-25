@@ -58,7 +58,20 @@ main {
   padding-inline: 1rem;
 }
 .page-header {
-  padding-block: 1.75rem 0.5rem;
+  padding-block: 0.75rem 0.5rem;
+}
+.languages {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+.languages button {
+  border-color: transparent;
+}
+.languages [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--panel);
 }
 main {
   display: grid;

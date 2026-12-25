@@ -3,16 +3,7 @@
  * place.
  */
 
-import {
-  CHARTS,
-  CLIMATE_CARD,
-  ELEVATION_CARD,
-  formatNumber,
-  HISTORY_CARD,
-  RESULT,
-  SUITABILITY,
-  SUITABILITY_CARD,
-} from '../i18n/en.js';
+import {messages} from '../i18n/index.js';
 import {periodLabels, PERIODS, yearlyRainfall} from '../services/summaries.js';
 import {historyChart, rainfallChart} from './charts.js';
 import {h, table} from './dom.js';
@@ -38,30 +29,30 @@ function classifiedVerdict({zone, crop}, metadata) {
   const {yield_class: yieldClass} = zone.all;
   const rows = PERIODS.flatMap((period) => {
     const values = zone[period];
-    return values ? [RESULT.periodRow(labels[period], values)] : [];
+    return values ? [messages.RESULT.periodRow(labels[period], values)] : [];
   });
   const parts = [
     h(
       'p',
       {class: `zone-class zone-${yieldClass}`},
       h('span', {'class': 'swatch', 'aria-hidden': 'true'}),
-      RESULT.zone(yieldClass),
+      messages.RESULT.zone(yieldClass),
     ),
-    h('p', {}, RESULT.usualRange(metadata.neighbors, crop, zone.all)),
+    h('p', {}, messages.RESULT.usualRange(metadata.neighbors, crop, zone.all)),
     h(
       'div',
       {class: 'table-scroll table-tight'},
-      table(RESULT.periodHeaders, rows),
+      table(messages.RESULT.periodHeaders, rows),
     ),
   ];
   const [before, after] = PERIODS.map((period) => zone[period]?.yield_class);
   if (before && after && before !== after) {
     const year = metadata.last_year_old_series + 1;
-    const text = RESULT.classChanged(before, after, labels, year);
+    const text = messages.RESULT.classChanged(before, after, labels, year);
     parts.push(h('p', {class: 'note'}, text));
   }
   if (!metadata.crops[crop].level_supported) {
-    parts.push(h('p', {class: 'note'}, RESULT.levelNotSupported));
+    parts.push(h('p', {class: 'note'}, messages.RESULT.levelNotSupported));
   }
   return parts;
 }
@@ -78,10 +69,13 @@ function verdict(assessment, metadata) {
   const [title, detail] =
     status === 'too_far'
       ? [
-          RESULT.tooFar,
-          RESULT.tooFarDetail(crop, nearest, metadata.max_distance_km),
+          messages.RESULT.tooFar,
+          messages.RESULT.tooFarDetail(crop, nearest, metadata.max_distance_km),
         ]
-      : [RESULT.notSupported(crop), RESULT.notSupportedDetail(crop)];
+      : [
+          messages.RESULT.notSupported(crop),
+          messages.RESULT.notSupportedDetail(crop),
+        ];
   return [h('p', {class: 'zone-class'}, title), h('p', {}, detail)];
 }
 
@@ -94,39 +88,39 @@ function suitabilityCard({municipality, crop_record: record}) {
   const shares = record?.suitability_pct;
   const link = {href: UPRA_URL, target: '_blank', rel: 'noopener'};
   /** @type {Node[]} */
-  let content = [h('p', {}, SUITABILITY_CARD.missing)];
+  let content = [h('p', {}, messages.SUITABILITY_CARD.missing)];
   if (shares) {
     const classes = /** @type {SuitabilityClass[]} */ (
-      Object.keys(SUITABILITY)
+      Object.keys(messages.SUITABILITY)
     );
     const items = classes.map((key) =>
       h(
         'li',
         {},
-        h('span', {}, SUITABILITY[key]),
+        h('span', {}, messages.SUITABILITY[key]),
         h(
           'span',
           {'class': 'track', 'aria-hidden': 'true'},
           h('span', {class: 'fill', style: `width:${shares[key]}%`}),
         ),
-        h('strong', {}, `${formatNumber(shares[key], 1)}%`),
+        h('strong', {}, `${messages.formatNumber(shares[key], 1)}%`),
       ),
     );
     content = [
-      h('p', {}, SUITABILITY_CARD.intro(municipality)),
+      h('p', {}, messages.SUITABILITY_CARD.intro(municipality)),
       h('ul', {class: 'suitability'}, items),
     ];
   }
   return h(
     'section',
     {class: 'card'},
-    h('h3', {}, SUITABILITY_CARD.title),
+    h('h3', {}, messages.SUITABILITY_CARD.title),
     content,
     h(
       'p',
       {},
-      SUITABILITY_CARD.anyClass,
-      h('a', link, SUITABILITY_CARD.link),
+      messages.SUITABILITY_CARD.anyClass,
+      h('a', link, messages.SUITABILITY_CARD.link),
       '.',
     ),
   );
@@ -143,12 +137,12 @@ function elevationCard({neighbor_elevation: range}, elevation) {
   const site =
     elevation === null
       ? null
-      : h('p', {}, ELEVATION_CARD.site(elevation, range));
+      : h('p', {}, messages.ELEVATION_CARD.site(elevation, range));
   return h(
     'section',
     {class: 'card'},
-    h('h3', {}, ELEVATION_CARD.title),
-    h('p', {}, ELEVATION_CARD.neighbors(range)),
+    h('h3', {}, messages.ELEVATION_CARD.title),
+    h('p', {}, messages.ELEVATION_CARD.neighbors(range)),
     site,
   );
 }
@@ -164,16 +158,19 @@ function climateCard(assessment, metadata) {
   /** @type {Node[]} */
   const content = [];
   if (rainfall) {
-    const text = CLIMATE_CARD.rainfall(municipality, yearlyRainfall(rainfall));
+    const text = messages.CLIMATE_CARD.rainfall(
+      municipality,
+      yearlyRainfall(rainfall),
+    );
     content.push(h('p', {}, text), rainfallChart(rainfall));
   }
   if (warming) {
     content.push(
-      h('p', {}, CLIMATE_CARD.warming(warming, metadata)),
-      h('p', {class: 'note'}, CLIMATE_CARD.notAProjection),
+      h('p', {}, messages.CLIMATE_CARD.warming(warming, metadata)),
+      h('p', {class: 'note'}, messages.CLIMATE_CARD.notAProjection),
     );
   }
-  const title = h('h3', {}, CLIMATE_CARD.title);
+  const title = h('h3', {}, messages.CLIMATE_CARD.title);
   return h('section', {class: 'card'}, title, content);
 }
 
@@ -185,22 +182,22 @@ function climateCard(assessment, metadata) {
  */
 function historyCard({municipality, crop, crop_record: record}, metadata) {
   /** @type {Node[]} */
-  let content = [h('p', {}, HISTORY_CARD.missing(crop))];
+  let content = [h('p', {}, messages.HISTORY_CARD.missing(crop))];
   if (record?.history.some((r) => r.yield_t_ha !== null)) {
-    const title = CHARTS.historyTitle(crop, municipality);
+    const title = messages.CHARTS.historyTitle(crop, municipality);
     const changeYear = metadata.last_year_old_series + 1;
     content = [
       h(
         'p',
         {},
-        h('strong', {}, HISTORY_CARD.quality),
-        HISTORY_CARD.qualityDetail(record.quality),
+        h('strong', {}, messages.HISTORY_CARD.quality),
+        messages.HISTORY_CARD.qualityDetail(record.quality),
       ),
       historyChart(record.history, title, metadata),
-      h('p', {class: 'note'}, HISTORY_CARD.seriesBreak(changeYear)),
+      h('p', {class: 'note'}, messages.HISTORY_CARD.seriesBreak(changeYear)),
     ];
   }
-  const heading = h('h3', {}, HISTORY_CARD.title);
+  const heading = h('h3', {}, messages.HISTORY_CARD.title);
   return h('section', {class: 'card card-wide'}, heading, content);
 }
 
@@ -216,17 +213,17 @@ export function resultView(assessment, site, metadata, onCompare) {
   const {municipality, crop} = assessment;
   const isSeat = municipality.distance_km < SEAT_DISTANCE_KM;
   const seat = isSeat
-    ? RESULT.isSeat(municipality)
-    : RESULT.nearestSeat(municipality);
+    ? messages.RESULT.isSeat(municipality)
+    : messages.RESULT.nearestSeat(municipality);
   const button = {type: 'button', onclick: onCompare};
   return [
     h(
       'div',
       {class: 'verdict'},
-      h('h2', {}, RESULT.title(crop, site.name)),
+      h('h2', {}, messages.RESULT.title(crop, site.name)),
       verdict(assessment, metadata),
       h('p', {class: 'help'}, seat),
-      h('button', button, RESULT.addToComparison),
+      h('button', button, messages.RESULT.addToComparison),
     ),
     h(
       'div',

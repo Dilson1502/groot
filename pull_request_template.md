@@ -17,7 +17,8 @@ The rules are explained in CLAUDE.md, and past choices in DECISIONS.md.
 
 - [ ] `docker compose run --rm checks` ends with "Everything is right".
 - [ ] No check was disabled, or a comment next to it says why.
-- [ ] Everything is in English, except the names that the sources use.
+- [ ] Everything is in English, except the names that the sources use
+      and `frontend/src/i18n/es.js`.
 - [ ] Every function has types and documentation, private ones too.
 - [ ] Each layer keeps its one job, and imports only go down the layers.
 - [ ] New behavior has tests that would fail if the code were wrong.

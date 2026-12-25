@@ -32,8 +32,10 @@ the background and read `data/logs/pipeline.log`.
 ## Rules
 
 1. **Everything is in English:** code, comments, documents, file names, columns,
-   values, page and report. Spanish is only allowed for the names that the
-   sources use, in `data/src/clients/sources` and `data/src/io/readers`.
+   values and report. Spanish is only allowed for the names that the sources
+   use, in `data/src/clients/sources` and `data/src/io/readers`, and for the
+   Spanish texts of the page, in `frontend/src/i18n/es.js`. The page is in both
+   languages: every text goes in `es.js` and in `en.js`.
 2. **Google style guides**, 80 columns. The tools decide the format; do not
    disable a rule to pass a check.
 3. **Every function has types and documentation**, private ones too.

@@ -28,7 +28,7 @@ be downloadable without an account.
    it a readable name in `services/experiments/other_data.py`.
 8. **Source list of the page**, only if the page shows the data: `_SOURCES` in
    `services/publishing/serving_dataset.py` and `SOURCE` in
-   `frontend/src/i18n/en.js`.
+   `frontend/src/i18n/es.js` and `en.js`.
 9. **Tests.** Check the reader with a small sample, and that the features of a
    year do not change when later data change.
 10. Follow the `check` skill, run the pipeline and report the change in R² with

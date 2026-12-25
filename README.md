@@ -90,7 +90,9 @@ responsibility:
 | `api` | | HTTP routes |
 
 `frontend/src` has `clients` (backend), `components` (views, charts and map),
-`services` (logic without DOM), `i18n` (every text of the page) and `styles`.
+`services` (logic without DOM), `i18n` (every text of the page,
+in Spanish and English) and `styles`. The page starts in Spanish; add `?lang=en`
+to the address to share it in English.
 
 To add a source, write a class with `tasks()` and list it in
 `clients/sources/catalog.py`. To add a model, implement `fit` and `predict`. To

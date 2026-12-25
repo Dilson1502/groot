@@ -46,6 +46,7 @@ description: Verify a change in this repository before a commit. Use after editi
    - `-76.05, 1.85`: the message suggests the right order;
    - cocoa at any site: the reason why there is no class;
    - five sites in the comparison: the fifth explains the limit;
+   - the other language, with a result on screen: nothing stays untranslated;
    - 390 px wide, without horizontal scrolling, and in dark mode.
 
 6. Report what was run and its result. Name anything that was not checked.

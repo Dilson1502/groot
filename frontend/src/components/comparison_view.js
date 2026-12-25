@@ -2,7 +2,7 @@
  * @fileoverview Side-by-side summary of the stored sites.
  */
 
-import {COMPARISON, formatNumber, QUALITY, RESULT} from '../i18n/en.js';
+import {messages} from '../i18n/index.js';
 import {siteId} from '../services/comparison_list.js';
 import {periodLabels, PERIODS, yearlyRainfall} from '../services/summaries.js';
 import {h} from './dom.js';
@@ -17,11 +17,13 @@ import {h} from './dom.js';
  */
 function zoneText(assessment, period) {
   if (assessment.status !== 'classified') {
-    const {tooFar, notSupported} = COMPARISON;
+    const {tooFar, notSupported} = messages.COMPARISON;
     return assessment.status === 'too_far' ? tooFar : notSupported;
   }
   const zone = assessment.zone[period];
-  return zone ? COMPARISON.zone(zone) : COMPARISON.notEnoughData;
+  return zone
+    ? messages.COMPARISON.zone(zone)
+    : messages.COMPARISON.notEnoughData;
 }
 
 /**
@@ -35,22 +37,29 @@ function facts(assessment, metadata) {
   const {warming} = assessment;
   const labels = periodLabels(metadata);
   const shares = record?.suitability_pct;
-  const {missing} = COMPARISON;
+  const {missing} = messages.COMPARISON;
   return [
     ...PERIODS.map((p) => [labels[p], zoneText(assessment, p)]),
     [
-      COMPARISON.suitability,
-      shares ? `${formatNumber(shares.high + shares.medium)}%` : missing,
+      messages.COMPARISON.suitability,
+      shares
+        ? `${messages.formatNumber(shares.high + shares.medium)}%`
+        : missing,
     ],
     [
-      COMPARISON.rainfall,
-      monthly ? COMPARISON.rainfallValue(yearlyRainfall(monthly)) : missing,
+      messages.COMPARISON.rainfall,
+      monthly
+        ? messages.COMPARISON.rainfallValue(yearlyRainfall(monthly))
+        : missing,
     ],
     [
-      COMPARISON.temperature,
-      warming ? COMPARISON.temperatureValue(warming) : missing,
+      messages.COMPARISON.temperature,
+      warming ? messages.COMPARISON.temperatureValue(warming) : missing,
     ],
-    [COMPARISON.quality, record ? QUALITY[record.quality] : missing],
+    [
+      messages.COMPARISON.quality,
+      record ? messages.QUALITY[record.quality] : missing,
+    ],
   ];
 }
 
@@ -63,7 +72,7 @@ function facts(assessment, metadata) {
  * @return {Node} The list, or how to fill it.
  */
 export function comparisonView(entries, metadata, onRemove) {
-  if (!entries.length) return h('p', {}, COMPARISON.empty);
+  if (!entries.length) return h('p', {}, messages.COMPARISON.empty);
   const items = entries.map(({site, assessment}) => {
     const rows = facts(assessment, metadata).map(([label, value]) =>
       h('div', {}, h('dt', {}, label), h('dd', {}, value)),
@@ -71,14 +80,14 @@ export function comparisonView(entries, metadata, onRemove) {
     const button = {
       'type': 'button',
       'onclick': () => onRemove(siteId(site)),
-      'aria-label': COMPARISON.removeLabel(site.name),
+      'aria-label': messages.COMPARISON.removeLabel(site.name),
     };
     return h(
       'li',
       {class: 'card'},
-      h('h3', {}, RESULT.title(site.crop, site.name)),
+      h('h3', {}, messages.RESULT.title(site.crop, site.name)),
       h('dl', {}, rows),
-      h('button', button, COMPARISON.remove),
+      h('button', button, messages.COMPARISON.remove),
     );
   });
   return h('ul', {class: 'sites'}, items);

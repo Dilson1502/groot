@@ -7,7 +7,9 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 import {ApiError, fetchAssessment} from '../src/clients/backend.js';
-import {apiErrorMessage, STATIC_TEXT, titleCase} from '../src/i18n/en.js';
+import {apiErrorMessage, STATIC_TEXT} from '../src/i18n/en.js';
+import {titleCase} from '../src/i18n/format.js';
+import {MESSAGES} from '../src/i18n/index.js';
 import {
   AddResult,
   ComparisonList,
@@ -15,6 +17,11 @@ import {
   siteId,
 } from '../src/services/comparison_list.js';
 import {parseCoordinates, parseElevation} from '../src/services/coordinates.js';
+import {
+  addressIn,
+  readLanguage,
+  storeLanguage,
+} from '../src/services/language_preference.js';
 import {MunicipalityIndex} from '../src/services/municipality_index.js';
 import {periodLabels, yearlyRainfall} from '../src/services/summaries.js';
 
@@ -151,4 +158,44 @@ test('every text of the HTML exists', () => {
   const keys = [...html.matchAll(/data-text="(\w+)"/g)].map((m) => m[1]);
   assert.deepEqual(keys.sort(), Object.keys(STATIC_TEXT).sort());
   assert.equal(titleCase('VALLE DEL CAUCA'), 'Valle del Cauca');
+});
+
+/**
+ * Lists the names and the kinds of everything inside the texts of a language.
+ * @param {unknown} value Texts, or a part of them.
+ * @param {string} path Name of the part.
+ * @return {string[]} One line per text, function or list item.
+ */
+function outline(value, path = '') {
+  if (value === null || typeof value !== 'object') {
+    return [`${path}: ${typeof value}`];
+  }
+  return Object.entries(value)
+    .flatMap(([key, child]) => outline(child, `${path}.${key}`))
+    .sort();
+}
+
+test('every language has the same texts', () => {
+  for (const messages of Object.values(MESSAGES)) {
+    assert.deepEqual(outline({...messages}), outline({...MESSAGES.en}));
+    assert.ok(Object.values(messages.STATIC_TEXT).every(Boolean));
+  }
+});
+
+test('each language writes numbers and dates in its own way', () => {
+  const {es, en} = MESSAGES;
+  assert.equal(es.formatNumber(1234.5, 1), '1.234,5');
+  assert.equal(en.formatNumber(1234.5, 1), '1,234.5');
+  assert.match(es.SOURCES.downloadedOn('2026-12-24'), /24 de diciembre/);
+  assert.match(en.SOURCES.downloadedOn('2026-12-24'), /December 24, 2026/);
+});
+
+test('the language comes from the link, the last visit or the default', () => {
+  const page = 'https://example.com/';
+  const storage = fakeStorage(new Map());
+  assert.equal(readLanguage(page, null), 'es');
+  assert.equal(readLanguage(`${page}?lang=fr`, storage), 'es');
+  storeLanguage('en', storage);
+  assert.equal(readLanguage(page, storage), 'en');
+  assert.equal(readLanguage(addressIn(page, 'es'), storage), 'es');
 });

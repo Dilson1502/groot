@@ -1,6 +1,9 @@
 <!doctype html>
-<!-- The text comes from i18n/en.js: each data-text attribute names a message. -->
-<html lang="en">
+<!--
+  The text comes from i18n: each data-text attribute names a message. main.js
+  sets the language of the page.
+-->
+<html lang="es">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -13,6 +16,10 @@
   <body>
     <a class="skip-link" href="#result" data-text="skipToResult"></a>
     <header class="page-header">
+      <div class="languages" role="group" aria-label="Idioma / Language">
+        <button type="button" lang="es" data-language="es">Español</button>
+        <button type="button" lang="en" data-language="en">English</button>
+      </div>
       <h1 data-text="heading"></h1>
       <p data-text="intro"></p>
     </header>
@@ -95,6 +102,9 @@
         <ul id="sources" class="sources"></ul>
       </section>
     </main>
-    <noscript>This page needs JavaScript to query the data.</noscript>
+    <noscript>
+      <p>Activa JavaScript y vuelve a cargar la página.</p>
+      <p lang="en">This page needs JavaScript to query the data.</p>
+    </noscript>
   </body>
 </html>

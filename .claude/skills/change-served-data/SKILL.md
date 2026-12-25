@@ -25,8 +25,8 @@ Change the layers in this order. Names and units are the same in all of them:
 5. **API output**: `backend/src/io/schemas/responses.py` and the service that
    builds it. Business logic goes in `transforms`, not in the routes.
 6. **Types of the page**: `frontend/src/types.js`.
-7. **Page**: the text in `frontend/src/i18n/en.js` and the view in
-   `frontend/src/components`. A chart needs an equivalent table, and a color
+7. **Page**: the text in `frontend/src/i18n/es.js` and `en.js`, and the view
+   in `frontend/src/components`. A chart needs an equivalent table, and a color
    must not be the only sign of a meaning.
 8. **Tests** of each part that changed. `data/tests/test_database.py`,
    `database/tests/test_migrations.py` and

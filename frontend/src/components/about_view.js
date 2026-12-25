@@ -3,7 +3,8 @@
  * sources.
  */
 
-import {CROP, RELIABILITY, SOURCES, titleCase} from '../i18n/en.js';
+import {titleCase} from '../i18n/format.js';
+import {messages} from '../i18n/index.js';
 import {CROPS, periodLabels} from '../services/summaries.js';
 import {h} from './dom.js';
 
@@ -20,20 +21,25 @@ export function reliabilityView(metadata) {
     const validation = metadata.crops[crop];
     const accuracy = validation.held_out_municipality;
     const shown = validation.zone_supported
-      ? RELIABILITY.shown
-      : RELIABILITY.notShown;
+      ? messages.RELIABILITY.shown
+      : messages.RELIABILITY.notShown;
     return h(
       'section',
       {class: 'card'},
-      h('h3', {}, titleCase(CROP[crop])),
-      h('p', {}, h('strong', {}, shown), RELIABILITY.ranking(accuracy, labels)),
-      h('p', {}, RELIABILITY.terciles(accuracy)),
-      h('p', {}, RELIABILITY.climate(validation.climate_contribution)),
+      h('h3', {}, titleCase(messages.CROP[crop])),
+      h(
+        'p',
+        {},
+        h('strong', {}, shown),
+        messages.RELIABILITY.ranking(accuracy, labels),
+      ),
+      h('p', {}, messages.RELIABILITY.terciles(accuracy)),
+      h('p', {}, messages.RELIABILITY.climate(validation.climate_contribution)),
     );
   });
   return [
     h('div', {class: 'cards'}, cards),
-    h('p', {}, RELIABILITY.dataProblems),
+    h('p', {}, messages.RELIABILITY.dataProblems),
   ];
 }
 
@@ -48,8 +54,8 @@ export function sourcesView(sources) {
     return h(
       'li',
       {},
-      h('a', link, SOURCES.name(id)),
-      SOURCES.downloadedOn(date),
+      h('a', link, messages.SOURCES.name(id)),
+      messages.SOURCES.downloadedOn(date),
     );
   });
 }
