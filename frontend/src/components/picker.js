@@ -73,6 +73,7 @@ export function picker(options) {
       'aria-label': messages.PICKER.search,
       'autofocus': options.focusSearch ? '' : null,
       'oninput': () => draw(),
+      'onkeydown': (/** @type {KeyboardEvent} */ event) => confirm(event),
     })
   );
 
@@ -131,6 +132,19 @@ export function picker(options) {
     draw();
     // The button that was pressed is gone: the keyboard goes on from the list.
     list.querySelector('button')?.focus();
+  };
+
+  /**
+   * Chooses the only result with Enter, or goes to the first of several.
+   * @param {KeyboardEvent} event Key pressed in the search field.
+   * @return {void}
+   */
+  const confirm = (event) => {
+    if (event.key !== 'Enter' || search.value.trim() === '') return;
+    event.preventDefault();
+    const found = list.querySelectorAll('button');
+    if (found.length === 1) found[0].click();
+    else found[0]?.focus();
   };
 
   draw();
