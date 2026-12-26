@@ -644,6 +644,6 @@ export const SOURCES = {
    * @return {string} End of the sentence that starts with the name.
    */
   downloadedOn(date) {
-    return `, descargado el ${formatDate(date, LOCALE)}`;
+    return `, fecha de descarga: ${formatDate(date, LOCALE)}`;
   },
 };
