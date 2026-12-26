@@ -109,6 +109,51 @@ owner asked for it because the plots last several years.
   less; as it stays anyway, it does not stop the years after it. That detail was
   settled after seeing the result.
 
+### Comparing municipalities
+
+Written on 2026-12-26, before counting any pair. The accuracy of the ranges and
+the R² of the central value were already known, but not whether the forecast
+orders the municipalities. The page used to say that nobody knows which will
+yield more when the ranges overlap, which is almost always, and that does not
+help to decide.
+
+- **Question:** how often did the municipality with the higher central value,
+  the favorite, really yield more? The overlap of two ranges does not tell it,
+  because a bad year affects many municipalities at once.
+- **Pairs:** every two municipalities of a crop in the same tested year and the
+  same number of years ahead, with the forecasts and the tested years that
+  measure the ranges.
+- **Ties:** two yields are equal when their two published decimals are. The
+  score of a pair is 100 when the favorite yields more, 50 when they tie or have
+  the same central value, and 0 otherwise. Guessing gives 50. The page shows the
+  percentage of wins, where a tie is not a win.
+- **Copied and adjusted figures:** a yield copied from the previous year, or
+  changed by the same factor as the rest of the country, keeps the old order
+  without measuring it. The main count leaves out the pairs where any of the
+  two yields is so. The count with every pair is given too.
+- **Size of the difference:** the one between the central values, as a
+  percentage of their mean, in five fixed groups: under 5%, 5 to 10%, 10 to
+  20%, 20 to 40%, and 40% or more.
+- **Simple rule to compare with:** choosing the one with the higher last known
+  yield, with 50 points when both are equal.
+- **Intervals** of 95% resample years and municipalities at once, because the
+  pairs share both.
+- **Rule to name a favorite, by crop and year:** the interval of the score is
+  above 50 in both counts, and the simple rule is not provably better in the
+  main one. Otherwise the page never names a favorite.
+- **Rule by group of differences,** in the main count: the favorite is clear
+  when it won at least 70% of the pairs, and slight from 60%, in both cases with
+  the interval of the score above 50. Otherwise the pair is almost tied.
+- **Lower risk:** the municipality with the higher lower limit is called the
+  one with less risk only if this holds in past years. In each pair, the higher
+  of the two lower limits is the threshold: the other municipality must have
+  ended below it more often than the one that has it, with an interval of the
+  difference above zero in both counts. The **higher potential** is tested in
+  the same way: the municipality with the higher upper limit must have ended
+  above the lower of the two upper limits more often than the other.
+- **When a rule is not met,** the page leaves out what it would have said and
+  only shows the two limits of each municipality.
+
 ## App
 
 - **The rule to show a zone changed after seeing results.** The original one,
