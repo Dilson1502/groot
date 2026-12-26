@@ -1,0 +1,114 @@
+#!/bin/bash
+#
+# Builds every image and checks that the parts work together, with a temporary
+# database and invented data. It has its own compose project and port, so it
+# does not touch the app or the data of docker compose up.
+#   bash tools/test_app.sh
+
+set -euo pipefail
+
+export APP_PORT="${APP_PORT:-8090}"
+readonly SITE="http://127.0.0.1:${APP_PORT}"
+readonly COMPOSE=(docker compose --project-name groot-app-test)
+
+#######################################
+# Deletes the containers and the temporary database.
+# Globals:
+#   COMPOSE
+# Outputs:
+#   Writes the messages of the app to stderr when a check failed.
+# Returns:
+#   The status that the script had.
+#######################################
+clean_up() {
+  local status="$?"
+  if ((status)); then
+    "${COMPOSE[@]}" logs >&2
+  fi
+  "${COMPOSE[@]}" --profile production down --volumes
+  return "${status}"
+}
+
+#######################################
+# Runs SQL in the temporary Postgres.
+# Globals:
+#   COMPOSE
+# Arguments:
+#   Name of the database, and options of psql.
+# Outputs:
+#   Writes the rows to stdout.
+# Returns:
+#   0 when every statement works, non-zero on error.
+#######################################
+run_sql() {
+  local database="$1"
+  shift
+  "${COMPOSE[@]}" exec -T postgres psql --username yields \
+    --dbname "${database}" --quiet --tuples-only --no-align \
+    --set ON_ERROR_STOP=1 "$@"
+}
+
+#######################################
+# Copies the data to a second database, as if it were production.
+# Globals:
+#   COMPOSE
+# Returns:
+#   0 when the copy has the data, non-zero otherwise.
+#######################################
+test_production_load() {
+  local -x PRODUCTION_SSLMODE=disable
+  local -x PRODUCTION_DATABASE_URL="postgresql://yields:${POSTGRES_PASSWORD:-local}@postgres:5432/production"
+  run_sql yields --command "CREATE DATABASE production"
+  "${COMPOSE[@]}" run --rm --no-deps \
+    -e DATABASE_URL="${PRODUCTION_DATABASE_URL}" migrations
+  # Twice: the second one must replace the rows of the first.
+  "${COMPOSE[@]}" run --rm --no-deps production-load
+  "${COMPOSE[@]}" run --rm --no-deps production-load
+  [[ "$(run_sql production --command \
+    "SELECT count(*) FROM serving.municipalities")" == 1 ]]
+}
+
+#######################################
+# Builds, migrates, tests and opens the app.
+# Globals:
+#   COMPOSE, SITE
+# Outputs:
+#   Writes the progress to stdout.
+# Returns:
+#   0 when everything works, non-zero otherwise.
+#######################################
+main() {
+  trap clean_up EXIT
+  "${COMPOSE[@]}" build migrations data backend frontend
+  "${COMPOSE[@]}" up --detach --wait postgres
+
+  echo "Migrations"
+  "${COMPOSE[@]}" run --rm --no-deps migrations
+  "${COMPOSE[@]}" run --rm --no-deps migrations pytest -q tests
+
+  echo "Tests that need the database"
+  run_sql yields <tools/sample_data.sql
+  "${COMPOSE[@]}" run --rm --no-deps data pytest -q tests/test_database.py
+  # The other test of this file needs the real data.
+  "${COMPOSE[@]}" run --rm --no-deps backend \
+    pytest -q tests/test_postgres.py -k "not reads_everything"
+  test_production_load
+
+  echo "The whole app"
+  "${COMPOSE[@]}" up --detach --wait --no-deps backend
+  "${COMPOSE[@]}" up --detach --wait --no-deps frontend
+  local page municipalities
+  page="$(curl --fail --silent --show-error "${SITE}/")"
+  [[ "${page}" == *"<title"* ]]
+  municipalities="$(curl --fail --silent --show-error \
+    "${SITE}/api/v1/municipalities")"
+  [[ "${municipalities}" == *05001* ]]
+
+  # A deployment gives the backend another address: the page must find it.
+  "${COMPOSE[@]}" up --detach --wait --no-deps --force-recreate backend
+  curl --fail --silent --show-error --output /dev/null --retry 10 \
+    --retry-delay 3 --retry-all-errors "${SITE}/api/v1/health"
+  echo "The app works"
+}
+
+main "$@"
