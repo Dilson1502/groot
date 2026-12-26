@@ -87,6 +87,19 @@ taken.
 - **Backend.** Assessing a site compares it with every municipality, so the
   backend keeps the data in memory and reads Postgres again when the pipeline
   publishes. Its connections are read-only.
+- **One environment in the cloud, deployed by tags.** Pull requests and merges
+  only check; a tag `v*` on `main` deploys. Development stays local, so the
+  infrastructure is not duplicated.
+- **Only what changed is deployed,** compared with the last release that was
+  deployed, not with the previous tag: a failed release is not forgotten.
+- **GitHub Actions applies the migrations,** before the backend and with the
+  public address of the database, over TLS. A failure stops the release.
+- **The pipeline does not run in the cloud.** It downloads 2 GB and takes 20
+  minutes. A script copies the tables of the local database, instead of running
+  the pipeline against production: its finished stages are remembered per
+  computer, so it could skip the load of the second database.
+- **Railway is configured in its page, not in files.** Its `railway.toml` is
+  deprecated and new services cannot use it.
 - **Everything is in English:** code, documents, report, and the names,
   columns and values of the tables. Only the names that the Colombian sources
   use for their columns and values stay in Spanish, inside the modules that

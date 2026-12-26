@@ -72,7 +72,8 @@ models or manual steps.
 | `backend/` | API (FastAPI) that reads Postgres and assesses a site |
 | `frontend/` | Static site (HTML, CSS and JavaScript, no build step), served by nginx |
 | `results/` | Delivered tables, CSV and Parquet |
-| `tools/` | Checks of style, types, language and results |
+| `tools/` | Checks of style, types, language, results and whole app, and the load of production |
+| `.github/` | Continuous integration and deployment |
 | `.claude/` | Skills and agents that help Claude Code to contribute |
 
 The first four folders have their own `Dockerfile` and `tests/`, and
@@ -136,7 +137,73 @@ docker compose run --rm migrations pytest -q tests
 docker compose run --rm --no-deps backend pytest -q tests
 ```
 
+This one builds every image and runs those tests and the whole app with a
+temporary database and invented data. It needs Bash and does not touch your
+data:
+
+```sh
+bash tools/test_app.sh
+```
+
+GitHub Actions runs `checks` and `test_app.sh` on every pull request and every
+merge to `main`.
+
 The pipeline writes its progress to `data/logs/pipeline.log`.
+
+## Deployment
+
+There is one environment, production, on Railway. Merging to `main` deploys
+nothing. A tag of a commit of `main` does:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The workflow repeats the checks and then, only for the folders that changed
+since the last deployed release, applies the migrations, deploys `backend` and
+deploys `frontend`, in that order. The first failure stops the rest. The release
+is deployed again with "Re-run failed jobs".
+
+### Setup, only once
+
+1. In Railway, create a project with a Postgres database (version 17 or later)
+   and two empty services, `backend` and `frontend`. Do not connect them to
+   GitHub, or they would deploy on every merge.
+2. In the settings of the database, enable the public access, which the
+   migrations and the data load need.
+3. Set the variables and the healthcheck of each service:
+
+   | Service | Variables | Healthcheck path |
+   |---|---|---|
+   | `backend` | `PORT=8000`, `DATABASE_URL=${{Postgres.DATABASE_URL}}` | `/api/v1/health` |
+   | `frontend` | `PORT=80`, `BACKEND_URL=http://backend.railway.internal:8000` | `/` |
+
+   Generate a public domain only for `frontend`.
+4. In GitHub, create the environment `prod` (Settings > Environments) with:
+
+   | Kind | Name | Value |
+   |---|---|---|
+   | Secret | `RAILWAY_TOKEN` | Project token of Railway |
+   | Secret | `DATABASE_URL` | `DATABASE_PUBLIC_URL` of the database |
+   | Variable | `RAILWAY_BACKEND_SERVICE` | `backend` |
+   | Variable | `RAILWAY_FRONTEND_SERVICE` | `frontend` |
+
+5. Push the first tag. It creates the tables and stops, because there are no
+   data yet. Load them as explained below and choose "Re-run failed jobs".
+
+### Production data
+
+The pipeline runs on a computer, not on Railway. After a run, copy its data to
+production. The command asks for the `DATABASE_PUBLIC_URL` of the database:
+
+```sh
+docker compose run --rm production-load
+```
+
+It replaces every row in one transaction, so a failure keeps the previous data,
+and it refuses to run when the tables of both databases have different versions.
+The backend loads the new data on its own.
 
 ## Database
 

@@ -12,6 +12,7 @@ from psycopg import rows
 import pytest
 
 from src.config import settings
+from src.io import raw_files
 from src.io.readers import result_tables
 from src.io.schemas import result_files
 from src.services.publishing.report import writer
@@ -149,9 +150,22 @@ def test_mandatory_rows_and_repetitions() -> None:
     assert "neighbors (10 nearest)" in location_models
 
 
+# The report also names the downloads that failed. That list is in the raw data,
+# which Git does not track.
+@pytest.mark.skipif(
+    not all(
+        (_PATHS.raw / name).exists()
+        for name in (raw_files.UNAVAILABLE_SOURCES, raw_files.STALE_FILES)
+    ),
+    reason="the sources have not been downloaded",
+)
 def test_the_report_matches_the_tables() -> None:
     text = _PATHS.report.read_text(encoding="utf-8")
     assert text == writer.render(_PATHS, result_tables.read_all(_PATHS.results))
+
+
+def test_the_report_has_the_figures_of_the_tables() -> None:
+    text = _PATHS.report.read_text(encoding="utf-8")
     assert "nan" not in text.split()
     # A figure computed separately, so as not to depend only on the generator.
     ratio = _read("eva_vs_federation.csv").set_index("year")[

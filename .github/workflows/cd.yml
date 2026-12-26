@@ -1,0 +1,115 @@
+# Deploys to production when a tag such as v1.2.0 is pushed. Only the parts that
+# changed since the last deployed release: migrations, backend, page.
+name: CD
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate the tag and the prod environment
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check that the commit is in main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not in main. Merge it first."
+            exit 1
+          fi
+      - name: Check that the required values exist
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RAILWAY_BACKEND_SERVICE: ${{ vars.RAILWAY_BACKEND_SERVICE }}
+          RAILWAY_FRONTEND_SERVICE: ${{ vars.RAILWAY_FRONTEND_SERVICE }}
+        run: |
+          missing=0
+          for name in RAILWAY_TOKEN DATABASE_URL RAILWAY_BACKEND_SERVICE \
+            RAILWAY_FRONTEND_SERVICE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is missing in Settings > Environments > prod."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+  ci:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy what changed
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: prod
+    timeout-minutes: 30
+    env:
+      RAILWAY_CLI: "@railway/cli@5.91.2"
+      # The connection crosses the internet: never without encryption.
+      PGSSLMODE: require
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Find what changed since the last deployed release
+        id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$(gh run list --workflow cd.yml --status success --limit 1 \
+            --json headSha --jq '.[0].headSha // empty')"
+          echo "Last deployed release: ${base:-none}"
+          bash tools/changed_parts.sh "$base" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Apply the migrations
+        if: steps.changed.outputs.database == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          docker build --tag migrations database
+          docker run --rm -e DATABASE_URL -e PGSSLMODE migrations
+
+      # Without data the backend answers 503 and its deployment would fail.
+      - name: Check that production has data
+        if: steps.changed.outputs.backend == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          rows="$(docker run --rm -e DATABASE_URL -e PGSSLMODE \
+            postgres:17-alpine sh -c \
+            'psql "$DATABASE_URL" -tAc "SELECT count(*) FROM serving.publication"')"
+          if [ "$rows" != 1 ]; then
+            echo "::error::Production has no data. Run 'docker compose run --rm production-load' and then re-run this job."
+            exit 1
+          fi
+
+      - name: Deploy the backend
+        if: steps.changed.outputs.backend == 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SERVICE: ${{ vars.RAILWAY_BACKEND_SERVICE }}
+        run: npx --yes "$RAILWAY_CLI" up backend --path-as-root --ci --service "$SERVICE"
+
+      - name: Deploy the page
+        if: steps.changed.outputs.frontend == 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SERVICE: ${{ vars.RAILWAY_FRONTEND_SERVICE }}
+        run: npx --yes "$RAILWAY_CLI" up frontend --path-as-root --ci --service "$SERVICE"

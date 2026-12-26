@@ -74,11 +74,26 @@ services:
     build: ./frontend
     depends_on:
       backend: {condition: service_healthy}
-    ports: ["127.0.0.1:8080:80"]
+    ports: ["127.0.0.1:${APP_PORT:-8080}:80"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/v1/health"]
       interval: 5s
       retries: 10
+
+  # Copies the processed data to the production database. Only runs on request
+  # and asks for the address: docker compose run --rm production-load
+  production-load:
+    profiles: [production]
+    image: postgres:17-alpine
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      <<: *database-url
+      PRODUCTION_DATABASE_URL: "${PRODUCTION_DATABASE_URL:-}"
+      PRODUCTION_SSLMODE: "${PRODUCTION_SSLMODE:-require}"
+    volumes:
+      - ./tools/load_production.sh:/load_production.sh:ro
+    entrypoint: ["bash", "/load_production.sh"]
 
   # Style, types, language and tests of the repository. Only runs on request:
   # docker compose run --rm checks

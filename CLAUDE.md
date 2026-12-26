@@ -19,6 +19,8 @@ Everything runs in Docker. Nothing needs to be installed.
 |---|---|
 | Check everything before a commit | `docker compose run --rm checks` |
 | Fix the format, then check | `docker compose run --rm checks fix` |
+| Test the images and the whole app | `bash tools/test_app.sh` |
+| Copy the local data to production | `docker compose run --rm production-load` |
 | Start everything | `docker compose up --build` |
 | Run only the pipeline | `docker compose run --rm --build data` |
 | Apply the pending migrations | `docker compose run --rm --build migrations` |
@@ -90,3 +92,4 @@ the report and the page support what they say).
 Small commits with an imperative subject in English. Commit `results/` and
 `RESULTS.md` together with the change that altered them. Never push or publish
 unless asked.
+A tag `v*` deploys to production: never create one unless asked.
