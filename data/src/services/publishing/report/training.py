@@ -13,6 +13,7 @@ from src.services.experiments import location
 from src.services.experiments import model_specs
 from src.services.experiments import other_data
 from src.services.publishing.report import formatting
+from src.services.publishing.report import languages
 from src.services.publishing.report import results as results_lib
 
 _PARTS = 5
@@ -39,37 +40,66 @@ def read_samples(folder: pathlib.Path) -> pd.DataFrame:
 
 
 def render(
-    results: results_lib.Results, samples: pd.DataFrame
+    results: results_lib.Results,
+    samples: pd.DataFrame,
+    language: languages.Language,
 ) -> dict[str, str]:
     """Describes the rows and the number of trained models.
 
     Args:
         results: Delivered results.
         samples: Result of `read_samples`.
+        language: Language of the text.
 
     Returns:
         Texts by name.
     """
     fits = _fits(results, samples)
+    crops = [language.name(crop).capitalize() for crop in settings.CROPS]
     return {
-        "samples_table": _samples_table(samples),
-        "years_table": _years_table(samples),
-        "schemes_table": _schemes_table(results, samples),
-        "horizon_years_table": _horizons_table(results),
+        "samples_table": _samples_table(samples, language),
+        "years_table": _years_table(samples, language),
+        "schemes_table": _schemes_table(results, samples, language),
+        "horizon_years_table": _horizons_table(results, language),
         "fits_table": formatting.markdown_table(
-            ("Experiment", *(c.capitalize() for c in settings.CROPS), "Total"),
+            (language.name("Experiment"), *crops, language.name("Total")),
             [
-                (name, *(f"{n:,}" for n in counts), f"{sum(counts):,}")
+                (
+                    language.name(name),
+                    *(
+                        formatting.count(n, language)
+                        for n in (*counts, sum(counts))
+                    ),
+                )
                 for name, counts in fits.items()
             ],
         ),
-        "total_fits": f"{sum(map(sum, fits.values())):,}",
+        "total_fits": formatting.count(sum(map(sum, fits.values())), language),
         "placebo_repetitions": str(results["placebo"]["seed"].nunique()),
-        "retrained_years": "; ".join(
-            f"in {crop}, {', '.join(map(str, years)) or 'none'}"
-            for crop, years in _adjusted_years(results).items()
-        ),
+        "retrained_years": adjusted_years(results, language),
     }
+
+
+def adjusted_years(
+    results: results_lib.Results, language: languages.Language
+) -> str:
+    """Lists the years with a uniform adjustment.
+
+    Args:
+        results: Delivered results.
+        language: Language of the text.
+
+    Returns:
+        The years of each crop.
+    """
+    return "; ".join(
+        language.say(
+            "in {crop}, {items}",
+            crop=language.name(crop),
+            items=", ".join(map(str, years)) or language.say("none"),
+        )
+        for crop, years in _adjusted_years(results).items()
+    )
 
 
 def _own(samples: pd.DataFrame, crop: str) -> pd.DataFrame:
@@ -129,11 +159,12 @@ def _adjusted_years(results: results_lib.Results) -> dict[str, list[int]]:
     }
 
 
-def _samples_table(samples: pd.DataFrame) -> str:
+def _samples_table(samples: pd.DataFrame, language: languages.Language) -> str:
     """Describes the rows of each crop.
 
     Args:
         samples: Result of `read_samples`.
+        language: Language of the text.
 
     Returns:
         Markdown table.
@@ -142,35 +173,43 @@ def _samples_table(samples: pd.DataFrame) -> str:
     for crop in settings.CROPS:
         own = _own(samples, crop)
         rows.append((
-            crop,
-            f"{len(own):,}",
+            language.name(crop),
+            formatting.count(len(own), language),
             own["code"].nunique(),
             _departments(samples, crop),
             f"{own['year'].min()}-{own['year'].max()}",
         ))
     return formatting.markdown_table(
-        ("Crop", "Rows", "Municipalities", "Departments", "Years"), rows
+        map(
+            language.name,
+            ("Crop", "Rows", "Municipalities", "Departments", "Years"),
+        ),
+        rows,
     )
 
 
-def _years_table(samples: pd.DataFrame) -> str:
+def _years_table(samples: pd.DataFrame, language: languages.Language) -> str:
     """Lists the training and test rows of each tested year.
 
     Args:
         samples: Result of `read_samples`.
+        language: Language of the text.
 
     Returns:
         Markdown table.
     """
     years = [_own(samples, crop)["year"] for crop in settings.CROPS]
     first = samples["year"].min()
-    headers = ["Tested year", "Trains with"]
-    for crop in settings.CROPS:
-        headers += [f"Training rows, {crop}", f"Tested rows, {crop}"]
+    headers = [language.name("Tested year"), language.name("Trains with")]
+    for crop in map(language.name, settings.CROPS):
+        headers += [
+            language.say("Training rows, {crop}", crop=crop),
+            language.say("Tested rows, {crop}", crop=crop),
+        ]
     rows = []
     for test in _test_years(samples, settings.COFFEE):
         counts = [
-            f"{n:,}"
+            formatting.count(n, language)
             for own in years
             for n in ((own < test).sum(), (own == test).sum())
         ]
@@ -213,12 +252,17 @@ def _trained(results: results_lib.Results, scheme: str) -> list[str]:
     return [n for n in names.unique() if not n.startswith(_BASELINE)]
 
 
-def _schemes_table(results: results_lib.Results, samples: pd.DataFrame) -> str:
+def _schemes_table(
+    results: results_lib.Results,
+    samples: pd.DataFrame,
+    language: languages.Language,
+) -> str:
     """Lists the splits and the models of each scheme.
 
     Args:
         results: Delivered results.
         samples: Result of `read_samples`.
+        language: Language of the text.
 
     Returns:
         Markdown table.
@@ -226,26 +270,32 @@ def _schemes_table(results: results_lib.Results, samples: pd.DataFrame) -> str:
     splits = {crop: _splits(samples, crop) for crop in settings.CROPS}
     return formatting.markdown_table(
         (
-            "Test",
-            *(f"Splits, {crop}" for crop in settings.CROPS),
-            "Trained models",
+            language.name("Test"),
+            *(
+                language.say("Splits, {crop}", crop=language.name(crop))
+                for crop in settings.CROPS
+            ),
+            language.name("Trained models"),
         ),
         [
             (
-                scheme,
+                language.name(scheme),
                 *(splits[crop][scheme] for crop in settings.CROPS),
-                "; ".join(_trained(results, scheme)),
+                "; ".join(map(language.name, _trained(results, scheme))),
             )
             for scheme in splits[settings.COFFEE]
         ],
     )
 
 
-def _horizons_table(results: results_lib.Results) -> str:
+def _horizons_table(
+    results: results_lib.Results, language: languages.Language
+) -> str:
     """Lists the tested years of each number of years ahead.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         Markdown table.
@@ -254,17 +304,24 @@ def _horizons_table(results: results_lib.Results) -> str:
         results["horizon_validation"], crop=settings.COFFEE
     )
     return formatting.markdown_table(
-        (
-            "Years ahead",
-            "To forecast a year, trains with yields until",
-            "Forecast years",
-            "Years with a tested range",
+        map(
+            language.name,
+            (
+                "Years ahead",
+                "To forecast a year, trains with yields until",
+                "Forecast years",
+                "Years with a tested range",
+            ),
         ),
         [
             (
                 row["years_ahead"],
-                f"{row['years_ahead']} "
-                f"{'year' if row['years_ahead'] == 1 else 'years'} before",
+                language.say(
+                    "{n} year before"
+                    if row["years_ahead"] == 1
+                    else "{n} years before",
+                    n=row["years_ahead"],
+                ),
                 f"{settings.FIRST_TEST_YEAR + row['years_ahead'] - 1}-"
                 f"{results.last_year}",
                 f"{row['first_test_year']}-{results.last_year}",

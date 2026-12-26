@@ -1,4 +1,4 @@
-"""Writes RESULTS.md and RESEARCH.md, with the figures of the tables."""
+"""Writes the results and the research, with the figures of the tables."""
 
 from collections.abc import Mapping
 import json
@@ -10,6 +10,7 @@ from src.config import settings
 from src.io import raw_files
 from src.services.publishing.report import answers
 from src.services.publishing.report import forecast
+from src.services.publishing.report import languages
 from src.services.publishing.report import research
 from src.services.publishing.report import results as results_lib
 from src.services.publishing.report import sections
@@ -27,21 +28,22 @@ _SECTIONS = (
 )
 
 
-def outputs(paths: settings.Paths) -> tuple[pathlib.Path, pathlib.Path]:
+def outputs(paths: settings.Paths) -> tuple[pathlib.Path, ...]:
     """Lists the documents.
 
     Args:
         paths: Project folders.
 
     Returns:
-        The report of the results and the document of the research.
+        The report of the results, and the research in English and in Spanish.
     """
-    return paths.report, paths.research
+    spanish = paths.research.with_suffix(".es.md")
+    return paths.report, paths.research, spanish
 
 
 def render(
     paths: settings.Paths, tables: Mapping[str, pd.DataFrame]
-) -> tuple[str, str]:
+) -> tuple[str, ...]:
     """Builds the documents, with the sources that failed to download.
 
     Args:
@@ -58,7 +60,11 @@ def render(
     results = results_lib.Results(tables, unavailable, stale)
     report = "\n\n".join(section(results) for section in _SECTIONS) + "\n"
     samples = training.read_samples(paths.results)
-    return report, research.render(results, samples)
+    return (
+        report,
+        research.render(results, samples, languages.ENGLISH),
+        research.render(results, samples, languages.SPANISH),
+    )
 
 
 def write(paths: settings.Paths, tables: Mapping[str, pd.DataFrame]) -> None:

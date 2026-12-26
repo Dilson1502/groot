@@ -1,0 +1,173 @@
+{
+  "Abstract": {
+    "spanish": "Resumen",
+    "paths": [],
+    "reviewed": "e3b0c44298fc1c14",
+    "translated": "7f304ef5a0009f15"
+  },
+  "About this document": {
+    "spanish": "Sobre este documento",
+    "paths": [
+      "data/src/services/publishing/report/writer.py"
+    ],
+    "reviewed": "bf3fd777ae24feba",
+    "translated": "021347ccaeabcccd"
+  },
+  "Main findings": {
+    "spanish": "Hallazgos principales",
+    "paths": [
+      "docs/RESULTS.md"
+    ],
+    "reviewed": "dc28a52d868b1f3b",
+    "translated": "3001402cb7cb21d7"
+  },
+  "1. Context and questions": {
+    "spanish": "1. Contexto y preguntas",
+    "paths": [],
+    "reviewed": "e3b0c44298fc1c14",
+    "translated": "f398a8b11a6684b9"
+  },
+  "2. Sources": {
+    "spanish": "2. Fuentes",
+    "paths": [
+      "data/src/clients/sources",
+      "data/src/io/raw_files.py"
+    ],
+    "reviewed": "e5d39be7f598e33f",
+    "translated": "2658f55878282b33"
+  },
+  "3. How the data were obtained": {
+    "spanish": "3. Cómo se obtuvieron los datos",
+    "paths": [
+      "data/src/clients",
+      "data/src/services/ingestion.py"
+    ],
+    "reviewed": "e986485d7b55c517",
+    "translated": "137917cbd4295808"
+  },
+  "4. Cleaning and quality of the yields": {
+    "spanish": "4. Limpieza y calidad de los rendimientos",
+    "paths": [
+      "data/src/transforms/eva",
+      "data/src/transforms/text.py",
+      "data/src/io/readers",
+      "data/src/services/preparation.py"
+    ],
+    "reviewed": "5d4ab8c5921e74a9",
+    "translated": "5f77891054f3be4e"
+  },
+  "5. From the data to the variables": {
+    "spanish": "5. De los datos a las variables",
+    "paths": [
+      "data/src/transforms/climate",
+      "data/src/transforms/features"
+    ],
+    "reviewed": "a9467716bd49ea6e",
+    "translated": "ab6192d18b73e946"
+  },
+  "6. Algorithms": {
+    "spanish": "6. Algoritmos",
+    "paths": [
+      "data/src/modeling/models",
+      "data/src/services/experiments"
+    ],
+    "reviewed": "a2e6c7551dc00ffe",
+    "translated": "95412503e57effb3"
+  },
+  "7. How it was tested": {
+    "spanish": "7. Cómo se probó",
+    "paths": [
+      "data/src/modeling/evaluation",
+      "data/src/services/experiments"
+    ],
+    "reviewed": "b4519f7ef8ae11d3",
+    "translated": "b987a2f0a6d8dfc4"
+  },
+  "8. Results": {
+    "spanish": "8. Resultados",
+    "paths": [
+      "docs/RESULTS.md",
+      "data/src/services/experiments",
+      "data/src/services/publishing/forecast_rows.py"
+    ],
+    "reviewed": "e51d23e580625d1e",
+    "translated": "7bc7ad63c182fc3f"
+  },
+  "9. Choices made after seeing results": {
+    "spanish": "9. Decisiones tomadas después de ver resultados",
+    "paths": [
+      "docs/DECISIONS.md"
+    ],
+    "reviewed": "6f1bfa45e9a264bf",
+    "translated": "4b5f5f04770cffaa"
+  },
+  "10. The web application": {
+    "spanish": "10. La aplicación web",
+    "paths": [
+      "backend/src",
+      "database/migrations/versions",
+      "frontend/src",
+      ".github/workflows/ci.yml"
+    ],
+    "reviewed": "cf204fe55bebfcc7",
+    "translated": "512c2640156054ba"
+  },
+  "11. What each organization can take from this": {
+    "spanish": "11. Qué le puede servir a cada organización",
+    "paths": [
+      "docs/RESULTS.md"
+    ],
+    "reviewed": "dc28a52d868b1f3b",
+    "translated": "c8abb3c45642f40d"
+  },
+  "12. Limits": {
+    "spanish": "12. Límites",
+    "paths": [
+      "docs/RESULTS.md",
+      "docs/DECISIONS.md"
+    ],
+    "reviewed": "380a5b9f7cd44031",
+    "translated": "1da160f93425216e"
+  },
+  "13. Future steps": {
+    "spanish": "13. Próximos pasos",
+    "paths": [
+      "docs/DECISIONS.md"
+    ],
+    "reviewed": "6f1bfa45e9a264bf",
+    "translated": "0a08e24d3aafb878"
+  },
+  "14. How to repeat it": {
+    "spanish": "14. Cómo repetirlo",
+    "paths": [
+      "README.md",
+      "docker-compose.yml"
+    ],
+    "reviewed": "560a0e00395c7e9d",
+    "translated": "7268e69b1b848361"
+  },
+  "Appendix: training in detail": {
+    "spanish": "Apéndice: el entrenamiento en detalle",
+    "paths": [
+      "data/src/config/settings.py",
+      "data/src/modeling",
+      "data/src/services/experiments",
+      "data/src/transforms/climate",
+      "data/src/transforms/features"
+    ],
+    "reviewed": "402fc4aca4dd9dca",
+    "translated": "1242fb563aa572ee"
+  },
+  "Terms": {
+    "spanish": "Términos",
+    "paths": [],
+    "reviewed": "e3b0c44298fc1c14",
+    "translated": "6eab4dce83b167e2"
+  },
+  "References": {
+    "spanish": "Referencias",
+    "paths": [],
+    "reviewed": "e3b0c44298fc1c14",
+    "translated": "73c9b08c97e0e2f1"
+  }
+}

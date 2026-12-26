@@ -1,10 +1,8 @@
-"""Writes RESEARCH.md: how the data were obtained, cleaned and studied.
+"""Writes the research: how the data were obtained, cleaned and studied.
 
-The text is in `research.md`, next to this module, and every result that it
-gives is filled in here from the delivered tables.
+The text is in `research.md` and, in Spanish, in `research.es.md`, next to this
+module. Every result that they give is filled in here from the delivered tables.
 """
-
-import pathlib
 
 import pandas as pd
 
@@ -20,66 +18,74 @@ from src.services.publishing.report import answers
 from src.services.publishing.report import comparison
 from src.services.publishing.report import forecast
 from src.services.publishing.report import formatting
+from src.services.publishing.report import languages
 from src.services.publishing.report import results as results_lib
 from src.services.publishing.report import sections
 from src.services.publishing.report import training
 from src.transforms.eva import cleaning
 
-_TEMPLATE = pathlib.Path(__file__).with_name("research.md")
 _FIRST_MATCHING_YEAR = 2013
 
 
-def render(results: results_lib.Results, samples: pd.DataFrame) -> str:
+def render(
+    results: results_lib.Results,
+    samples: pd.DataFrame,
+    language: languages.Language,
+) -> str:
     """Fills in the text of the research with the results.
 
     Args:
         results: Delivered results.
         samples: Result of `training.read_samples`.
+        language: Language of the document.
 
     Returns:
         Markdown text.
     """
     lgbm = learners.LgbmParams()
-    return _TEMPLATE.read_text(encoding="utf-8").format(
+    return language.template.read_text(encoding="utf-8").format(
         first_year=results.first_year,
         last_year=results.last_year,
         n_years=results.last_year - results.first_year + 1,
         first_test_year=settings.FIRST_TEST_YEAR,
         n_test_years=results.last_year - settings.FIRST_TEST_YEAR + 1,
-        max_yield=f"{settings.MAX_YIELD_T_HA:g}",
+        max_yield=language.figure(f"{settings.MAX_YIELD_T_HA:g}"),
         trees=lgbm.trees,
         leaves=lgbm.leaves,
         min_leaf=lgbm.min_leaf_samples,
-        ridge_alpha=f"{learners.RIDGE_ALPHA:g}",
+        ridge_alpha=language.figure(f"{learners.RIDGE_ALPHA:g}"),
         nominal=ranges.NOMINAL_PCT,
         inner_nominal=ranges.INNER_NOMINAL_PCT,
         min_tested_years=horizons.MIN_TESTED_YEARS,
         min_coverage=horizons.MIN_COVERAGE_PCT,
-        download_problems=_download_problems(results),
-        climate=answers.climate_answer(results),
-        climate_short=_climate_short(results),
-        climate_placebo=sections.placebo(results["placebo"]),
-        other_short=_other_data_short(results),
-        other_data=answers.other_data_answer(results),
-        location=answers.location_answer(results),
-        location_short=_location_short(results),
-        forecast=forecast.answer(results),
-        reach=forecast.reach(results),
-        horizons=forecast.horizons_table(results),
+        download_problems=_download_problems(results, language),
+        climate=answers.climate_answer(results, language),
+        climate_short=_climate_short(results, language),
+        climate_placebo=sections.placebo(results["placebo"], language),
+        other_short=_other_data_short(results, language),
+        other_data=answers.other_data_answer(results, language),
+        location=answers.location_answer(results, language),
+        location_short=_location_short(results, language),
+        forecast=forecast.answer(results, language),
+        reach=forecast.reach(results, language),
+        horizons=forecast.horizons_table(results, language),
         min_clear=comparisons.MIN_CLEAR_PCT,
         min_slight=comparisons.MIN_SLIGHT_PCT,
-        **_comparison(results),
-        **_records(results),
-        **_federation(results),
-        **_audit(results),
-        **_models(results["metrics"]),
-        **training.render(results, samples),
-        **_hyperparameters(),
+        **_comparison(results, language),
+        **_records(results, language),
+        **_federation(results, language),
+        **_audit(results, language),
+        **_models(results["metrics"], language),
+        **training.render(results, samples, language),
+        **_hyperparameters(language),
     )
 
 
-def _hyperparameters() -> dict[str, str]:
+def _hyperparameters(language: languages.Language) -> dict[str, str]:
     """Lists the variants of the models and the seed.
+
+    Args:
+        language: Language of the text.
 
     Returns:
         Texts by name.
@@ -90,84 +96,110 @@ def _hyperparameters() -> dict[str, str]:
     return {
         "seed": str(settings.SEED),
         "lgbm_table": formatting.markdown_table(
-            ("LightGBM", "Trees", "Leaves", "Fewest rows in a leaf"),
+            map(
+                language.name,
+                ("LightGBM", "Trees", "Leaves", "Fewest rows in a leaf"),
+            ),
             [
-                (name, p.trees, p.leaves, p.min_leaf_samples)
+                (language.name(name), p.trees, p.leaves, p.min_leaf_samples)
                 for name, p in versions.items()
             ],
         ),
         "ridge_penalties": ", ".join(
-            f"{value:g} ({name})" for name, value in penalties.items()
+            f"{language.figure(f'{value:g}')} ({language.name(name)})"
+            for name, value in penalties.items()
         ),
     }
 
 
-def _download_problems(results: results_lib.Results) -> str:
+def _download_problems(
+    results: results_lib.Results, language: languages.Language
+) -> str:
     """Tells which sources failed in the last download.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         A sentence.
     """
     if not results.unavailable and not results.stale:
-        return "In the last run, every source was downloaded without problems."
+        return language.say(
+            "In the last run, every source was downloaded without problems."
+        )
     parts = []
     if results.unavailable:
-        parts.append(f"not available, {', '.join(results.unavailable)}")
+        names = ", ".join(map(language.name, results.unavailable))
+        parts.append(language.say("not available, {names}", names=names))
     if results.stale:
-        parts.append(f"earlier copy used, {', '.join(results.stale)}")
-    return f"Problems in the last run: {'; '.join(parts)}."
+        files = ", ".join(results.stale)
+        parts.append(language.say("earlier copy used, {files}", files=files))
+    return language.say(
+        "Problems in the last run: {parts}.", parts="; ".join(parts)
+    )
 
 
-def _climate_short(results: results_lib.Results) -> str:
+def _climate_short(
+    results: results_lib.Results, language: languages.Language
+) -> str:
     """Tells in one sentence whether climate improves future years.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         A sentence.
     """
     proven = [
-        f"{crop} with {model}"
+        language.say(
+            "{crop} with {model}", crop=language.name(crop), model=model
+        )
         for crop in settings.CROPS
         for model in results_lib.CLIMATE_MODELS
         if results.climate(crop, model)["ci_low"] > 0
     ]
     if proven:
-        return f"it improves the prediction of {', '.join(proven)}."
-    return (
+        return language.say(
+            "it improves the prediction of {cases}.", cases=", ".join(proven)
+        )
+    return language.say(
         "no improvement in future years could be proven for coffee or cocoa, "
         "with either of the two models."
     )
 
 
-def _other_data_short(results: results_lib.Results) -> str:
+def _other_data_short(
+    results: results_lib.Results, language: languages.Language
+) -> str:
     """Tells in one or two sentences which other data help.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         Text without a capital at the start.
     """
-    blocks = answers.helpful_blocks(results)
+    blocks = answers.helpful_blocks(results, language)
     row = results.federation(other_data.RULE)
-    change = formatting.with_interval(row)
-    return (
-        f"{blocks[0].lower()}{blocks[1:]} Correcting the coffee yield of the "
-        "previous year with the national production of the Federation changes "
-        f"R² by {change}."
+    correction = language.say(
+        "Correcting the coffee yield of the previous year with the national "
+        "production of the Federation changes R² by {change}.",
+        change=formatting.with_interval(row, language=language),
     )
+    return f"{blocks[0].lower()}{blocks[1:]} {correction}"
 
 
-def _location_short(results: results_lib.Results) -> str:
+def _location_short(
+    results: results_lib.Results, language: languages.Language
+) -> str:
     """Tells in one sentence whether the neighbors rank the zones.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         A sentence.
@@ -175,21 +207,37 @@ def _location_short(results: results_lib.Results) -> str:
     parts = []
     for crop in settings.CROPS:
         row = results.neighbors(crop)
+        name = language.name(crop)
         if row["spearman_ci_low"] <= 0:
-            verdict = "cannot be proven to put the zones in order"
+            part = language.say(
+                "in {crop}, the ten nearest municipalities cannot be proven "
+                "to put the zones in order",
+                crop=name,
+            )
         elif row["r2"] <= 0:
-            verdict = "put the zones in order, but do not get their level right"
+            part = language.say(
+                "in {crop}, the ten nearest municipalities put the zones in "
+                "order, but do not get their level right",
+                crop=name,
+            )
         else:
-            verdict = "give the order and the level of the zones"
-        parts.append(f"in {crop}, the ten nearest municipalities {verdict}")
+            part = language.say(
+                "in {crop}, the ten nearest municipalities give the order and "
+                "the level of the zones",
+                crop=name,
+            )
+        parts.append(part)
     return "; ".join(parts) + "."
 
 
-def _comparison(results: results_lib.Results) -> dict[str, str]:
+def _comparison(
+    results: results_lib.Results, language: languages.Language
+) -> dict[str, str]:
     """Summarizes the test of which of two municipalities yields more.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         Texts by name.
@@ -199,16 +247,45 @@ def _comparison(results: results_lib.Results) -> dict[str, str]:
     everything = formatting.select(table, figures=comparisons.ALL_FIGURES)
     better = own[own["change_ci_low"] > 0]
     verdict = (
-        f"the model is provably better in: {_horizons(better)}."
+        language.say(
+            "the model is provably better in: {cases}.",
+            cases=_horizons(better, language),
+        )
         if len(better)
-        else "the model is not proven to choose better. Its scores tell how "
-        "much the past separates two municipalities, not that it adds "
-        "something."
+        else language.say(
+            "the model is not proven to choose better. Its scores tell how "
+            "much the past separates two municipalities, not that it adds "
+            "something."
+        )
     )
+    lists = {
+        "comparison_supported": own[own["score_ci_low"] > 50],
+        "comparison_better": better,
+        "comparison_worse": own[own["change_ci_high"] < 0],
+        "comparison_worse_all": everything[everything["change_ci_high"] < 0],
+        "no_lower_risk": own[~own["floor_supported"]],
+        "no_potential": own[~own["ceiling_supported"]],
+    }
     return {
         "comparison_verdict": verdict,
-        "comparison_supported": _horizons(own[own["score_ci_low"] > 50]),
-        "comparison_table": formatting.markdown_table(
+        "comparison_table": _comparison_table(own, language),
+        **{name: _horizons(rows, language) for name, rows in lists.items()},
+    }
+
+
+def _comparison_table(own: pd.DataFrame, language: languages.Language) -> str:
+    """Lists the scores of the forecast and of the simple rule.
+
+    Args:
+        own: Tests that leave out the copied and adjusted yields.
+        language: Language of the text.
+
+    Returns:
+        Markdown table.
+    """
+    return formatting.markdown_table(
+        map(
+            language.name,
             (
                 "Crop",
                 "Years ahead",
@@ -217,50 +294,52 @@ def _comparison(results: results_lib.Results) -> dict[str, str]:
                 "Score of the simple rule",
                 "Favorite named",
             ),
-            [
-                (
-                    row["crop"],
-                    row["years_ahead"],
-                    row["tested_years"],
-                    formatting.with_interval(row, "score", "score_", 1),
-                    formatting.number(row["last_yield_score"], 1),
-                    "yes" if row["favorite_supported"] else "no",
-                )
-                for _, row in own.iterrows()
-            ],
         ),
-        "comparison_better": _horizons(better),
-        "comparison_worse": _horizons(own[own["change_ci_high"] < 0]),
-        "comparison_worse_all": _horizons(
-            everything[everything["change_ci_high"] < 0]
-        ),
-        "no_lower_risk": _horizons(own[~own["floor_supported"]]),
-        "no_potential": _horizons(own[~own["ceiling_supported"]]),
-    }
+        [
+            (
+                language.name(row["crop"]),
+                row["years_ahead"],
+                row["tested_years"],
+                formatting.with_interval(row, "score", "score_", 1, language),
+                formatting.number(row["last_yield_score"], 1, language),
+                language.name("yes" if row["favorite_supported"] else "no"),
+            )
+            for _, row in own.iterrows()
+        ],
+    )
 
 
-def _horizons(rows: pd.DataFrame) -> str:
+def _horizons(rows: pd.DataFrame, language: languages.Language) -> str:
     """Lists crops and years ahead.
 
     Args:
         rows: Rows with the columns `crop` and `years_ahead`.
+        language: Language of the text.
 
     Returns:
         The list, or "none".
     """
     names = [
-        f"{row['crop']} at {row['years_ahead']} "
-        f"{'year' if row['years_ahead'] == 1 else 'years'}"
+        language.say(
+            "{crop} at {n} year"
+            if row["years_ahead"] == 1
+            else "{crop} at {n} years",
+            crop=language.name(row["crop"]),
+            n=row["years_ahead"],
+        )
         for _, row in rows.iterrows()
     ]
-    return ", ".join(names) or "none"
+    return ", ".join(names) or language.say("none")
 
 
-def _records(results: results_lib.Results) -> dict[str, str]:
+def _records(
+    results: results_lib.Results, language: languages.Language
+) -> dict[str, str]:
     """Counts the records before and after the cleaning.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         Texts by name.
@@ -271,11 +350,54 @@ def _records(results: results_lib.Results) -> dict[str, str]:
     counts = excluded.groupby(["reason", "crop"]).size()
     rows = [
         (
-            text.capitalize(),
+            language.name(text).capitalize(),
             *(counts.get((reason, crop), 0) for crop in settings.CROPS),
         )
         for reason, text in sections.REASONS.items()
     ]
+    crops = [language.name(crop).capitalize() for crop in settings.CROPS]
+
+    def count(value: int) -> str:
+        """Formats a count in the language of the text.
+
+        Args:
+            value: Count.
+
+        Returns:
+            The formatted count.
+        """
+        return formatting.count(value, language)
+
+    return {
+        "valid_records": count(valid.sum()),
+        "valid_coffee": count(valid[settings.COFFEE]),
+        "valid_cocoa": count(valid[settings.COCOA]),
+        "total_records": count(total),
+        "excluded_records": count(len(excluded)),
+        "excluded_pct": formatting.number(
+            100 * len(excluded) / total, 1, language
+        ),
+        "excluded_table": formatting.markdown_table(
+            (language.name("Reason"), *crops), rows
+        ),
+        "scale_cases": _scale_cases(excluded, language),
+        "above_maximum": str(
+            (excluded["reason"] == cleaning.ABOVE_MAXIMUM).sum()
+        ),
+        "outliers": str(len(results["outliers"])),
+    }
+
+
+def _scale_cases(excluded: pd.DataFrame, language: languages.Language) -> str:
+    """Lists the departments and years with yields multiplied by about 10.
+
+    Args:
+        excluded: Discarded records.
+        language: Language of the text.
+
+    Returns:
+        The list, or "none".
+    """
     errors = excluded[excluded["reason"] == cleaning.SCALE_ERROR]
     groups = (
         errors
@@ -285,33 +407,26 @@ def _records(results: results_lib.Results) -> dict[str, str]:
         .reset_index(name="n")
     )
     cases = [
-        f"{row['crop']}, department {row['department']}, {row['year']} "
-        f"({row['n']} records)"
+        language.say(
+            "{crop}, department {department}, {year} ({n} records)",
+            crop=language.name(row["crop"]),
+            department=row["department"],
+            year=row["year"],
+            n=row["n"],
+        )
         for _, row in groups.iterrows()
     ]
-    return {
-        "valid_records": f"{valid.sum():,}",
-        "valid_coffee": f"{valid[settings.COFFEE]:,}",
-        "valid_cocoa": f"{valid[settings.COCOA]:,}",
-        "total_records": f"{total:,}",
-        "excluded_records": f"{len(excluded):,}",
-        "excluded_pct": formatting.number(100 * len(excluded) / total, 1),
-        "excluded_table": formatting.markdown_table(
-            ("Reason", *(crop.capitalize() for crop in settings.CROPS)), rows
-        ),
-        "scale_cases": "; ".join(cases) or "none",
-        "above_maximum": str(
-            (excluded["reason"] == cleaning.ABOVE_MAXIMUM).sum()
-        ),
-        "outliers": str(len(results["outliers"])),
-    }
+    return "; ".join(cases) or language.say("none")
 
 
-def _federation(results: results_lib.Results) -> dict[str, str]:
+def _federation(
+    results: results_lib.Results, language: languages.Language
+) -> dict[str, str]:
     """Compares the coffee totals of the EVA and the Federation.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         Texts by name.
@@ -324,18 +439,21 @@ def _federation(results: results_lib.Results) -> dict[str, str]:
     before = ratio[ratio.index < _FIRST_MATCHING_YEAR]
     since = ratio[ratio.index >= _FIRST_MATCHING_YEAR]
     return {
-        "ratio_low_before": formatting.number(before.min()),
-        "ratio_high_before": formatting.number(before.max()),
-        "ratio_low_since": formatting.number(since.min()),
-        "ratio_high_since": formatting.number(since.max()),
+        "ratio_low_before": formatting.number(before.min(), language=language),
+        "ratio_high_before": formatting.number(before.max(), language=language),
+        "ratio_low_since": formatting.number(since.min(), language=language),
+        "ratio_high_since": formatting.number(since.max(), language=language),
     }
 
 
-def _audit(results: results_lib.Results) -> dict[str, str]:
+def _audit(
+    results: results_lib.Results, language: languages.Language
+) -> dict[str, str]:
     """Summarizes the repeated and adjusted yields.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         Texts by name.
@@ -344,35 +462,40 @@ def _audit(results: results_lib.Results) -> dict[str, str]:
     worst = audit.sort_values("pct_repeats_yield").iloc[-1]
     first_new = settings.LAST_YEAR_OLD_SERIES + 1
     texts = {
-        "repeats_worst": f"{worst['year']} in {worst['crop']}, with "
-        f"{formatting.number(worst['pct_repeats_yield'], 0)}%"
+        "repeats_worst": language.say(
+            "{year} in {crop}, with {pct}%",
+            year=worst["year"],
+            crop=language.name(worst["crop"]),
+            pct=formatting.number(worst["pct_repeats_yield"], 0, language),
+        )
     }
-    adjusted = []
     for crop in settings.CROPS:
         own = audit[audit["crop"] == crop].set_index("year")
         correlation = own["previous_year_correlation"]
         texts |= {
             f"repeats_{crop}": formatting.number(
-                own["pct_repeats_yield"].mean(), 0
+                own["pct_repeats_yield"].mean(), 0, language
             ),
             f"correlation_2019_{crop}": formatting.number(
-                correlation[first_new]
+                correlation[first_new], language=language
             ),
             f"correlation_{crop}": formatting.number(
-                correlation.drop(first_new).mean()
+                correlation.drop(first_new).mean(), language=language
             ),
         }
-        years = own.index[own["uniform_adjustment"]]
-        listed = ", ".join(str(year) for year in years) or "none"
-        adjusted.append(f"in {crop}, {listed}")
-    return texts | {"adjusted_years": "; ".join(adjusted)}
+    return texts | {
+        "adjusted_years": training.adjusted_years(results, language)
+    }
 
 
-def _models(metrics: pd.DataFrame) -> dict[str, str]:
+def _models(
+    metrics: pd.DataFrame, language: languages.Language
+) -> dict[str, str]:
     """Compares the ways to split the data.
 
     Args:
         metrics: Metrics table.
+        language: Language of the text.
 
     Returns:
         Texts by name.
@@ -380,12 +503,21 @@ def _models(metrics: pd.DataFrame) -> dict[str, str]:
     rows = formatting.select(metrics, model=model_specs.LGBM_CLIMATE)
     r2 = rows.set_index(["crop", "scheme"])["r2"]
     parts = [
-        f"in {crop}, {formatting.number(r2[crop, schemes.RANDOM_SPLIT])} with "
-        "the random split and "
-        f"{formatting.number(r2[crop, schemes.FUTURE_YEARS])} in future years"
+        language.say(
+            "in {crop}, {random} with the random split and {future} in future "
+            "years",
+            crop=language.name(crop),
+            random=formatting.number(
+                r2[crop, schemes.RANDOM_SPLIT], language=language
+            ),
+            future=formatting.number(
+                r2[crop, schemes.FUTURE_YEARS], language=language
+            ),
+        )
         for crop in settings.CROPS
     ]
+    pairs = rows[rows["scheme"] == schemes.RANDOM_SPLIT]["n"].sum()
     return {
-        "pairs": f"{rows[rows['scheme'] == schemes.RANDOM_SPLIT]['n'].sum():,}",
+        "pairs": formatting.count(pairs, language),
         "random_split": "; ".join(parts),
     }

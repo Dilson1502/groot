@@ -8,46 +8,70 @@ from src.services.experiments import horizons
 from src.services.publishing import forecast_rows
 from src.services.publishing.report import comparison
 from src.services.publishing.report import formatting
+from src.services.publishing.report import languages
 from src.services.publishing.report import results as results_lib
 
 
-def answer(results: results_lib.Results) -> str:
+def answer(
+    results: results_lib.Results,
+    language: languages.Language = languages.ENGLISH,
+) -> str:
     """Answers whether the next years can be forecast.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         One paragraph, without its title.
     """
-    phrases = []
+    phrases = [
+        language.say(
+            "Only as a range. Test: predict each year with the earlier ones "
+            "and give a range that should contain {nominal}% of the yields.",
+            nominal=ranges.NOMINAL_PCT,
+        )
+    ]
     for crop in settings.CROPS:
         test = forecast_rows.find_test(dict(results.tables), crop)
         everything, worst = test.everything, test.worst
         better = formatting.reading(everything) == "improves"
         phrases.append(
-            f"In {crop}, it contained "
-            f"{formatting.number(everything['coverage_pct'], 0)}% of the "
-            f"yields, and {formatting.number(worst['coverage_pct'], 0)}% in "
-            f"the worst year ({int(worst['year'])}); the central value "
-            f"{'improves' if better else 'does not provably improve'} on "
-            "repeating the previous year (change in R² "
-            f"{formatting.with_interval(everything)})."
+            language.say(
+                "In {crop}, it contained {coverage}% of the yields, and "
+                "{worst}% in the worst year ({year}); the central value "
+                "improves on repeating the previous year (change in R² "
+                "{change})."
+                if better
+                else "In {crop}, it contained {coverage}% of the yields, and "
+                "{worst}% in the worst year ({year}); the central value does "
+                "not provably improve on repeating the previous year (change "
+                "in R² {change}).",
+                crop=language.name(crop),
+                coverage=formatting.number(
+                    everything["coverage_pct"], 0, language
+                ),
+                worst=formatting.number(worst["coverage_pct"], 0, language),
+                year=int(worst["year"]),
+                change=formatting.with_interval(everything, language=language),
+            )
         )
-    return (
-        "Only as a range. Test: predict each year with the earlier ones and "
-        f"give a range that should contain {ranges.NOMINAL_PCT}% of the "
-        "yields. "
-        + " ".join(phrases)
-        + f" {reach(results)} {comparison.answer(results)}"
-    )
+    return " ".join((
+        *phrases,
+        reach(results, language),
+        comparison.answer(results, language),
+    ))
 
 
-def reach(results: results_lib.Results) -> str:
+def reach(
+    results: results_lib.Results,
+    language: languages.Language = languages.ENGLISH,
+) -> str:
     """Tells how many years ahead the forecast of each crop goes.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         A sentence.
@@ -57,14 +81,19 @@ def reach(results: results_lib.Results) -> str:
     parts = []
     for crop in settings.CROPS:
         own = shown[shown["crop"] == crop]
-        low, high = (
-            formatting.number(value, 0)
-            for value in (own["coverage_pct"].min(), own["coverage_pct"].max())
+        parts.append(
+            language.say(
+                "{n} in {crop} (between {low}% and {high}%)",
+                n=len(own),
+                crop=language.name(crop),
+                low=formatting.number(own["coverage_pct"].min(), 0, language),
+                high=formatting.number(own["coverage_pct"].max(), 0, language),
+            )
         )
-        parts.append(f"{len(own)} in {crop} (between {low}% and {high}%)")
-    return (
+    return language.say(
         "The years ahead that can be shown, with the share of yields that "
-        f"their ranges contained: {'; '.join(parts)}."
+        "their ranges contained: {parts}.",
+        parts="; ".join(parts),
     )
 
 
@@ -110,43 +139,62 @@ def render(results: results_lib.Results) -> str:
     ))
 
 
-def horizons_table(results: results_lib.Results) -> str:
+def horizons_table(
+    results: results_lib.Results,
+    language: languages.Language = languages.ENGLISH,
+) -> str:
     """Lists the test of each number of years ahead.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         Markdown table.
     """
+
+    def number(value: float, decimals: int = 2) -> str:
+        """Formats a number in the language of the table.
+
+        Args:
+            value: Number.
+            decimals: Digits after the decimal mark.
+
+        Returns:
+            The formatted number.
+        """
+        return formatting.number(value, decimals, language)
+
     return formatting.markdown_table(
-        (
-            "Crop",
-            "Years ahead",
-            "Tested years",
-            "% in wide range",
-            "Worst year",
-            "Mean width, t/ha",
-            "Pinball loss",
-            "Loss, last yield",
-            "Loss, country",
-            "Meets the rule",
-            "Shown",
+        map(
+            language.name,
+            (
+                "Crop",
+                "Years ahead",
+                "Tested years",
+                "% in wide range",
+                "Worst year",
+                "Mean width, t/ha",
+                "Pinball loss",
+                "Loss, last yield",
+                "Loss, country",
+                "Meets the rule",
+                "Shown",
+            ),
         ),
         [
             (
-                row["crop"],
+                language.name(row["crop"]),
                 row["years_ahead"],
                 row["tested_years"],
-                formatting.number(row["coverage_pct"], 0),
-                f"{formatting.number(row['worst_coverage_pct'], 0)} "
-                f"({row['worst_year']})",
-                formatting.number(row["mean_width"]),
-                formatting.number(row["pinball_loss"], 4),
-                formatting.number(row["pinball_last_yield"], 4),
-                formatting.number(row["pinball_national"], 4),
-                "yes" if row["meets_rule"] else "no",
-                "yes" if row["shown"] else "no",
+                number(row["coverage_pct"], 0),
+                f"{number(row['worst_coverage_pct'], 0)} ({row['worst_year']})",
+                number(row["mean_width"]),
+                number(row["pinball_loss"], 4),
+                number(row["pinball_last_yield"], 4),
+                number(row["pinball_national"], 4),
+                language.name("yes" if row["meets_rule"] else "no"),
+                language.name("yes" if row["shown"] else "no"),
             )
             for _, row in results["horizon_validation"].iterrows()
         ],

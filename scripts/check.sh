@@ -101,6 +101,7 @@ main() {
     fix
   fi
   check "language" python scripts/check_language.py
+  check "article" python scripts/check_article.py
   check "Python format" ruff format --check .
   check "Python style" ruff check .
   check "Python docstrings" \
@@ -128,7 +129,11 @@ main() {
   check "tests: database" in_folder database pytest -q tests
   check "tests: frontend" in_folder frontend node --test tests/app.test.mjs
 
-  report
+  local status=0
+  report || status=1
+  # Only a notice: the change may not alter what the article says.
+  python scripts/check_article.py pending || status=1
+  return "${status}"
 }
 
 main "$@"

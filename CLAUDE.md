@@ -7,7 +7,7 @@ Pipeline, API and page about municipal coffee and cocoa yields. Read
 ## Data flow
 
 `data` (downloads → cleaning → models → `docs/results/`, `docs/RESULTS.md` and
-`docs/RESEARCH.md`) → Postgres → `backend` (FastAPI) → `frontend` (static page).
+`docs/RESEARCH.md`, also in Spanish) → Postgres → `backend` (FastAPI) → `frontend` (static page).
 `database` has the migrations that define the tables. The four parts share no
 files: only the database schema and the API.
 
@@ -38,8 +38,11 @@ minutes, so run it in the background and read `data/logs/pipeline.log`.
 1. **Everything is in English:** code, comments, documents, file names, columns,
    values and report. Spanish is only allowed for the names that the sources
    use, in `data/src/clients/sources` and `data/src/io/readers`, and for the
-   Spanish texts of the page, in `frontend/src/i18n/es.js`. The page is in both
-   languages: every text goes in `es.js` and in `en.js`.
+   Spanish texts of the page and of the research article. The page is in both
+   languages: every text goes in `es.js` and in `en.js`, in
+   `frontend/src/i18n`. So is the article: `docs/RESEARCH.es.md` comes from
+   `research.es.md` and `spanish.py`, in
+   `data/src/services/publishing/report`.
 2. **Google style guides**, 80 columns. The tools decide the format; do not
    disable a rule to pass a check.
 3. **Every function has types and documentation**, private ones too.
@@ -84,6 +87,8 @@ Each one has a skill in `.claude/skills` with the steps:
 - `add-data-source`: add an external dataset, from the download to the models.
 - `add-experiment`: add a model, a comparison or a result table.
 - `change-served-data`: take a new value from the pipeline to the page.
+- `update-article`: bring the research article up to date, in both languages.
+  The checks list the sections whose code changed.
 - `monthly-update`: refresh the data and review what changed.
 
 Two agents in `.claude/agents` review without editing: `style-reviewer` (rules
@@ -93,6 +98,6 @@ the report and the page support what they say).
 ## Git
 
 Small commits with an imperative subject in English. Commit `docs/results/`,
-`docs/RESULTS.md` and `docs/RESEARCH.md` together with the change that altered
-them. Never push or publish unless asked.
+`docs/RESULTS.md`, `docs/RESEARCH.md` and `docs/RESEARCH.es.md` together with
+the change that altered them. Never push or publish unless asked.
 A tag `v*` deploys to production: never create one unless asked.

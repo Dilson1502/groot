@@ -10,6 +10,7 @@ from src.modeling.evaluation import schemes
 from src.services.experiments import base
 from src.services.experiments import model_specs
 from src.services.publishing.report import formatting
+from src.services.publishing.report import languages
 from src.services.publishing.report import results as results_lib
 from src.transforms.location import relative_yield
 
@@ -178,11 +179,14 @@ def _metrics(metrics: pd.DataFrame, scheme: str) -> str:
     )
 
 
-def placebo(table: pd.DataFrame) -> str:
+def placebo(
+    table: pd.DataFrame, language: languages.Language = languages.ENGLISH
+) -> str:
     """Compares the real climate with the climate of shuffled years.
 
     Args:
         table: Placebo table. The row without seed has the real climate.
+        language: Language of the text.
 
     Returns:
         One paragraph.
@@ -192,19 +196,23 @@ def placebo(table: pd.DataFrame) -> str:
         own = table[table["crop"] == crop]
         actual = own.loc[own["seed"].isna(), "r2"].iloc[0]
         chance = own.loc[own["seed"].notna(), "r2"]
-        median, low, high = (
-            formatting.number(value, 3)
-            for value in (chance.median(), chance.min(), chance.max())
-        )
         phrases.append(
-            f"{crop}, R² {formatting.number(actual, 3)} with the real climate "
-            f"and a median of {median} ({low} to {high}) with shuffled years; "
-            f"the real one beats {int((chance < actual).sum())} of "
-            f"{len(chance)}"
+            language.say(
+                "{crop}, R² {actual} with the real climate and a median of "
+                "{median} ({low} to {high}) with shuffled years; the real one "
+                "beats {beaten} of {total}",
+                crop=language.name(crop),
+                actual=formatting.number(actual, 3, language),
+                median=formatting.number(chance.median(), 3, language),
+                low=formatting.number(chance.min(), 3, language),
+                high=formatting.number(chance.max(), 3, language),
+                beaten=int((chance < actual).sum()),
+                total=len(chance),
+            )
         )
-    return (
-        "**Placebo.** Same model with the climate of other years: "
-        f"{'; '.join(phrases)}."
+    return language.say(
+        "**Placebo.** Same model with the climate of other years: {parts}.",
+        parts="; ".join(phrases),
     )
 
 
