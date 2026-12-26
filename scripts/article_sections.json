@@ -10,7 +10,7 @@
     "paths": [
       "data/src/services/publishing/report/writer.py"
     ],
-    "reviewed": "bf3fd777ae24feba",
+    "reviewed": "42f122ccbca5f9a6",
     "translated": "021347ccaeabcccd"
   },
   "Main findings": {
@@ -33,7 +33,7 @@
       "data/src/clients/sources",
       "data/src/io/raw_files.py"
     ],
-    "reviewed": "e5d39be7f598e33f",
+    "reviewed": "3cc49f0816795b5e",
     "translated": "2658f55878282b33"
   },
   "3. How the data were obtained": {
@@ -42,7 +42,7 @@
       "data/src/clients",
       "data/src/services/ingestion.py"
     ],
-    "reviewed": "e986485d7b55c517",
+    "reviewed": "8ba18478e346ea57",
     "translated": "137917cbd4295808"
   },
   "4. Cleaning and quality of the yields": {
@@ -53,7 +53,7 @@
       "data/src/io/readers",
       "data/src/services/preparation.py"
     ],
-    "reviewed": "5d4ab8c5921e74a9",
+    "reviewed": "803cba2a1b22b6b3",
     "translated": "5f77891054f3be4e"
   },
   "5. From the data to the variables": {
@@ -62,7 +62,7 @@
       "data/src/transforms/climate",
       "data/src/transforms/features"
     ],
-    "reviewed": "a9467716bd49ea6e",
+    "reviewed": "a2062d1ca7007e78",
     "translated": "ab6192d18b73e946"
   },
   "6. Algorithms": {
@@ -71,7 +71,7 @@
       "data/src/modeling/models",
       "data/src/services/experiments"
     ],
-    "reviewed": "a2e6c7551dc00ffe",
+    "reviewed": "349326740cda7f4c",
     "translated": "95412503e57effb3"
   },
   "7. How it was tested": {
@@ -80,7 +80,7 @@
       "data/src/modeling/evaluation",
       "data/src/services/experiments"
     ],
-    "reviewed": "b4519f7ef8ae11d3",
+    "reviewed": "a9631e58d2bb783d",
     "translated": "b987a2f0a6d8dfc4"
   },
   "8. Results": {
@@ -90,7 +90,7 @@
       "data/src/services/experiments",
       "data/src/services/publishing/forecast_rows.py"
     ],
-    "reviewed": "e51d23e580625d1e",
+    "reviewed": "256d76012ddac35b",
     "translated": "7bc7ad63c182fc3f"
   },
   "9. Choices made after seeing results": {
@@ -109,7 +109,7 @@
       "frontend/src",
       ".github/workflows/ci.yml"
     ],
-    "reviewed": "cf204fe55bebfcc7",
+    "reviewed": "a5fef595842b908f",
     "translated": "512c2640156054ba"
   },
   "11. What each organization can take from this": {
@@ -143,7 +143,7 @@
       "README.md",
       "docker-compose.yml"
     ],
-    "reviewed": "560a0e00395c7e9d",
+    "reviewed": "61459e1f216ae4f4",
     "translated": "7268e69b1b848361"
   },
   "Appendix: training in detail": {
@@ -155,7 +155,7 @@
       "data/src/transforms/climate",
       "data/src/transforms/features"
     ],
-    "reviewed": "402fc4aca4dd9dca",
+    "reviewed": "ea6d2d3fdf070de4",
     "translated": "1242fb563aa572ee"
   },
   "Terms": {
