@@ -112,7 +112,10 @@ class Pipeline:
                 publishing,
             ),
             stages.Stage(
-                "report", (self._paths.report,), self._write_report, publishing
+                "report",
+                report_writer.outputs(self._paths),
+                self._write_report,
+                publishing,
             ),
         ]
 
@@ -147,7 +150,7 @@ class Pipeline:
         )
 
     def _write_report(self) -> None:
-        """Writes the report."""
+        """Writes the report and the document of the research."""
         report_writer.write(self._paths, self._tables())
 
     def _tables(self) -> dict[str, pd.DataFrame]:

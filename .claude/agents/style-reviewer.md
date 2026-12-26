@@ -24,7 +24,7 @@ types, missing documentation and Spanish words. Look for what it cannot see:
 6. **Constants** without an explanation, and paths outside `settings.py`.
 7. **Tests** that would pass if the code were wrong.
 8. **Documents** that the change leaves out of date: `README.md`,
-   `DECISIONS.md`, `CLAUDE.md` and the skills.
+   `docs/DECISIONS.md`, `CLAUDE.md` and the skills.
 
 Report each finding with its file and line, the rule and a concrete fix, the
 most important first. Do not report preferences that the rules do not cover. If

@@ -3,8 +3,9 @@
 Reproducible project that studies the municipal yield of coffee and cocoa with
 open data: how much climate adds, which other data help, whether location helps
 to choose where to sow, and between which limits the next years may fall. The
-answers are in [RESULTS.md](RESULTS.md) and the choices made, in
-[DECISIONS.md](DECISIONS.md).
+answers are in [RESULTS.md](docs/RESULTS.md); the whole process, from the
+sources to the tests, in [RESEARCH.md](docs/RESEARCH.md), and the choices made,
+in [DECISIONS.md](docs/DECISIONS.md).
 
 ## Usage
 
@@ -66,7 +67,9 @@ With `REFRESH=1` the pipeline does the following, without code changes:
 3. If any data changed, repeats the cleaning and the audit, trains the models
    again and rebuilds the tables. If nothing changed, skips the analysis and
    only updates the dates.
-4. Loads the processed data into Postgres and rewrites `RESULTS.md`.
+4. Loads the processed data into Postgres and rewrites `docs/RESULTS.md` and
+   `docs/RESEARCH.md`. The text of the second one is in
+   `data/src/services/publishing/report/research.md`.
 
 The EVA are published once a year, so in most months only the national data
 change and the results are equal or very similar. Models are trained on every
@@ -81,8 +84,8 @@ models or manual steps.
 | `database/` | Migrations (Alembic) that define the tables of Postgres |
 | `backend/` | API (FastAPI) that reads Postgres and assesses a site |
 | `frontend/` | Static site (HTML, CSS and JavaScript, no build step), served by nginx |
-| `results/` | Delivered tables, CSV and Parquet |
-| `tools/` | Checks of style, types, language, results and whole app, and the load of production |
+| `docs/` | Results, research and decisions, and the delivered tables in `docs/results/` |
+| `scripts/` | Checks of style, types, language, results and whole app, and the load of production |
 | `.github/` | Continuous integration and deployment |
 | `.claude/` | Skills and agents that help Claude Code to contribute |
 
@@ -103,8 +106,8 @@ responsibility:
 `frontend/src` has `clients` (backend), `components` (views, charts and map),
 `services` (logic without DOM), `i18n` (every text of the page,
 in Spanish and English), `styles` and `fonts` (Bricolage Grotesque and Figtree,
-served by the page itself, with their licenses). The page starts in Spanish; add `?lang=en`
-to the address to share it in English.
+served by the page itself, with their licenses). The page starts in Spanish; add
+`?lang=en` to the address to share it in English.
 
 To add a source, write a class with `tasks()` and list it in
 `clients/sources/catalog.py`. To add a model, implement `fit` and `predict`. To
@@ -131,7 +134,7 @@ To see whether a change altered the delivered tables, compared with the last
 commit:
 
 ```sh
-docker compose run --rm --entrypoint python checks tools/compare_results.py
+docker compose run --rm --entrypoint python checks scripts/compare_results.py
 ```
 
 The tests that need the database are skipped there. They run with:
@@ -153,7 +156,7 @@ temporary database and invented data. It needs Bash and does not touch your
 data:
 
 ```sh
-bash tools/test_app.sh
+bash scripts/test_app.sh
 ```
 
 GitHub Actions runs `checks` and `test_app.sh` on every pull request and every

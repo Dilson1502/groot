@@ -14,7 +14,7 @@ from src.services.publishing.report import results as results_lib
 from src.transforms.location import relative_yield
 
 _MIN_OUTLIERS = 10
-_REASONS: Mapping[str, str] = types.MappingProxyType({
+REASONS: Mapping[str, str] = types.MappingProxyType({
     "no_harvest": "no harvested area",
     "no_production": "no production",
     "scale_error": "department and year with yields multiplied by ~10",
@@ -53,7 +53,7 @@ def data_quality(results: results_lib.Results) -> str:
     ]
     counts = (
         excluded
-        .assign(reason=excluded["reason"].map(_REASONS))
+        .assign(reason=excluded["reason"].map(REASONS))
         .groupby(["crop", "reason"])
         .size()
         .reset_index(name="n")
@@ -145,7 +145,7 @@ def climate(results: results_lib.Results) -> str:
         "municipalities in the same year. Climate can then help it to "
         "recognize whether the year was good or bad for the country, "
         "which is unknown when predicting a future year.",
-        _placebo(results["placebo"]),
+        placebo(results["placebo"]),
         _panel(results["panel_fixed_effects"]),
         _sensitivity(results["hyperparameter_sensitivity"]),
         _random_split(results["metrics"]),
@@ -178,18 +178,18 @@ def _metrics(metrics: pd.DataFrame, scheme: str) -> str:
     )
 
 
-def _placebo(placebo: pd.DataFrame) -> str:
+def placebo(table: pd.DataFrame) -> str:
     """Compares the real climate with the climate of shuffled years.
 
     Args:
-        placebo: Placebo table. The row without seed has the real climate.
+        table: Placebo table. The row without seed has the real climate.
 
     Returns:
         One paragraph.
     """
     phrases = []
     for crop in settings.CROPS:
-        own = placebo[placebo["crop"] == crop]
+        own = table[table["crop"] == crop]
         actual = own.loc[own["seed"].isna(), "r2"].iloc[0]
         chance = own.loc[own["seed"].notna(), "r2"]
         median, low, high = (

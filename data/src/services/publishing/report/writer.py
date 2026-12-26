@@ -1,7 +1,8 @@
-"""Writes RESULTS.md. Every figure and conclusion comes from the tables."""
+"""Writes RESULTS.md and RESEARCH.md, with the figures of the tables."""
 
 from collections.abc import Mapping
 import json
+import pathlib
 
 import pandas as pd
 
@@ -9,8 +10,10 @@ from src.config import settings
 from src.io import raw_files
 from src.services.publishing.report import answers
 from src.services.publishing.report import forecast
+from src.services.publishing.report import research
 from src.services.publishing.report import results as results_lib
 from src.services.publishing.report import sections
+from src.services.publishing.report import training
 
 _SECTIONS = (
     answers.render,
@@ -24,31 +27,46 @@ _SECTIONS = (
 )
 
 
-def render(paths: settings.Paths, tables: Mapping[str, pd.DataFrame]) -> str:
-    """Builds the report, with the sources that failed in the last download.
+def outputs(paths: settings.Paths) -> tuple[pathlib.Path, pathlib.Path]:
+    """Lists the documents.
+
+    Args:
+        paths: Project folders.
+
+    Returns:
+        The report of the results and the document of the research.
+    """
+    return paths.report, paths.research
+
+
+def render(
+    paths: settings.Paths, tables: Mapping[str, pd.DataFrame]
+) -> tuple[str, str]:
+    """Builds the documents, with the sources that failed to download.
 
     Args:
         paths: Project folders.
         tables: Delivered tables, by name.
 
     Returns:
-        Markdown text.
+        Markdown text of each one of `outputs`.
     """
     unavailable, stale = (
         tuple(json.loads((paths.raw / name).read_text(encoding="utf-8")))
         for name in (raw_files.UNAVAILABLE_SOURCES, raw_files.STALE_FILES)
     )
     results = results_lib.Results(tables, unavailable, stale)
-    return "\n\n".join(section(results) for section in _SECTIONS) + "\n"
+    report = "\n\n".join(section(results) for section in _SECTIONS) + "\n"
+    samples = training.read_samples(paths.results)
+    return report, research.render(results, samples)
 
 
 def write(paths: settings.Paths, tables: Mapping[str, pd.DataFrame]) -> None:
-    """Writes the report.
+    """Writes the documents.
 
     Args:
         paths: Project folders.
         tables: Delivered tables, by name.
     """
-    paths.report.write_text(
-        render(paths, tables), encoding="utf-8", newline="\n"
-    )
+    for path, text in zip(outputs(paths), render(paths, tables), strict=True):
+        path.write_text(text, encoding="utf-8", newline="\n")

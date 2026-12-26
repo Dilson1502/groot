@@ -8,7 +8,7 @@ from src.services.publishing.report import formatting
 from src.services.publishing.report import results as results_lib
 
 
-def _shown(results: results_lib.Results, name: str) -> pd.DataFrame:
+def shown(results: results_lib.Results, name: str) -> pd.DataFrame:
     """Keeps the years ahead that the app shows.
 
     Args:
@@ -124,7 +124,7 @@ def _validation(results: results_lib.Results) -> str:
                 formatting.with_interval(row, "change", "change_", 1),
                 "yes" if row["favorite_supported"] else "no",
             )
-            for _, row in _shown(results, "comparison_validation").iterrows()
+            for _, row in shown(results, "comparison_validation").iterrows()
         ],
     )
 
@@ -158,7 +158,7 @@ def _limits(results: results_lib.Results) -> str:
                 formatting.with_interval(row, "ceiling", "ceiling_", 1),
                 "yes" if row["ceiling_supported"] else "no",
             )
-            for _, row in _shown(results, "comparison_validation").iterrows()
+            for _, row in shown(results, "comparison_validation").iterrows()
         ],
     )
 
@@ -173,7 +173,7 @@ def _odds(results: results_lib.Results) -> str:
         Markdown table.
     """
     table = formatting.select(
-        _shown(results, "comparison_odds"), figures=comparisons.OWN_FIGURES
+        shown(results, "comparison_odds"), figures=comparisons.OWN_FIGURES
     )
     return formatting.markdown_table(
         (

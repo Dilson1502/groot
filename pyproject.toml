@@ -28,7 +28,7 @@ select = [
     "W",
 ]
 ignore = [
-    "D107", # Not needed: `tools/check_docstrings.py` is stricter.
+    "D107", # Not needed: `scripts/check_docstrings.py` is stricter.
     "PLR0913",
     "PLR0917",
     "PLR2004",

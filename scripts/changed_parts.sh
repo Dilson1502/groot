@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Tells which parts of the app changed since a commit, to deploy only those.
-#   tools/changed_parts.sh COMMIT
+#   scripts/changed_parts.sh COMMIT
 
 set -euo pipefail
 

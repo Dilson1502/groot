@@ -16,6 +16,8 @@ from src.config import settings
 from src.io import raw_files
 from src.io.readers import result_tables
 from src.io.schemas import result_files
+from src.modeling.evaluation import schemes
+from src.services.publishing.report import training
 from src.services.publishing.report import writer
 
 _PATHS = settings.default_paths()
@@ -286,9 +288,19 @@ def test_the_forecast_uses_the_method_with_the_lowest_loss() -> None:
     ),
     reason="the sources have not been downloaded",
 )
-def test_the_report_matches_the_tables() -> None:
-    text = _PATHS.report.read_text(encoding="utf-8")
-    assert text == writer.render(_PATHS, result_tables.read_all(_PATHS.results))
+def test_the_documents_match_the_tables() -> None:
+    texts = [p.read_text(encoding="utf-8") for p in writer.outputs(_PATHS)]
+    tables = result_tables.read_all(_PATHS.results)
+    assert texts == list(writer.render(_PATHS, tables))
+
+
+def test_the_research_document_counts_every_record() -> None:
+    _, path = writer.outputs(_PATHS)
+    text = path.read_text(encoding="utf-8")
+    assert "nan" not in text.split()
+    excluded = len(_read("excluded_records.csv"))
+    total = excluded + _read("national_series.csv")["municipalities"].sum()
+    assert f"{total:,} records were read and {excluded:,} were" in text
 
 
 def test_the_report_has_the_figures_of_the_tables() -> None:
@@ -351,3 +363,12 @@ def test_the_database_matches_the_tables() -> None:
         assert coverage == pytest.approx(
             shown["coverage_pct"].tolist(), abs=0.06
         )
+
+
+def test_the_research_document_uses_every_row_of_the_models() -> None:
+    samples = training.read_samples(_PATHS.results)
+    tested = pd.read_csv(_PATHS.results / "metrics.csv")
+    tested = tested[tested["scheme"] == schemes.RANDOM_SPLIT]
+    counts = tested.groupby("crop")["n"].first()
+    assert not samples.duplicated().any()
+    assert samples.groupby("crop").size().to_dict() == counts.to_dict()

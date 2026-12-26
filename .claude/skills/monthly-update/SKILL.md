@@ -20,16 +20,17 @@ description: Refresh the open data, repeat the analysis if they changed and revi
 4. Compare the tables with the last commit:
 
    ```sh
-   docker compose run --rm --entrypoint python checks tools/compare_results.py
+   docker compose run --rm --entrypoint python checks scripts/compare_results.py
    ```
 
-5. Read the first section of `RESULTS.md` with `git diff RESULTS.md`. Look for
-   conclusions that changed, a new final year, and new outliers or uniform
-   adjustments. The `results-auditor` agent can do this review.
+5. Read the first section of `docs/RESULTS.md` with `git diff docs/RESULTS.md`.
+   Look for conclusions that changed, a new final year, and new outliers or
+   uniform adjustments. The `results-auditor` agent can do this review.
 6. Run the tests that need the database and open the page, as in the `check`
    skill.
 7. Report the final year, the sources that failed and the conclusions that
-   changed. Commit `results/` and `RESULTS.md` only if asked.
+   changed. Commit `docs/results/`, `docs/RESULTS.md` and
+   `docs/RESEARCH.md` only if asked.
 
 If a source changed its format, fix its reader or its class in
 `clients/sources`. Do not edit the downloaded files.

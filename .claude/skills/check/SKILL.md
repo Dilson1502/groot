@@ -23,7 +23,7 @@ description: Verify a change in this repository before a commit. Use after editi
 
    ```sh
    docker compose run --rm --build data
-   docker compose run --rm --entrypoint python checks tools/compare_results.py
+   docker compose run --rm --entrypoint python checks scripts/compare_results.py
    ```
 
    A refactor must leave every table equal. If a change of method altered them,

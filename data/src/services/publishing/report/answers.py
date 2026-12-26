@@ -21,10 +21,10 @@ def render(results: results_lib.Results) -> str:
     """
     return "\n\n".join((
         "# Coffee and cocoa yields in Colombia: results",
-        "1. **How much does climate add?** " + _climate(results),
-        "2. **Which other data help?** " + _other_data(results),
+        "1. **How much does climate add?** " + climate_answer(results),
+        "2. **Which other data help?** " + other_data_answer(results),
         "3. **Does location help to choose where to sow?** "
-        + _location(results),
+        + location_answer(results),
         "4. **Can the next years be forecast?** " + forecast.answer(results),
         "R² measures how much of the yield differences is predicted: 1 is "
         "perfect and 0 is the same as always predicting the mean. 95% CI "
@@ -33,7 +33,7 @@ def render(results: results_lib.Results) -> str:
     ))
 
 
-def _climate(results: results_lib.Results) -> str:
+def climate_answer(results: results_lib.Results) -> str:
     """Answers question 1.
 
     Args:
@@ -64,7 +64,7 @@ def _climate(results: results_lib.Results) -> str:
     )
 
 
-def _other_data(results: results_lib.Results) -> str:
+def other_data_answer(results: results_lib.Results) -> str:
     """Answers question 2.
 
     Args:
@@ -77,7 +77,7 @@ def _other_data(results: results_lib.Results) -> str:
     without = formatting.number(row["r2_without"])
     with_block = formatting.number(row["r2_with"])
     return (
-        f"{_helpful_blocks(results)} In coffee, correcting the previous year's "
+        f"{helpful_blocks(results)} In coffee, correcting the previous year's "
         "value with the national production published by the Federation "
         f"changes R² from {without} to {with_block}: "
         f"{formatting.with_interval(row)}. It corrects the level of the "
@@ -112,7 +112,7 @@ def _federation_in_models(results: results_lib.Results) -> str:
     return f"{opening}: {'; '.join(parts)}."
 
 
-def _helpful_blocks(results: results_lib.Results) -> str:
+def helpful_blocks(results: results_lib.Results) -> str:
     """Lists the blocks whose interval is above zero with both models.
 
     Args:
@@ -134,7 +134,7 @@ def _helpful_blocks(results: results_lib.Results) -> str:
     )
 
 
-def _location(results: results_lib.Results) -> str:
+def location_answer(results: results_lib.Results) -> str:
     """Answers question 3.
 
     Args:
