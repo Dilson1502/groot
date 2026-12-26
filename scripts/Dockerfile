@@ -13,16 +13,16 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY data/requirements.txt /requirements/data.txt
 COPY backend/requirements.txt /requirements/backend.txt
 COPY database/requirements.txt /requirements/database.txt
-COPY tools/requirements.txt /requirements/tools.txt
+COPY scripts/requirements.txt /requirements/scripts.txt
 RUN pip install --no-cache-dir \
     -r /requirements/data.txt \
     -r /requirements/backend.txt \
     -r /requirements/database.txt \
-    -r /requirements/tools.txt
+    -r /requirements/scripts.txt
 COPY --from=node /node/node_modules /repo/frontend/node_modules
 ENV PYTHONUTF8=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     RUFF_NO_CACHE=true \
     PYTEST_ADDOPTS="-p no:cacheprovider"
 WORKDIR /repo
-ENTRYPOINT ["bash", "tools/check.sh"]
+ENTRYPOINT ["bash", "scripts/check.sh"]

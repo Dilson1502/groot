@@ -14,7 +14,7 @@ taken.
   coffee, Cundinamarca 2008.
 - **Possible errors by a factor of 5.** In 2020, several coffee municipalities
   have about a fifth of their usual yield. It cannot be proved to be an error:
-  they are kept and listed in `results/outliers.csv`.
+  they are kept and listed in `docs/results/outliers.csv`.
 - **Uniform adjustment.** A year is flagged when at least 30% of the
   municipalities change by the same factor (±1%) and that factor is not 1. When
   it is 1, they are copies and are counted apart.
@@ -154,10 +154,10 @@ owner asked for it because the plots last several years.
   pipeline created before the migrations existed, so no data are lost.
 - **Postgres holds what the app needs:** municipalities, rainfall, yields,
   suitability, forecasts, validation results and sources. The predictions of
-  every model in past years (more than 700,000 rows) stay only in `results/`,
-  because no query of the app uses them. The forecast of the next year is
-  computed by the pipeline and stored: it only changes when the data change, so
-  the backend has no model.
+  every model in past years (more than 700,000 rows) stay only in
+  `docs/results/`, because no query of the app uses them. The forecast of the
+  next year is computed by the pipeline and stored: it only changes when the
+  data change, so the backend has no model.
 - **Full replacement in one transaction.** The dataset is small (about 41,000
   rows) and a new version of the EVA may correct any year, so every load replaces
   all the rows. Readers see the old data or the new, never a mix, and a

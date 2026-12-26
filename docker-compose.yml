@@ -55,9 +55,7 @@ services:
     volumes:
       - ./data/storage:/app/storage
       - ./data/logs:/app/logs
-      - ./results:/delivery/results
-      - ./RESULTS.md:/delivery/RESULTS.md
-      - ./RESEARCH.md:/delivery/RESEARCH.md
+      - ./docs:/delivery
 
   # API over the processed data. The page reaches it through the frontend; its
   # own port is to try it out.
@@ -103,7 +101,7 @@ services:
       PRODUCTION_DATABASE_URL: "${PRODUCTION_DATABASE_URL:-}"
       PRODUCTION_SSLMODE: "${PRODUCTION_SSLMODE:-require}"
     volumes:
-      - ./tools/load_production.sh:/load_production.sh:ro
+      - ./scripts/load_production.sh:/load_production.sh:ro
     entrypoint: ["bash", "/load_production.sh"]
 
   # Style, types, language and tests of the repository. Only runs on request:
@@ -112,7 +110,7 @@ services:
     profiles: [checks]
     build:
       context: .
-      dockerfile: tools/Dockerfile
+      dockerfile: scripts/Dockerfile
     volumes:
       - .:/repo
       # Keeps the packages of the image instead of the ones of the host.

@@ -35,7 +35,7 @@ def outputs(paths: settings.Paths) -> tuple[pathlib.Path, pathlib.Path]:
     Returns:
         The report of the results and the document of the research.
     """
-    return paths.report, paths.delivery / "RESEARCH.md"
+    return paths.report, paths.research
 
 
 def render(

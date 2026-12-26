@@ -2,12 +2,12 @@
 
 Pipeline, API and page about municipal coffee and cocoa yields. Read
 [README.md](README.md) for the usage and the structure, and
-[DECISIONS.md](DECISIONS.md) before changing a method, a rule or a limit.
+[DECISIONS.md](docs/DECISIONS.md) before changing a method, a rule or a limit.
 
 ## Data flow
 
-`data` (downloads → cleaning → models → `results/`, `RESULTS.md` and
-`RESEARCH.md`) → Postgres → `backend` (FastAPI) → `frontend` (static page).
+`data` (downloads → cleaning → models → `docs/results/`, `docs/RESULTS.md` and
+`docs/RESEARCH.md`) → Postgres → `backend` (FastAPI) → `frontend` (static page).
 `database` has the migrations that define the tables. The four parts share no
 files: only the database schema and the API.
 
@@ -19,13 +19,13 @@ Everything runs in Docker. Nothing needs to be installed.
 |---|---|
 | Check everything before a commit | `docker compose run --rm checks` |
 | Fix the format, then check | `docker compose run --rm checks fix` |
-| Test the images and the whole app | `bash tools/test_app.sh` |
+| Test the images and the whole app | `bash scripts/test_app.sh` |
 | Copy the local data to production | `docker compose run --rm production-load` |
 | Start everything | `docker compose up --build` |
 | Run only the pipeline | `docker compose run --rm --build data` |
 | Apply the pending migrations | `docker compose run --rm --build migrations` |
 | Restart the app after a change | `docker compose up -d --build --no-deps backend frontend` |
-| Compare the tables with the last commit | `docker compose run --rm --entrypoint python checks tools/compare_results.py` |
+| Compare the tables with the last commit | `docker compose run --rm --entrypoint python checks scripts/compare_results.py` |
 
 The analysis takes about 20 minutes. It is repeated when the data change or when
 any `.py` file that can affect the results changes, comments included. Run it in
@@ -65,7 +65,7 @@ the background and read `data/logs/pipeline.log`.
 9. **Results are honest.** A contribution counts only when its interval does not
    include zero. Null results are valid. Do not tune a model, a threshold or a
    rule after seeing test results; if it is unavoidable, say so in
-   `DECISIONS.md`.
+   `docs/DECISIONS.md`.
 10. **Reproducible.** Fixed seeds, pinned versions, no notebooks, no manual steps
     and no stored models. A new month or year must not need code changes.
 11. **The page** has no framework, no build step and no external requests. It
@@ -90,7 +90,7 @@ the report and the page support what they say).
 
 ## Git
 
-Small commits with an imperative subject in English. Commit `results/`,
-`RESULTS.md` and `RESEARCH.md` together with the change that altered them. Never
-push or publish unless asked.
+Small commits with an imperative subject in English. Commit `docs/results/`,
+`docs/RESULTS.md` and `docs/RESEARCH.md` together with the change that altered
+them. Never push or publish unless asked.
 A tag `v*` deploys to production: never create one unless asked.

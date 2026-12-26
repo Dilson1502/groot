@@ -1,4 +1,4 @@
--- One invented municipality, so that tools/test_app.sh can start the app
+-- One invented municipality, so that scripts/test_app.sh can start the app
 -- without the pipeline.
 INSERT INTO serving.municipalities
 VALUES ('05001', 'Sample', 'Sample', 6.2, -75.5, 1500, 0.2);

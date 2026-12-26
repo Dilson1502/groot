@@ -3,7 +3,7 @@
 # Builds every image and checks that the parts work together, with a temporary
 # database and invented data. It has its own compose project and ports, so it
 # does not touch the app or the data of docker compose up.
-#   bash tools/test_app.sh
+#   bash scripts/test_app.sh
 
 set -euo pipefail
 
@@ -89,7 +89,7 @@ main() {
   "${COMPOSE[@]}" run --rm --no-deps migrations pytest -q tests
 
   echo "Tests that need the database"
-  run_sql yields <tools/sample_data.sql
+  run_sql yields <scripts/sample_data.sql
   "${COMPOSE[@]}" run --rm --no-deps data pytest -q tests/test_database.py
   # The other test of this file needs the real data.
   "${COMPOSE[@]}" run --rm --no-deps backend \

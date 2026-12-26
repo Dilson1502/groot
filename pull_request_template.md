@@ -2,7 +2,7 @@
 Write everything in English. The title is a short imperative subject, such as
 "Add the soil source". Keep one goal per pull request, in small commits.
 Delete the sections marked "only if" that do not apply.
-The rules are explained in CLAUDE.md, and past choices in DECISIONS.md.
+The rules are explained in CLAUDE.md, and past choices in docs/DECISIONS.md.
 -->
 
 ## What changes and why
@@ -23,17 +23,17 @@ The rules are explained in CLAUDE.md, and past choices in DECISIONS.md.
 - [ ] Each layer keeps its one job, and imports only go down the layers.
 - [ ] New behavior has tests that would fail if the code were wrong.
 - [ ] The documents and skills that the change affects are up to date.
-- [ ] New choices of method, rule or limit are in `DECISIONS.md`.
+- [ ] New choices of method, rule or limit are in `docs/DECISIONS.md`.
 - [ ] No secrets, and no coordinates in the logs.
 
 ## Only if the pipeline or the results change
 
 - [ ] The pipeline ran again after the last change that can affect results.
-- [ ] `tools/compare_results.py` was run against `main`.
-- [ ] `results/`, `RESULTS.md` and `RESEARCH.md` are in the same commit as their cause.
+- [ ] `scripts/compare_results.py` was run against `main`.
+- [ ] `docs/results/`, `docs/RESULTS.md` and `docs/RESEARCH.md` are in the same commit as their cause.
 - [ ] No figure in the report or the page was written by hand.
 - [ ] Effects are only claimed when their interval does not include zero.
-- [ ] Nothing was tuned after seeing test results, or `DECISIONS.md` says so.
+- [ ] Nothing was tuned after seeing test results, or `docs/DECISIONS.md` says so.
 - [ ] Seeds and versions are fixed, and there are no manual steps.
 
 <!-- Say which figures and conclusions changed. A refactor changes none. -->

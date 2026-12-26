@@ -12,7 +12,7 @@ import sys
 
 import pandas as pd
 
-_RESULTS = pathlib.Path("results")
+_RESULTS = pathlib.Path("docs/results")
 _TOLERANCE = 0.001
 
 

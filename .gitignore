@@ -232,4 +232,4 @@ __marimo__/
 !/data/requirements.txt
 !/backend/requirements.txt
 !/database/requirements.txt
-!/tools/requirements.txt
+!/scripts/requirements.txt

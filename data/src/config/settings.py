@@ -30,7 +30,7 @@ class Paths:
 
     Attributes:
         storage: Raw and intermediate data. Not tracked by Git.
-        delivery: Folder that receives the result tables and the report.
+        delivery: Folder that receives the result tables and the documents.
     """
 
     storage: pathlib.Path
@@ -56,6 +56,11 @@ class Paths:
         """File of the results report."""
         return self.delivery / "RESULTS.md"
 
+    @property
+    def research(self) -> pathlib.Path:
+        """File of the document of the research."""
+        return self.delivery / "RESEARCH.md"
+
     def create(self) -> None:
         """Creates the output folders that are missing."""
         for folder in (self.raw, self.interim, self.results):
@@ -75,7 +80,9 @@ def default_paths() -> Paths:
         storage=pathlib.Path(
             os.environ.get("STORAGE_DIR", project / "storage")
         ),
-        delivery=pathlib.Path(os.environ.get("DELIVERY_DIR", project.parent)),
+        delivery=pathlib.Path(
+            os.environ.get("DELIVERY_DIR", project.parent / "docs")
+        ),
     )
 
 

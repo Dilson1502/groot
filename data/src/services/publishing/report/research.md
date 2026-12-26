@@ -462,7 +462,7 @@ them, and only then look at the result.
 Only Docker is needed. `docker compose up --build` downloads the data, repeats
 the analysis, writes the tables and this document, and opens the app. The
 versions of the programs and the seed are fixed. A new year of the EVA is added
-without changing the code. The usage is in [README.md](README.md).
+without changing the code. The usage is in [README.md](../README.md).
 
 ## Terms
 

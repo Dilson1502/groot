@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Checks the style, the types, the language and the tests of the repository.
-# Runs in the container of tools/Dockerfile:
+# Runs in the container of scripts/Dockerfile:
 #   docker compose run --rm checks        reports every problem.
 #   docker compose run --rm checks fix    fixes the format first.
 
@@ -9,7 +9,7 @@ set -uo pipefail
 
 readonly CONFIG="/repo/pyproject.toml"
 readonly NODE_TOOLS="/repo/frontend/node_modules"
-readonly SHELL_FILES=(data/run_pipeline.sh tools/*.sh)
+readonly SHELL_FILES=(data/run_pipeline.sh scripts/*.sh)
 logs="$(mktemp -d)"
 readonly logs
 names=()
@@ -100,11 +100,11 @@ main() {
   if [[ "${1:-}" == "fix" ]]; then
     fix
   fi
-  check "language" python tools/check_language.py
+  check "language" python scripts/check_language.py
   check "Python format" ruff format --check .
   check "Python style" ruff check .
   check "Python docstrings" \
-    python tools/check_docstrings.py data/src backend/src database/migrations tools
+    python scripts/check_docstrings.py data/src backend/src database/migrations scripts
   local part
   for part in data backend; do
     check "Python types: ${part}" in_folder "${part}" \
@@ -113,8 +113,8 @@ main() {
   check "Python types: database" in_folder database \
     mypy --config-file "${CONFIG}" --cache-dir /tmp/mypy/database \
     migrations tests
-  check "Python types: tools" \
-    mypy --cache-dir /tmp/mypy/tools tools/*.py
+  check "Python types: scripts" \
+    mypy --cache-dir /tmp/mypy/scripts scripts/*.py
   check "shell format" shfmt -i 2 -ci -d "${SHELL_FILES[@]}"
   check "shell style" shellcheck "${SHELL_FILES[@]}"
   check "JavaScript, HTML and CSS format" in_folder frontend \

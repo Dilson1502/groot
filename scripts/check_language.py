@@ -26,7 +26,7 @@ _ALLOWED = (
     "data/src/io/readers/",
     "data/tests/test_downloader.py",
     "frontend/src/i18n/es.js",
-    "tools/check_language.py",
+    "scripts/check_language.py",
 )
 _SKIPPED_SUFFIXES = {".parquet", ".svg"}
 # Names that are not Spanish text: a portal and the sine function.
