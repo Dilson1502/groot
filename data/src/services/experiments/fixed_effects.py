@@ -6,7 +6,9 @@ from linearmodels import panel as panel_models
 import numpy as np
 import pandas as pd
 
+from src.config import settings
 from src.io.schemas import modeling
+from src.modeling import parallel
 from src.modeling.models import panel
 from src.services.experiments import model_specs
 from src.transforms.climate import shuffling
@@ -53,6 +55,42 @@ def _coefficients(table: modeling.ModelingTable) -> list[dict[str, Any]]:
             for v in columns
         ]
     return output
+
+
+def _shuffled_r2(
+    table: modeling.ModelingTable, seeds: np.ndarray
+) -> list[list[float]]:
+    """Measures what the climate of shuffled years explains.
+
+    Args:
+        table: Modeling table.
+        seeds: Seeds of the shuffles.
+
+    Returns:
+        For each seed, the within R² with each type of effects.
+    """
+    columns = list(model_specs.panel_columns(table))
+    y = table.rows["yield_t_ha"].to_numpy()
+    output = []
+    for seed in seeds:
+        x = shuffling.shuffle_years(table, seed)[columns].to_numpy()
+        output.append([
+            panel.within_r2(y, x, groups) for groups in _effects(table).values()
+        ])
+    return output
+
+
+def _effects(table: modeling.ModelingTable) -> dict[str, list[np.ndarray]]:
+    """Lists the types of effects to compare.
+
+    Args:
+        table: Modeling table.
+
+    Returns:
+        Groups of each row, once per fixed effect, by type.
+    """
+    code, year = (table.rows[c].to_numpy() for c in ("code", "year"))
+    return {MUNICIPALITY: [code], MUNICIPALITY_AND_YEAR: [code, year]}
 
 
 class NationalVersusLocal:
@@ -105,19 +143,15 @@ class NationalVersusLocal:
         """
         columns = list(model_specs.panel_columns(table))
         y = table.rows["yield_t_ha"].to_numpy()
-        code, year = (
-            table.rows["code"].to_numpy(),
-            table.rows["year"].to_numpy(),
+        parts = np.array_split(np.arange(self._permutations), settings.WORKERS)
+        shuffled = np.concatenate(
+            parallel.starmap(_shuffled_r2, ((table, part) for part in parts))
         )
-        effects = {MUNICIPALITY: [code], MUNICIPALITY_AND_YEAR: [code, year]}
-        shuffled = [
-            shuffling.shuffle_years(table, seed)[columns].to_numpy()
-            for seed in range(self._permutations)
-        ]
         output = []
-        for name, groups in effects.items():
+        for (name, groups), chance in zip(
+            _effects(table).items(), shuffled.T, strict=True
+        ):
             actual = panel.within_r2(y, table.rows[columns].to_numpy(), groups)
-            chance = np.array([panel.within_r2(y, x, groups) for x in shuffled])
             output.append({
                 "crop": table.crop,
                 "fixed_effects": name,

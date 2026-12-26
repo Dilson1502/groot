@@ -5,12 +5,12 @@ import dataclasses
 import functools
 from typing import Any
 
-import joblib
 import numpy as np
 import pandas as pd
 
-from src.config import settings
 from src.io.schemas import modeling
+from src.modeling import parallel
+from src.modeling import training
 from src.modeling.evaluation import metrics
 from src.modeling.evaluation import ranges
 from src.modeling.evaluation import schemes
@@ -54,7 +54,7 @@ def fit_and_predict(
     new: pd.DataFrame,
     columns: list[str],
 ) -> np.ndarray:
-    """Trains a model and predicts other rows.
+    """Trains a model with the yields of some rows and predicts other rows.
 
     Args:
         create: Creates the model.
@@ -65,9 +65,9 @@ def fit_and_predict(
     Returns:
         Quantiles of `new`.
     """
-    model = create()
-    model.fit(known[columns], known["yield_t_ha"].to_numpy())
-    return model.predict(new[columns])
+    return training.fit_and_predict(
+        create, known[columns], known["yield_t_ha"].to_numpy(), new[columns]
+    )
 
 
 class NextYearForecast:
@@ -132,12 +132,13 @@ class NextYearForecast:
         splits = list(schemes.FutureYears().splits(rows))
         models = list(dict.fromkeys(m.create for m in METHODS.values()))
         parts = iter(
-            joblib.Parallel(n_jobs=settings.WORKERS)(
-                joblib.delayed(fit_and_predict)(
-                    create, rows.iloc[train], rows.iloc[test], columns
-                )
-                for create in models
-                for train, test in splits
+            parallel.starmap(
+                fit_and_predict,
+                (
+                    (create, rows.iloc[train], rows.iloc[test], columns)
+                    for create in models
+                    for train, test in splits
+                ),
             )
         )
         output = {}
