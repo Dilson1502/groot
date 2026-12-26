@@ -241,6 +241,32 @@ def _crop_records(
     return crops
 
 
+def _comparisons(
+    connection: _Connection,
+) -> dict[tuple[str, int], dataset.ComparisonTest]:
+    """Reads the tests of the comparison of municipalities.
+
+    Args:
+        connection: Open connection.
+
+    Returns:
+        The tests, by crop and predicted year. There are none between the
+        migration that adds them and the next load.
+    """
+    odds = collections.defaultdict(list)
+    for r in connection.execute(
+        "SELECT * FROM comparison_odds ORDER BY min_gap_pct"
+    ):
+        key = r.pop("crop"), r.pop("year")
+        odds[key].append(dataset.ComparisonOdds(**r))
+    return {
+        (key := (r.pop("crop"), r.pop("year"))): dataset.ComparisonTest(
+            odds=tuple(odds[key]), **r
+        )
+        for r in connection.execute("SELECT * FROM comparison_tests")
+    }
+
+
 def _metadata(connection: _Connection, publication: _Row) -> dataset.Metadata:
     """Reads the parameters and the validation results.
 
@@ -257,9 +283,12 @@ def _metadata(connection: _Connection, publication: _Row) -> dataset.Metadata:
         accuracy[r.pop("crop")][r.pop("held_out")] = r
     for r in connection.execute("SELECT * FROM crop_periods"):
         periods[r["crop"]][r["period"]] = r
+    comparisons = _comparisons(connection)
     tested = collections.defaultdict(list)
     for r in connection.execute("SELECT * FROM forecast_years ORDER BY year"):
-        tested[r.pop("crop")].append(dataset.ForecastYear(**r))
+        crop = r.pop("crop")
+        comparison = comparisons.get((crop, r["year"]))
+        tested[crop].append(dataset.ForecastYear(comparison=comparison, **r))
     # Empty between the migration that adds it and the next load.
     forecasts = {
         (crop := r.pop("crop")): dataset.ForecastValidation(

@@ -2,7 +2,12 @@
  * @fileoverview Small summaries of the loaded data. No DOM access.
  */
 
-/** @import {Crop, Metadata, Overlap, Period, YearRecord} from '../types.js' */
+/**
+ * @import {
+ *   BestLimit, ComparisonTest, Crop, Metadata, Outlook, Period, YearRecord,
+ *   YieldForecast,
+ * } from '../types.js'
+ */
 
 /** @type {Crop[]} */
 export const CROPS = ['coffee', 'cocoa'];
@@ -53,16 +58,58 @@ export function countOwnYears(history) {
 }
 
 /**
- * Tells how many pairs of ranges have values in common.
- * @param {Array<{low_t_ha: number, high_t_ha: number}>} ranges At least two.
- * @return {Overlap} Whether every pair, some or none overlap.
+ * Finds the best limit, unless two look the same on the page.
+ * @param {BestLimit[]} limits Limit of each municipality; at least two.
+ * @return {BestLimit|null} The highest one.
  */
-export function rangeOverlap(ranges) {
-  const pairs = ranges.flatMap((a, i) =>
-    ranges
-      .slice(i + 1)
-      .map((b) => a.low_t_ha <= b.high_t_ha && b.low_t_ha <= a.high_t_ha),
+function bestLimit(limits) {
+  const [first, second] = [...limits].sort((a, b) => b.value - a.value);
+  return first.value.toFixed(2) === second.value.toFixed(2) ? null : first;
+}
+
+/**
+ * Tells what the test in past years allows to say about some municipalities.
+ * @param {Array<{name: string, forecast: YieldForecast}>} compared Forecasts of
+ *     the same year.
+ * @param {ComparisonTest|null} test Test of that year.
+ * @return {Outlook} What can be said; what cannot is null.
+ */
+export function compareForecasts(compared, test) {
+  if (!test || compared.length < 2) {
+    return {favorite: null, safest: null, highest: null};
+  }
+  const [first, second] = [...compared].sort(
+    (a, b) => b.forecast.yield_t_ha - a.forecast.yield_t_ha,
   );
-  if (pairs.every(Boolean)) return 'all';
-  return pairs.some(Boolean) ? 'some' : 'none';
+  const [high, low] = [first, second].map((c) => c.forecast.yield_t_ha);
+  const gap = high > low ? (200 * (high - low)) / (high + low) : 0;
+  const odds = test.odds.findLast((group) => group.min_gap_pct <= gap);
+  return {
+    favorite:
+      test.favorite_supported && odds
+        ? {
+            first: first.name,
+            second: second.name,
+            isTied: high === low || odds.verdict === 'tied',
+            // Rounded down, so that it never promises more than was measured.
+            times: Math.floor(odds.win_pct / 10),
+          }
+        : null,
+    safest: test.floor_supported
+      ? bestLimit(
+          compared.map(({name, forecast}) => ({
+            name,
+            value: forecast.low_t_ha,
+          })),
+        )
+      : null,
+    highest: test.ceiling_supported
+      ? bestLimit(
+          compared.map(({name, forecast}) => ({
+            name,
+            value: forecast.high_t_ha,
+          })),
+        )
+      : null,
+  };
 }

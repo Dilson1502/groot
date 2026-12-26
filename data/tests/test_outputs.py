@@ -6,6 +6,7 @@ these tests must fail if the code changes any of them.
 
 import os
 
+import numpy as np
 import pandas as pd
 import psycopg
 from psycopg import rows
@@ -97,6 +98,34 @@ _COLUMNS = {
         "shown",
     },
     "horizon_by_year.csv": {"crop", "years_ahead", "year", "coverage_pct"},
+    "comparison_validation.csv": {
+        "crop",
+        "years_ahead",
+        "figures",
+        "tested_years",
+        "n_pairs",
+        "score",
+        "score_ci_low",
+        "score_ci_high",
+        "last_yield_score",
+        "change",
+        "floor",
+        "ceiling",
+        "favorite_supported",
+        "floor_supported",
+        "ceiling_supported",
+    },
+    "comparison_odds.csv": {
+        "crop",
+        "years_ahead",
+        "figures",
+        "min_gap_pct",
+        "n_pairs",
+        "win_pct",
+        "tie_pct",
+        "score",
+        "verdict",
+    },
     "federation_contribution.csv": {"subset", "model", "block"} | _CONTRIBUTION,
     "location_validation.csv": {
         "crop",
@@ -215,6 +244,28 @@ def test_the_first_year_ahead_repeats_the_test_of_the_method() -> None:
     first = ahead[ahead["years_ahead"] == 1].set_index("crop")
     columns = ["n", "coverage_pct", "mean_width"]
     pd.testing.assert_frame_equal(first[columns], chosen[columns], rtol=1e-3)
+
+
+def test_the_groups_of_pairs_add_up_to_the_whole_comparison() -> None:
+    keys = ["crop", "years_ahead", "figures"]
+    whole = _read("comparison_validation.csv").set_index(keys)
+    groups = _read("comparison_odds.csv")
+    groups["points"] = groups["score"].fillna(0) * groups["n_pairs"]
+    added = groups.groupby(keys)[["n_pairs", "points"]].sum()
+    assert (added["n_pairs"] == whole["n_pairs"].reindex(added.index)).all()
+    score = (added["points"] / added["n_pairs"]).reindex(whole.index)
+    np.testing.assert_allclose(score, whole["score"], rtol=1e-3)
+
+
+def test_a_favorite_needs_both_counts_and_a_proven_order() -> None:
+    table = _read("comparison_validation.csv")
+    keys = ["crop", "years_ahead"]
+    for _, both in table.groupby(keys):
+        own = both[both["figures"] == "own figures"].iloc[0]
+        expected = (both["score_ci_low"] > 50).all() and (
+            own["change_ci_high"] >= 0
+        )
+        assert (both["favorite_supported"] == expected).all()
 
 
 def test_the_forecast_uses_the_method_with_the_lowest_loss() -> None:

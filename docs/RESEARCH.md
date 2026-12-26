@@ -45,6 +45,9 @@ work and do not endorse its conclusions.
 - **Other data:** blocks that improve the prediction of future years with both models: in coffee, none; in cocoa, none. Correcting the coffee yield of the previous year with the national production of the Federation changes R² by 0.080 (95% CI: 0.014 to 0.172).
 - **Location:** in coffee, the ten nearest municipalities put the zones in order, but do not get their level right; in cocoa, the ten nearest municipalities cannot be proven to put the zones in order.
 - **Forecast:** The years ahead that can be shown, with the share of yields that their ranges contained: 2 in coffee (between 80% and 81%); 4 in cocoa (between 78% and 83%).
+- **Two municipalities:** the forecast provably orders them better than guessing
+  in: coffee at 1 year, coffee at 2 years, cocoa at 1 year, cocoa at 2 years, cocoa at 3 years, cocoa at 4 years. Against choosing the higher last known yield,
+  the model is not proven to choose better. Its scores tell how much the past separates two municipalities, not that it adds something.
 - **The main limit is the data.** Many municipal yields repeat the previous year
   or change by the same factor in the whole country. Section 4 measures it.
 
@@ -66,6 +69,7 @@ This work joins the sources and asks:
 3. If the past yields of a place are not known, do its neighbors or its location
    tell whether it is a good zone?
 4. Can the next years be forecast, and how often is that forecast right?
+5. Of two municipalities, can the forecast tell which one will yield more?
 
 The unit of study is a crop in a municipality in a year. Nothing here describes
 a farm or a plot.
@@ -305,7 +309,7 @@ Test: decide with 2007-2018 from the ten neighboring municipalities and look at 
 
 ### Forecast of the next years
 
-Only as a range. Test: predict each year with the earlier ones and give a range that should contain 80% of the yields. In coffee, it contained 80% of the yields, and 39% in the worst year (2017); the central value does not provably improve on repeating the previous year (change in R² -0.041 (95% CI: -0.174 to 0.158)). In cocoa, it contained 79% of the yields, and 47% in the worst year (2019); the central value does not provably improve on repeating the previous year (change in R² 0.045 (95% CI: -0.016 to 0.123)). The years ahead that can be shown, with the share of yields that their ranges contained: 2 in coffee (between 80% and 81%); 4 in cocoa (between 78% and 83%).
+Only as a range. Test: predict each year with the earlier ones and give a range that should contain 80% of the yields. In coffee, it contained 80% of the yields, and 39% in the worst year (2017); the central value does not provably improve on repeating the previous year (change in R² -0.041 (95% CI: -0.174 to 0.158)). In cocoa, it contained 79% of the yields, and 47% in the worst year (2019); the central value does not provably improve on repeating the previous year (change in R² 0.045 (95% CI: -0.016 to 0.123)). The years ahead that can be shown, with the share of yields that their ranges contained: 2 in coffee (between 80% and 81%); 4 in cocoa (between 78% and 83%). Between two municipalities, choosing the one with the higher central value for the next year scores, where guessing gives 50 and always being right gives 100: 66 in coffee (it can be used to name a favorite); 60 in cocoa (it can be used to name a favorite).
 
 The years that are tested the same way, and which of them the app shows:
 
@@ -331,6 +335,56 @@ contained at least 75% of the yields, and it is better than two
 simple ranges: the last yield with its past errors, and the yields of the whole
 country. The next year is always shown, by decision of the owner of the project.
 Only municipalities with a yield in the last year have a forecast.
+
+### Which of two municipalities would yield more
+
+The ranges of two municipalities almost always overlap. That alone does not say
+who will yield more, because a bad year affects many municipalities at once. So
+the question was tested directly with past years:
+
+1. Every two municipalities of the same crop and tested year are a pair. The
+   favorite is the one with the higher central value.
+2. A pair scores 100 when the favorite yielded more, 50 when both tied and 0
+   otherwise. Guessing gives 50.
+3. The main count leaves out the pairs with a yield copied from the previous
+   year or adjusted like the rest of the country, because those figures keep the
+   old order without measuring it. A second count has every pair.
+4. The simple rule to compare with chooses the municipality with the higher last
+   known yield.
+
+The questions and the rules were stored in Git before counting any pair. In the
+main count:
+
+| Crop | Years ahead | Tested years | Score of the forecast | Score of the simple rule | Favorite named |
+| --- | --- | --- | --- | --- | --- |
+| coffee | 1 | 10 | 66.1 (95% CI: 62.8 to 70.0) | 67.5 | yes |
+| coffee | 2 | 8 | 62.8 (95% CI: 60.4 to 65.0) | 63.0 | yes |
+| cocoa | 1 | 10 | 60.5 (95% CI: 54.6 to 69.6) | 60.7 | yes |
+| cocoa | 2 | 8 | 55.2 (95% CI: 51.8 to 61.3) | 55.8 | yes |
+| cocoa | 3 | 6 | 55.8 (95% CI: 52.7 to 59.9) | 54.8 | yes |
+| cocoa | 4 | 4 | 56.7 (95% CI: 52.8 to 61.4) | 57.9 | yes |
+
+Against the simple rule, the model is not proven to choose better. Its scores tell how much the past separates two municipalities, not that it adds something.
+
+- The forecast is provably better in the main count: none.
+- The simple rule is provably better in the main count: none.
+- The simple rule is provably better with every pair: coffee at 1 year, cocoa at 1 year, cocoa at 2 years.
+
+A favorite is named when its score is provably above 50 in both counts and the
+simple rule is not provably better in the main one. It is clear when it won at
+least 70% of the pairs with a similar difference, slight from
+60%, and otherwise the two are almost tied.
+
+The limits of the ranges are tested in a similar way. The municipality with the
+higher lower limit is said to have less risk, and the one with the higher upper
+limit to have more potential, only where past years prove it. Lower risk is not
+proven for: cocoa at 4 years. Higher potential is not proven for:
+coffee at 2 years.
+
+The pairs share years and municipalities, so there is much less evidence than
+their number suggests. With few tested years, the intervals of the longest
+horizons are too narrow. The tables by size of the difference are in
+[RESULTS.md](RESULTS.md).
 
 ## 9. Choices made after seeing results
 
@@ -367,8 +421,10 @@ application answers with a short page, and each figure opens its explanation:
 - **The surroundings:** suitability of UPRA, monthly rainfall, and the warming
   observed, also given as the change of elevation that equals it.
 - **A comparison** of up to four municipalities, with their histories and
-  forecasts in one chart. Each crop has its own, because the yields of coffee
-  and cocoa cannot be compared.
+  forecasts in one chart. It tells how often, in past years, the favorite of
+  pairs with a similar difference yielded more, and which one has less risk,
+  only where the tests support it. Each crop has its own comparison, because the
+  yields of coffee and cocoa cannot be compared.
 
 The coordinates and the elevation of a plot are optional. They only change the
 level of the zone and the elevation that is shown. The history and the forecast
@@ -443,6 +499,8 @@ flowchart LR
 - No open data by municipality and year were found about the age and variety of
   the plants, which matter a lot. Pests, renewal and fertilization were not
   studied either.
+- The odds between two municipalities are those of all the pairs with a similar
+  difference, not of those two. They speak of reported means, not of plots.
 - A high yield says nothing about costs, quality, prices or profit.
 - The past reliability of a range does not guarantee the future one, above all
   if the reporting system changes again.

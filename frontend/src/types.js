@@ -8,7 +8,7 @@
 /** @typedef {'coffee'|'cocoa'} Crop */
 /** @typedef {'old'|'new'} Period */
 /** @typedef {'low'|'medium'|'high'} YieldClass */
-/** @typedef {'all'|'some'|'none'} Overlap */
+/** @typedef {'clear'|'slight'|'tied'} Verdict */
 /** @typedef {'good'|'fair'|'low'|'insufficient'} Quality */
 
 /**
@@ -144,6 +144,46 @@
  */
 
 /**
+ * How often the higher central value won, by size of the difference.
+ * @typedef {object} ComparisonOdds
+ * @property {number} min_gap_pct Lower end of the group: difference between two
+ *     central values, as a percentage of their mean.
+ * @property {number} win_pct Pairs in which it yielded more, in %.
+ * @property {number} tie_pct Pairs that yielded the same, in %.
+ * @property {Verdict} verdict How sure the favorite is.
+ */
+
+/**
+ * What a predicted year can tell about two municipalities.
+ * @typedef {object} ComparisonTest
+ * @property {boolean} favorite_supported Whether a favorite can be named.
+ * @property {boolean} floor_supported Whether the higher lower limit tells
+ *     which one has less risk.
+ * @property {boolean} ceiling_supported Whether the higher upper limit tells
+ *     which one has more potential.
+ * @property {number} score Points of the higher central value: 100 per win and
+ *     50 per tie.
+ * @property {number} last_yield_score Points of choosing by the last yield.
+ * @property {ComparisonOdds[]} odds Results by size of the difference, from the
+ *     smallest.
+ */
+
+/**
+ * Municipality with the best limit of the compared ones.
+ * @typedef {{name: string, value: number}} BestLimit
+ */
+
+/**
+ * What can be said about the compared municipalities in a year.
+ * @typedef {object} Outlook
+ * @property {{first: string, second: string, isTied: boolean, times: number}|
+ *     null} favorite The two with the highest central values, and the times out
+ *     of ten that the first one would yield more.
+ * @property {BestLimit|null} safest The one with the highest lower limit.
+ * @property {BestLimit|null} highest The one with the highest upper limit.
+ */
+
+/**
  * @typedef {object} ForecastYear
  * @property {number} year Predicted year.
  * @property {number} tested_years Past years of its test.
@@ -151,6 +191,8 @@
  * @property {number} inner_coverage_pct Yields in the inner band, in %.
  * @property {number} worst_year Year with the fewest between the limits.
  * @property {number} worst_coverage_pct Yields between them then, in %.
+ * @property {ComparisonTest|null} comparison Test of the comparison of
+ *     municipalities.
  */
 
 /**

@@ -51,6 +51,22 @@ def test_the_forecast_comes_with_its_test_in_past_years(
     assert [y["year"] for y in tested] == [y["year"] for y in predicted]
 
 
+def test_the_comparison_comes_with_how_often_the_favorite_won(
+    client: testclient.TestClient,
+) -> None:
+    validation = client.get("/api/v1/metadata").json()["crops"]["coffee"]
+    first, second = validation["forecast"]["years"]
+    assert second["comparison"] is None
+    assert first["comparison"]["favorite_supported"]
+    assert not first["comparison"]["ceiling_supported"]
+    assert first["comparison"]["odds"][1] == {
+        "min_gap_pct": 40,
+        "win_pct": 75,
+        "tie_pct": 2,
+        "verdict": "clear",
+    }
+
+
 def test_the_chosen_municipality_rules_over_the_nearest_one(
     client: testclient.TestClient,
 ) -> None:

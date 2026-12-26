@@ -73,6 +73,15 @@ def _dataset(name: str = "A") -> serving.ServingDataset:
         forecast_years=[
             serving.ForecastYear("coffee", 2026, 10, 79, 48, 2019, 60)
         ],
+        comparison_tests=[
+            serving.ComparisonTest(
+                "coffee", 2026, True, True, False, 64, 58, 70, 61
+            )
+        ],
+        comparison_odds=[
+            serving.ComparisonOdds("coffee", 2026, 0, 52, 5, "tied"),
+            serving.ComparisonOdds("coffee", 2026, 40, 75, 2, "clear"),
+        ],
         sources=[
             serving.Source(0, "eva", "https://x", datetime.date(2026, 1, 1))
         ],

@@ -7,8 +7,8 @@ import {formatDate, numberFormatter, placeName, titleCase} from './format.js';
 
 /**
  * @import {
- *   Accuracy, Contribution, Crop, ElevationRange, ForecastValidation, Metadata,
- *   NearbyMunicipality, Overlap, Period, PeriodZone, Place, Point, Quality,
+ *   Accuracy, ComparisonTest, Contribution, Crop, ElevationRange, ForecastValidation, Metadata,
+ *   NearbyMunicipality, Period, PeriodZone, Place, Point, Quality,
  *   SuitabilityClass, Warming, YieldClass, YieldForecast,
  * } from '../types.js'
  */
@@ -81,6 +81,15 @@ function interval(value, low, high) {
     formatNumber(v, 2),
   );
   return `${middle} (intervalo del 95%: ${start} a ${end})`;
+}
+
+/**
+ * Chooses the conjunction that sounds right before a name.
+ * @param {string} name Name that follows.
+ * @return {string} "e" before the sound of an "i", and "y" otherwise.
+ */
+function and(name) {
+  return /^h?[ií](?!e)/i.test(name) ? 'e' : 'y';
 }
 
 /** @type {string} */
@@ -677,12 +686,61 @@ export const COMPARISON = {
       'Los datos están en «Ver tabla».'
     );
   },
-  /** @type {Record<Overlap, string>} */
-  overlap: {
-    all: 'Los rangos se cruzan: no se sabe cuál rendirá más.',
-    some: 'Algunos rangos se cruzan: entre esos no se sabe cuál rendirá más.',
-    none: 'Los rangos no se cruzan.',
+  /**
+   * Tells which of two municipalities would yield more.
+   * @param {string} first The one with the higher central value.
+   * @param {string} second The next one.
+   * @param {number} times Times out of ten.
+   * @return {string} A sentence.
+   */
+  favorite(first, second, times) {
+    return `${first} rendiría más que ${second} en ${times} de cada 10 casos.`;
   },
+  /**
+   * Tells that the test does not separate two municipalities.
+   * @param {string} first The one with the higher central value.
+   * @param {string} second The next one.
+   * @return {string} A sentence.
+   */
+  tied(first, second) {
+    return `Entre ${first} ${and(second)} ${second} no hay un favorito claro.`;
+  },
+  /**
+   * Names the municipality with less risk.
+   * @param {string} name Name of the municipality.
+   * @param {number} low Its lower limit.
+   * @return {string} One or two sentences.
+   */
+  safest(name, low) {
+    return (
+      `Arriesga menos: ${name}. Tiene el límite bajo más alto ` +
+      `(${tons(low)}).`
+    );
+  },
+  /**
+   * Names the municipality with more potential.
+   * @param {string} name Name of the municipality.
+   * @param {number} high Its upper limit.
+   * @return {string} One or two sentences.
+   */
+  highest(name, high) {
+    return (
+      `Mayor potencial: ${name}. Tiene el límite alto más alto ` +
+      `(${tons(high)}).`
+    );
+  },
+  /**
+   * Names the municipality with less risk and more potential.
+   * @param {string} name Name of the municipality.
+   * @return {string} A sentence.
+   */
+  bestLimits(name) {
+    return (
+      `Arriesga menos y tiene más potencial: ${name}, con los dos límites ` +
+      'más altos.'
+    );
+  },
+  why: '¿De dónde sale?',
   /**
    * Names the button that takes a municipality out.
    * @param {string} name Name of the municipality.
@@ -691,6 +749,66 @@ export const COMPARISON = {
   remove(name) {
     return `Quitar ${name}`;
   },
+};
+
+/**
+ * Writes a percentage with one decimal.
+ * @param {number} value Percentage.
+ * @return {string} Text such as "66,1 %".
+ */
+function exactPercent(value) {
+  return `${formatNumber(value, 1)}\u00a0%`;
+}
+
+/** Test of the comparison, in past years. */
+export const ODDS = {
+  title: '¿Cuál rendiría más?',
+  /**
+   * Describes the test.
+   * @param {number} years Past years of the test.
+   * @return {string} A paragraph.
+   */
+  intro(years) {
+    return (
+      `Tomamos ${years} años pasados y comparamos los municipios de dos en ` +
+      'dos, solo con lo que se sabía antes de cada año y sin datos copiados ' +
+      'ni ajustados. Estas veces rindió ' +
+      'más el que la predicción ponía arriba, según la diferencia entre sus ' +
+      'valores centrales:'
+    );
+  },
+  headers: ['Diferencia', 'Rindió más', 'Empate'],
+  /**
+   * Names a group of pairs by the difference between their central values.
+   * @param {number} low Lower end, in %.
+   * @param {number|null} high Upper end, or null in the last group.
+   * @return {string} The label.
+   */
+  gap(low, high) {
+    if (high === null) return `${low}\u00a0% o más`;
+    return `${low} a ${high}\u00a0%`;
+  },
+  /**
+   * Compares the forecast with choosing by the last yield.
+   * @param {ComparisonTest} test Test of the year.
+   * @return {string} A paragraph.
+   */
+  simpleRule({score, last_yield_score: last}) {
+    return (
+      `En total acertó el ${exactPercent(score)}, contando cada empate como ` +
+      `medio acierto; al azar sería el ${formatPercent(50)}. Elegir al que ` +
+      `más rindió en el último dato acertó el ${exactPercent(last)}.`
+    );
+  },
+  notSupported:
+    'Con estos resultados no basta para decir cuál rendirá más, así que solo ' +
+    'mostramos los límites de cada uno.',
+  floor:
+    'Riesgo: en esos años, el del límite bajo más alto cayó por debajo de ese ' +
+    'valor menos veces que el otro.',
+  ceiling:
+    'Potencial: el del límite alto más alto superó el límite alto del otro ' +
+    'más veces que al revés.',
 };
 
 export const GUIDE = {

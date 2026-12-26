@@ -45,6 +45,9 @@ work and do not endorse its conclusions.
 - **Other data:** {other_short}
 - **Location:** {location_short}
 - **Forecast:** {reach}
+- **Two municipalities:** the forecast provably orders them better than guessing
+  in: {comparison_supported}. Against choosing the higher last known yield,
+  {comparison_verdict}
 - **The main limit is the data.** Many municipal yields repeat the previous year
   or change by the same factor in the whole country. Section 4 measures it.
 
@@ -66,6 +69,7 @@ This work joins the sources and asks:
 3. If the past yields of a place are not known, do its neighbors or its location
    tell whether it is a good zone?
 4. Can the next years be forecast, and how often is that forecast right?
+5. Of two municipalities, can the forecast tell which one will yield more?
 
 The unit of study is a crop in a municipality in a year. Nothing here describes
 a farm or a plot.
@@ -316,6 +320,49 @@ simple ranges: the last yield with its past errors, and the yields of the whole
 country. The next year is always shown, by decision of the owner of the project.
 Only municipalities with a yield in the last year have a forecast.
 
+### Which of two municipalities would yield more
+
+The ranges of two municipalities almost always overlap. That alone does not say
+who will yield more, because a bad year affects many municipalities at once. So
+the question was tested directly with past years:
+
+1. Every two municipalities of the same crop and tested year are a pair. The
+   favorite is the one with the higher central value.
+2. A pair scores 100 when the favorite yielded more, 50 when both tied and 0
+   otherwise. Guessing gives 50.
+3. The main count leaves out the pairs with a yield copied from the previous
+   year or adjusted like the rest of the country, because those figures keep the
+   old order without measuring it. A second count has every pair.
+4. The simple rule to compare with chooses the municipality with the higher last
+   known yield.
+
+The questions and the rules were stored in Git before counting any pair. In the
+main count:
+
+{comparison_table}
+
+Against the simple rule, {comparison_verdict}
+
+- The forecast is provably better in the main count: {comparison_better}.
+- The simple rule is provably better in the main count: {comparison_worse}.
+- The simple rule is provably better with every pair: {comparison_worse_all}.
+
+A favorite is named when its score is provably above 50 in both counts and the
+simple rule is not provably better in the main one. It is clear when it won at
+least {min_clear}% of the pairs with a similar difference, slight from
+{min_slight}%, and otherwise the two are almost tied.
+
+The limits of the ranges are tested in a similar way. The municipality with the
+higher lower limit is said to have less risk, and the one with the higher upper
+limit to have more potential, only where past years prove it. Lower risk is not
+proven for: {no_lower_risk}. Higher potential is not proven for:
+{no_potential}.
+
+The pairs share years and municipalities, so there is much less evidence than
+their number suggests. With few tested years, the intervals of the longest
+horizons are too narrow. The tables by size of the difference are in
+[RESULTS.md](RESULTS.md).
+
 ## 9. Choices made after seeing results
 
 A test is only worth as much as the rules set before it. These changed later:
@@ -351,8 +398,10 @@ application answers with a short page, and each figure opens its explanation:
 - **The surroundings:** suitability of UPRA, monthly rainfall, and the warming
   observed, also given as the change of elevation that equals it.
 - **A comparison** of up to four municipalities, with their histories and
-  forecasts in one chart. Each crop has its own, because the yields of coffee
-  and cocoa cannot be compared.
+  forecasts in one chart. It tells how often, in past years, the favorite of
+  pairs with a similar difference yielded more, and which one has less risk,
+  only where the tests support it. Each crop has its own comparison, because the
+  yields of coffee and cocoa cannot be compared.
 
 The coordinates and the elevation of a plot are optional. They only change the
 level of the zone and the elevation that is shown. The history and the forecast
@@ -427,6 +476,8 @@ flowchart LR
 - No open data by municipality and year were found about the age and variety of
   the plants, which matter a lot. Pests, renewal and fertilization were not
   studied either.
+- The odds between two municipalities are those of all the pairs with a similar
+  difference, not of those two. They speak of reported means, not of plots.
 - A high yield says nothing about costs, quality, prices or profit.
 - The past reliability of a range does not guarantee the future one, above all
   if the reporting system changes again.

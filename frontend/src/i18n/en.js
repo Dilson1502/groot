@@ -7,8 +7,8 @@ import {formatDate, numberFormatter, placeName, titleCase} from './format.js';
 
 /**
  * @import {
- *   Accuracy, Contribution, Crop, ElevationRange, ForecastValidation, Metadata,
- *   NearbyMunicipality, Overlap, Period, PeriodZone, Place, Point, Quality,
+ *   Accuracy, ComparisonTest, Contribution, Crop, ElevationRange, ForecastValidation, Metadata,
+ *   NearbyMunicipality, Period, PeriodZone, Place, Point, Quality,
  *   SuitabilityClass, Warming, YieldClass, YieldForecast,
  * } from '../types.js'
  */
@@ -676,14 +676,60 @@ export const COMPARISON = {
       'The data are in “See table”.'
     );
   },
-  /** @type {Record<Overlap, string>} */
-  overlap: {
-    all: 'The ranges overlap: nobody knows which will yield more.',
-    some:
-      'Some ranges overlap: among those, nobody knows which will yield ' +
-      'more.',
-    none: 'The ranges do not overlap.',
+  /**
+   * Tells which of two municipalities would yield more.
+   * @param {string} first The one with the higher central value.
+   * @param {string} second The next one.
+   * @param {number} times Times out of ten.
+   * @return {string} A sentence.
+   */
+  favorite(first, second, times) {
+    return `${first} would yield more than ${second} in ${times} out of 10 cases.`;
   },
+  /**
+   * Tells that the test does not separate two municipalities.
+   * @param {string} first The one with the higher central value.
+   * @param {string} second The next one.
+   * @return {string} A sentence.
+   */
+  tied(first, second) {
+    return `There is no clear favorite between ${first} and ${second}.`;
+  },
+  /**
+   * Names the municipality with less risk.
+   * @param {string} name Name of the municipality.
+   * @param {number} low Its lower limit.
+   * @return {string} One or two sentences.
+   */
+  safest(name, low) {
+    return (
+      `Less risk: ${name}. It has the highest lower limit ` + `(${tons(low)}).`
+    );
+  },
+  /**
+   * Names the municipality with more potential.
+   * @param {string} name Name of the municipality.
+   * @param {number} high Its upper limit.
+   * @return {string} One or two sentences.
+   */
+  highest(name, high) {
+    return (
+      `More potential: ${name}. It has the highest upper limit ` +
+      `(${tons(high)}).`
+    );
+  },
+  /**
+   * Names the municipality with less risk and more potential.
+   * @param {string} name Name of the municipality.
+   * @return {string} A sentence.
+   */
+  bestLimits(name) {
+    return (
+      `Less risk and more potential: ${name}, with both limits higher ` +
+      'than the rest.'
+    );
+  },
+  why: 'Where does this come from?',
   /**
    * Names the button that takes a municipality out.
    * @param {string} name Name of the municipality.
@@ -692,6 +738,67 @@ export const COMPARISON = {
   remove(name) {
     return `Remove ${name}`;
   },
+};
+
+/**
+ * Writes a percentage with one decimal.
+ * @param {number} value Percentage.
+ * @return {string} Text such as "66.1%".
+ */
+function exactPercent(value) {
+  return `${formatNumber(value, 1)}%`;
+}
+
+/** Test of the comparison, in past years. */
+export const ODDS = {
+  title: 'Which would yield more?',
+  /**
+   * Describes the test.
+   * @param {number} years Past years of the test.
+   * @return {string} A paragraph.
+   */
+  intro(years) {
+    return (
+      `We took ${years} past years and compared the municipalities in pairs, ` +
+      'only with what was known before each year and without copied or ' +
+      'adjusted figures. This is how often the one ' +
+      'that the forecast put first yielded more, by the difference between ' +
+      'their central values:'
+    );
+  },
+  headers: ['Difference', 'Yielded more', 'Tie'],
+  /**
+   * Names a group of pairs by the difference between their central values.
+   * @param {number} low Lower end, in %.
+   * @param {number|null} high Upper end, or null in the last group.
+   * @return {string} The label.
+   */
+  gap(low, high) {
+    if (high === null) return `${low}% or more`;
+    return `${low} to ${high}%`;
+  },
+  /**
+   * Compares the forecast with choosing by the last yield.
+   * @param {ComparisonTest} test Test of the year.
+   * @return {string} A paragraph.
+   */
+  simpleRule({score, last_yield_score: last}) {
+    return (
+      `In total it was right ${exactPercent(score)} of the time, counting ` +
+      `each tie as half; guessing would give ${formatPercent(50)}. Choosing ` +
+      'the one with the higher last yield was right ' +
+      `${exactPercent(last)} of the time.`
+    );
+  },
+  notSupported:
+    'These results are not enough to tell which will yield more, so we only ' +
+    'show the limits of each one.',
+  floor:
+    'Risk: in those years, the one with the higher lower limit fell below ' +
+    'that value less often than the other.',
+  ceiling:
+    'Potential: the one with the higher upper limit rose above the upper ' +
+    'limit of the other more often than the other way round.',
 };
 
 export const GUIDE = {

@@ -6,6 +6,7 @@ from src.services.experiments import base
 from src.services.experiments import forecast
 from src.services.experiments import horizons
 from src.services.publishing import forecast_rows
+from src.services.publishing.report import comparison
 from src.services.publishing.report import formatting
 from src.services.publishing.report import results as results_lib
 
@@ -36,7 +37,9 @@ def answer(results: results_lib.Results) -> str:
     return (
         "Only as a range. Test: predict each year with the earlier ones and "
         f"give a range that should contain {ranges.NOMINAL_PCT}% of the "
-        "yields. " + " ".join(phrases) + " " + reach(results)
+        "yields. "
+        + " ".join(phrases)
+        + f" {reach(results)} {comparison.answer(results)}"
     )
 
 
@@ -103,6 +106,7 @@ def render(results: results_lib.Results) -> str:
         f"least {horizons.MIN_COVERAGE_PCT}% of the yields, its pinball loss "
         "is lower than that of both simple ranges and the years before it are "
         "shown too. The next year is always shown, as explained above.",
+        comparison.render(results),
     ))
 
 

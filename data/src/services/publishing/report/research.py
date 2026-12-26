@@ -12,10 +12,12 @@ from src.config import settings
 from src.modeling.evaluation import ranges
 from src.modeling.evaluation import schemes
 from src.modeling.models import learners
+from src.services.experiments import comparisons
 from src.services.experiments import horizons
 from src.services.experiments import model_specs
 from src.services.experiments import other_data
 from src.services.publishing.report import answers
+from src.services.publishing.report import comparison
 from src.services.publishing.report import forecast
 from src.services.publishing.report import formatting
 from src.services.publishing.report import results as results_lib
@@ -62,6 +64,9 @@ def render(results: results_lib.Results) -> str:
         forecast=forecast.answer(results),
         reach=forecast.reach(results),
         horizons=forecast.horizons_table(results),
+        min_clear=comparisons.MIN_CLEAR_PCT,
+        min_slight=comparisons.MIN_SLIGHT_PCT,
+        **_comparison(results),
         **_records(results),
         **_federation(results),
         **_audit(results),
@@ -150,6 +155,77 @@ def _location_short(results: results_lib.Results) -> str:
             verdict = "give the order and the level of the zones"
         parts.append(f"in {crop}, the ten nearest municipalities {verdict}")
     return "; ".join(parts) + "."
+
+
+def _comparison(results: results_lib.Results) -> dict[str, str]:
+    """Summarizes the test of which of two municipalities yields more.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Texts by name.
+    """
+    table = comparison.shown(results, "comparison_validation")
+    own = formatting.select(table, figures=comparisons.OWN_FIGURES)
+    everything = formatting.select(table, figures=comparisons.ALL_FIGURES)
+    better = own[own["change_ci_low"] > 0]
+    verdict = (
+        f"the model is provably better in: {_horizons(better)}."
+        if len(better)
+        else "the model is not proven to choose better. Its scores tell how "
+        "much the past separates two municipalities, not that it adds "
+        "something."
+    )
+    return {
+        "comparison_verdict": verdict,
+        "comparison_supported": _horizons(own[own["score_ci_low"] > 50]),
+        "comparison_table": formatting.markdown_table(
+            (
+                "Crop",
+                "Years ahead",
+                "Tested years",
+                "Score of the forecast",
+                "Score of the simple rule",
+                "Favorite named",
+            ),
+            [
+                (
+                    row["crop"],
+                    row["years_ahead"],
+                    row["tested_years"],
+                    formatting.with_interval(row, "score", "score_", 1),
+                    formatting.number(row["last_yield_score"], 1),
+                    "yes" if row["favorite_supported"] else "no",
+                )
+                for _, row in own.iterrows()
+            ],
+        ),
+        "comparison_better": _horizons(better),
+        "comparison_worse": _horizons(own[own["change_ci_high"] < 0]),
+        "comparison_worse_all": _horizons(
+            everything[everything["change_ci_high"] < 0]
+        ),
+        "no_lower_risk": _horizons(own[~own["floor_supported"]]),
+        "no_potential": _horizons(own[~own["ceiling_supported"]]),
+    }
+
+
+def _horizons(rows: pd.DataFrame) -> str:
+    """Lists crops and years ahead.
+
+    Args:
+        rows: Rows with the columns `crop` and `years_ahead`.
+
+    Returns:
+        The list, or "none".
+    """
+    names = [
+        f"{row['crop']} at {row['years_ahead']} "
+        f"{'year' if row['years_ahead'] == 1 else 'years'}"
+        for _, row in rows.iterrows()
+    ]
+    return ", ".join(names) or "none"
 
 
 def _records(results: results_lib.Results) -> dict[str, str]:
