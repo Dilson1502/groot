@@ -8,6 +8,7 @@
 /** @typedef {'coffee'|'cocoa'} Crop */
 /** @typedef {'old'|'new'} Period */
 /** @typedef {'low'|'medium'|'high'} YieldClass */
+/** @typedef {'all'|'some'|'none'} Overlap */
 /** @typedef {'good'|'fair'|'low'|'insufficient'} Quality */
 
 /**
@@ -31,6 +32,8 @@
  * @property {string} code Official five-digit code.
  * @property {number|null} elevation_m Elevation of the seat.
  * @property {Crop[]} crops Crops with yield records.
+ * @property {Partial<Record<Crop, YieldClass>>} zone_classes Class of the zone
+ *     around the seat, only of the crops whose zones can be classified.
  */
 
 /** @typedef {Point & Place & MunicipalityFacts} Municipality */
@@ -92,7 +95,7 @@
 /**
  * @typedef {object} AssessmentFacts
  * @property {Crop} crop Crop assessed.
- * @property {NearbyMunicipality} municipality Municipality of the nearest seat.
+ * @property {NearbyMunicipality} municipality The chosen municipality.
  * @property {NearbyMunicipality} nearest_with_crop Nearest one with the crop.
  * @property {ElevationRange|null} neighbor_elevation Elevation of the
  *     neighbors.
@@ -190,15 +193,21 @@
  */
 
 /**
- * @typedef {Point & {name: string, elevation: number|null}} Site
+ * Place in use. The default is the seat of the municipality.
+ * @typedef {Point & {elevation: number|null, isPlot: boolean}} Site
  */
 
-/** @typedef {Site & {crop: Crop}} ComparedSite */
+/**
+ * Municipality of the comparison. The slot is its color, which it keeps when
+ * others are removed.
+ * @typedef {{code: string, slot: number}} ComparedMunicipality
+ */
+
+/** @typedef {'explore'|'compare'|'guide'} Tab */
 
 /**
- * Site of the comparison. The slot is its color, which it keeps when others are
- * removed.
- * @typedef {ComparedSite & {slot: number}} StoredSite
+ * Content of the panel with the details.
+ * @typedef {{title: string, content: Node[]}} SheetContent
  */
 
 /**

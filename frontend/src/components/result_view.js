@@ -1,290 +1,359 @@
 /**
- * @fileoverview Result of a query: the verdict first, then what is known of the
- * place.
+ * @fileoverview Result of a municipality: the forecast first, then what is
+ * known of the place. Each figure opens its details.
  */
 
+import {titleCase} from '../i18n/format.js';
 import {messages} from '../i18n/index.js';
-import {periodLabels, PERIODS, yearlyRainfall} from '../services/summaries.js';
-import {historyChart, rainfallChart} from './charts.js';
-import {h, table} from './dom.js';
+import {
+  countOwnYears,
+  timesInTen,
+  yearlyRainfall,
+} from '../services/summaries.js';
+import {highestValue} from './chart_scale.js';
+import {
+  dataSheet,
+  elevationSheet,
+  levelSheet,
+  rainfallSheet,
+  reliabilitySheet,
+  suitabilitySheet,
+  tableSheet,
+} from './detail_sheets.js';
+import {h} from './dom.js';
+import {historyPainter} from './history_chart.js';
+import {icon, levelBars, monthBars, ridge, shareBar, tenDots} from './marks.js';
+import {YearChart, yearButtons, yearState} from './year_chart.js';
 
 /**
  * @import {
- *   Assessment, ClassifiedAssessment, ForecastValidation, Metadata, Site, SuitabilityClass,
+ *   Assessment, Metadata, Municipality, SheetContent, Site,
  * } from '../types.js'
  */
 
-const UPRA_URL = 'https://sipra.upra.gov.co/nacional';
-/** Closer than this, the site is the municipal seat itself. */
-const SEAT_DISTANCE_KM = 0.5;
+/**
+ * @typedef {object} ResultActions
+ * @property {(content: SheetContent) => void} onDetails Shows some details.
+ * @property {() => void} onPlot Opens the form of the plot.
+ * @property {() => void} onCompare Goes to the comparison with this
+ *     municipality in it.
+ * @property {boolean} isCompared Whether it is already there.
+ */
 
 /**
- * Shows the class of a zone and the figures behind it.
- * @param {ClassifiedAssessment} assessment Answer of the API.
+ * Shows the name of the place and the level of its zone.
+ * @param {Assessment} assessment Answer of the API.
+ * @param {Site} site Place in use.
  * @param {Metadata} metadata Validation results and years.
- * @return {Node[]} Content of the verdict.
+ * @param {ResultActions} actions What to do with the buttons.
+ * @return {HTMLElement} The heading.
  */
-function classifiedVerdict({zone, crop}, metadata) {
-  const labels = periodLabels(metadata);
-  const {yield_class: yieldClass} = zone.all;
-  const rows = PERIODS.flatMap((period) => {
-    const values = zone[period];
-    return values ? [messages.RESULT.periodRow(labels[period], values)] : [];
-  });
-  const parts = [
-    h(
-      'p',
-      {class: `zone-class zone-${yieldClass}`},
-      h('span', {'class': 'swatch', 'aria-hidden': 'true'}),
-      messages.RESULT.zone(yieldClass),
-    ),
-    h('p', {}, messages.RESULT.usualRange(metadata.neighbors, crop, zone.all)),
+function heading(assessment, site, metadata, {onDetails, onPlot}) {
+  const {LEVEL, PLOT} = messages;
+  const {municipality, status, crop} = assessment;
+  const level =
+    status === 'classified' ? assessment.zone.all.yield_class : null;
+  /** @type {string[]} */
+  let [name, detail] = [LEVEL.none, LEVEL.notReliable(crop)];
+  if (level) [name, detail] = [LEVEL.name[level], LEVEL.against];
+  if (status === 'too_far') [name, detail] = [LEVEL.none, LEVEL.tooFar];
+  const place = site.isPlot ? PLOT.ownPoint(site) : PLOT.seat;
+  return h(
+    'div',
+    {class: 'result-heading'},
     h(
       'div',
-      {class: 'table-scroll table-tight'},
-      table(messages.RESULT.periodHeaders, rows),
-    ),
-  ];
-  const [before, after] = PERIODS.map((period) => zone[period]?.yield_class);
-  if (before && after && before !== after) {
-    const year = metadata.last_year_old_series + 1;
-    const text = messages.RESULT.classChanged(before, after, labels, year);
-    parts.push(h('p', {class: 'note'}, text));
-  }
-  if (!metadata.crops[crop].level_supported) {
-    parts.push(h('p', {class: 'note'}, messages.RESULT.levelNotSupported));
-  }
-  return parts;
-}
-
-/**
- * Shows the verdict that fits the status of the assessment.
- * @param {Assessment} assessment Answer of the API.
- * @param {Metadata} metadata Validation results and years.
- * @return {Node[]} Content of the verdict.
- */
-function verdict(assessment, metadata) {
-  const {status, crop, nearest_with_crop: nearest} = assessment;
-  if (status === 'classified') return classifiedVerdict(assessment, metadata);
-  const [title, detail] =
-    status === 'too_far'
-      ? [
-          messages.RESULT.tooFar,
-          messages.RESULT.tooFarDetail(crop, nearest, metadata.max_distance_km),
-        ]
-      : [
-          messages.RESULT.notSupported(crop),
-          messages.RESULT.notSupportedDetail(crop),
-        ];
-  return [h('p', {class: 'zone-class'}, title), h('p', {}, detail)];
-}
-
-/**
- * Shows the official suitability of the municipality.
- * @param {Assessment} assessment Answer of the API.
- * @return {HTMLElement} The card.
- */
-function suitabilityCard({municipality, crop_record: record}) {
-  const shares = record?.suitability_pct;
-  const link = {href: UPRA_URL, target: '_blank', rel: 'noopener'};
-  /** @type {Node[]} */
-  let content = [h('p', {}, messages.SUITABILITY_CARD.missing)];
-  if (shares) {
-    const classes = /** @type {SuitabilityClass[]} */ (
-      Object.keys(messages.SUITABILITY)
-    );
-    const items = classes.map((key) =>
+      {},
       h(
-        'li',
-        {},
-        h('span', {}, messages.SUITABILITY[key]),
-        h(
-          'span',
-          {'class': 'track', 'aria-hidden': 'true'},
-          h('span', {class: 'fill', style: `width:${shares[key]}%`}),
-        ),
-        h('strong', {}, `${messages.formatNumber(shares[key], 1)}%`),
+        'h2',
+        {id: 'result-title', tabindex: '-1'},
+        titleCase(municipality.name),
       ),
-    );
-    content = [
-      h('p', {}, messages.SUITABILITY_CARD.intro(municipality)),
-      h('ul', {class: 'suitability'}, items),
-    ];
-  }
-  return h(
-    'section',
-    {class: 'card'},
-    h('h3', {}, messages.SUITABILITY_CARD.title),
-    content,
+      h(
+        'button',
+        {
+          'type': 'button',
+          'class': 'place',
+          'aria-haspopup': 'dialog',
+          'onclick': onPlot,
+        },
+        icon('pin'),
+        `${titleCase(municipality.department)} · ${place}`,
+        icon('edit'),
+      ),
+    ),
     h(
-      'p',
-      {},
-      messages.SUITABILITY_CARD.anyClass,
-      h('a', link, messages.SUITABILITY_CARD.link),
-      '.',
+      'button',
+      {
+        'type': 'button',
+        'class': 'level',
+        'aria-haspopup': 'dialog',
+        'onclick': () => onDetails(levelSheet(assessment, metadata)),
+      },
+      levelBars(level),
+      h('span', {}, h('strong', {}, name), h('span', {class: 'soft'}, detail)),
     ),
   );
 }
 
 /**
- * Shows the elevation of the neighboring municipalities and of the plot.
+ * Shows the forecast and the history, with the figures of the year on view.
  * @param {Assessment} assessment Answer of the API.
- * @param {number|null} elevation Elevation of the plot.
- * @return {HTMLElement|null} The card, or null without neighbors.
- */
-function elevationCard({neighbor_elevation: range}, elevation) {
-  if (!range) return null;
-  const site =
-    elevation === null
-      ? null
-      : h('p', {}, messages.ELEVATION_CARD.site(elevation, range));
-  return h(
-    'section',
-    {class: 'card'},
-    h('h3', {}, messages.ELEVATION_CARD.title),
-    h('p', {}, messages.ELEVATION_CARD.neighbors(range)),
-    site,
-  );
-}
-
-/**
- * Shows the rainfall and the temperature trend.
- * @param {Assessment} assessment Answer of the API.
- * @param {Metadata} metadata Years covered by the climate.
+ * @param {Metadata} metadata Validation results and years.
+ * @param {(content: SheetContent) => void} onDetails Shows some details.
  * @return {HTMLElement} The card.
  */
-function climateCard(assessment, metadata) {
-  const {municipality, monthly_rainfall_mm: rainfall, warming} = assessment;
-  /** @type {Node[]} */
-  const content = [];
-  if (rainfall) {
-    const text = messages.CLIMATE_CARD.rainfall(
-      municipality,
-      yearlyRainfall(rainfall),
-    );
-    content.push(h('p', {}, text), rainfallChart(rainfall));
-  }
-  if (warming) {
-    content.push(
-      h('p', {}, messages.CLIMATE_CARD.warming(warming, metadata)),
-      h('p', {class: 'note'}, messages.CLIMATE_CARD.notAProjection),
-    );
-  }
-  const title = h('h3', {}, messages.CLIMATE_CARD.title);
-  return h('section', {class: 'card'}, title, content);
-}
-
-/**
- * Shows the limits predicted for each year and how often they were right.
- * @param {Assessment} assessment Answer of the API.
- * @param {ForecastValidation|null} validation Test of the forecast.
- * @return {Node[]} Paragraphs that go before the chart.
- */
-function forecastSummary(assessment, validation) {
-  const {forecast, municipality, crop_record: record} = assessment;
-  if (!validation) return [];
-  const {years} = validation;
-  if (!forecast.length) {
-    return [h('p', {}, messages.FORECAST.missing(years[0].year))];
-  }
-  const rows = forecast.map((values, i) =>
-    messages.FORECAST.row(values, years[i]),
+function yieldCard(assessment, metadata, onDetails) {
+  const {FORECAST} = messages;
+  const {crop, municipality, crop_record: record, forecast} = assessment;
+  const history = record?.history ?? [];
+  const validation = metadata.crops[crop].forecast;
+  const tests = validation?.years ?? [];
+  const kicker = h('span', {class: 'kicker'});
+  const value = h('strong', {class: 'value'});
+  const detail = h('span', {class: 'soft'});
+  const accuracy = h('button', {
+    'type': 'button',
+    'class': 'accuracy',
+    'aria-haspopup': 'dialog',
+    'onclick': () => validation && onDetails(reliabilitySheet(validation)),
+  });
+  const buttons = yearButtons(
+    forecast.map((values) => values.year),
+    (year) => state.point(year),
   );
-  return [
-    h('p', {class: 'forecast-range'}, messages.FORECAST.range(forecast[0])),
-    h('p', {}, messages.FORECAST.center(forecast[0], municipality)),
+
+  /**
+   * Writes the figures of a year.
+   * @param {number} year Year.
+   * @return {void}
+   */
+  const write = (year) => {
+    const next = forecast.find((values) => values.year === year);
+    const past = history.find((values) => values.year === year);
+    const test = tests.find((values) => values.year === year);
+    let text = messages.NO_DATA;
+    let note = past ? (messages.DISCARD_REASON[past.flag] ?? '') : '';
+    if (next) {
+      text = messages.formatRange(next.low_t_ha, next.high_t_ha);
+      note = FORECAST.center(next.yield_t_ha);
+    } else if (past && past.yield_t_ha !== null) {
+      text = messages.formatNumber(past.yield_t_ha, 2);
+      note = messages.RECORD_FLAG[past.flag] ?? '';
+    }
+    kicker.textContent = next
+      ? FORECAST.predicted(year)
+      : FORECAST.reported(year);
+    const unit = text === messages.NO_DATA ? null : h('small', {}, ' t/ha');
+    value.replaceChildren(text, unit ?? '');
+    detail.textContent = note;
+    buttons.show(year);
+    if (test) {
+      const times = timesInTen(test.coverage_pct);
+      accuracy.replaceChildren(
+        tenDots(times),
+        h('strong', {}, FORECAST.right(times, test.coverage_pct)),
+        h('span', {class: 'soft'}, FORECAST.worst(test.worst_coverage_pct)),
+      );
+    }
+  };
+
+  const first = forecast[0]?.year ?? metadata.last_year;
+  const chart = new YearChart(
+    {
+      metadata,
+      ahead: forecast.length,
+      highest: highestValue(history, forecast),
+      label: FORECAST.chart(crop, municipality),
+      paint: historyPainter(history, forecast, metadata),
+      onYear: (year) => state.point(year),
+      onLeave: () => state.leave(),
+    },
+    first,
+  );
+  const state = yearState(first, metadata.last_year, (year) => {
+    write(year);
+    chart.show(year);
+  });
+  write(first);
+  const isCopied = history.at(-1)?.flag === 'copied';
+  return h(
+    'section',
+    {class: 'card yields'},
     h(
       'div',
-      {class: 'table-scroll table-tight'},
-      table(messages.FORECAST.headers, rows),
-    ),
-    ...(record?.history.at(-1)?.flag === 'copied'
-      ? [h('p', {class: 'note'}, messages.FORECAST.copied)]
-      : []),
-  ];
-}
-
-/**
- * Explains how far the forecast can be trusted.
- * @param {ForecastValidation} validation Test of the forecast.
- * @return {Node[]} Paragraphs that go after the chart.
- */
-function forecastReliability(validation) {
-  return [
-    h(
-      'p',
-      {},
-      h('strong', {}, messages.FORECAST.reliability),
-      messages.FORECAST.coverage(validation),
-    ),
-    h('p', {}, messages.FORECAST.yearsAhead),
-    h('p', {}, messages.FORECAST.againstPreviousYear(validation)),
-    h('p', {class: 'note'}, messages.FORECAST.method),
-  ];
-}
-
-/**
- * Shows the yearly history, the forecast and the quality of the data.
- * @param {Assessment} assessment Answer of the API.
- * @param {Metadata} metadata Years covered by the data.
- * @return {HTMLElement} The card.
- */
-function historyCard(assessment, metadata) {
-  const {municipality, crop, crop_record: record, forecast} = assessment;
-  /** @type {Node[]} */
-  let content = [h('p', {}, messages.HISTORY_CARD.missing(crop))];
-  if (record?.history.some((r) => r.yield_t_ha !== null)) {
-    const title = messages.CHARTS.historyTitle(crop, municipality);
-    const changeYear = metadata.last_year_old_series + 1;
-    const validation = metadata.crops[crop].forecast;
-    content = [
-      ...forecastSummary(assessment, validation),
-      historyChart(record.history, title, metadata, forecast),
-      ...(validation && forecast.length ? forecastReliability(validation) : []),
+      {class: 'figures'},
       h(
         'p',
-        {},
-        h('strong', {}, messages.HISTORY_CARD.quality),
-        messages.HISTORY_CARD.qualityDetail(record.quality),
+        {'class': 'readout', 'aria-live': 'polite'},
+        kicker,
+        value,
+        detail,
       ),
-      h('p', {class: 'note'}, messages.HISTORY_CARD.seriesBreak(changeYear)),
-    ];
-  }
-  const heading = h('h3', {}, messages.HISTORY_CARD.title);
-  return h('section', {class: 'card card-wide'}, heading, content);
+      forecast.length ? accuracy : null,
+    ),
+    forecast.length
+      ? buttons.node
+      : h('p', {class: 'soft'}, FORECAST.missing(metadata.last_year + 1)),
+    chart.node,
+    forecast.length && isCopied
+      ? h('p', {class: 'soft'}, FORECAST.copied)
+      : null,
+    h(
+      'div',
+      {class: 'card-foot'},
+      h('p', {class: 'soft'}, FORECAST.average),
+      h(
+        'button',
+        {
+          'type': 'button',
+          'class': 'link-button',
+          'aria-haspopup': 'dialog',
+          'onclick': () => onDetails(tableSheet(assessment)),
+        },
+        FORECAST.showTable,
+      ),
+    ),
+  );
 }
 
 /**
- * Shows the complete result of a site.
+ * Creates a button with a figure that opens its details.
+ * @param {string} title What the figure is.
+ * @param {string} value Figure.
+ * @param {string} unit What goes under it.
+ * @param {Node|null} drawing Small drawing.
+ * @param {(() => void)|null} onclick Shows the details, or null without any.
+ * @return {HTMLElement} The tile.
+ */
+function tile(title, value, unit, drawing, onclick) {
+  const attributes = {
+    'type': 'button',
+    'class': 'tile',
+    'aria-haspopup': 'dialog',
+    'disabled': onclick ? null : '',
+    'onclick': onclick ?? (() => {}),
+  };
+  return h(
+    'button',
+    attributes,
+    h('span', {class: 'tile-title'}, title),
+    h('strong', {}, value),
+    drawing,
+    h('span', {class: 'soft'}, unit),
+  );
+}
+
+/**
+ * Shows what is known of the place in four figures.
  * @param {Assessment} assessment Answer of the API.
- * @param {Site} site Site that was queried.
+ * @param {Site} site Place in use.
  * @param {Metadata} metadata Validation results and years.
- * @param {() => void} onCompare Adds the site to the comparison.
+ * @param {(content: SheetContent) => void} onDetails Shows some details.
+ * @return {HTMLElement} The tiles.
+ */
+function tiles(assessment, site, metadata, onDetails) {
+  const {DATA, ELEVATION, NO_DATA, RAINFALL, SUITABILITY_SHEET} = messages;
+  const {crop_record: record, monthly_rainfall_mm: rainfall} = assessment;
+  const shares = record?.suitability_pct;
+  const suitable = shares ? shares.high + shares.medium : 0;
+  const history = record?.history ?? [];
+  const own = countOwnYears(history);
+  return h(
+    'div',
+    {class: 'tiles'},
+    tile(
+      SUITABILITY_SHEET.title,
+      shares ? messages.formatPercent(suitable) : NO_DATA,
+      SUITABILITY_SHEET.highOrMedium,
+      shares ? shareBar(suitable) : null,
+      () => onDetails(suitabilitySheet(assessment)),
+    ),
+    tile(
+      RAINFALL.title,
+      rainfall ? RAINFALL.amount(yearlyRainfall(rainfall)) : NO_DATA,
+      RAINFALL.yearly,
+      rainfall ? monthBars(rainfall) : null,
+      rainfall ? () => onDetails(rainfallSheet(rainfall)) : null,
+    ),
+    tile(
+      ELEVATION.title,
+      site.elevation === null ? NO_DATA : ELEVATION.meters(site.elevation),
+      ELEVATION.aboveSea,
+      ridge(),
+      () => onDetails(elevationSheet(assessment, site, metadata)),
+    ),
+    tile(
+      DATA.title,
+      record ? messages.QUALITY[record.quality] : NO_DATA,
+      `${own}/${history.length} ${DATA.ownYears}`,
+      shareBar(history.length ? (own / history.length) * 100 : 0, 'track-ink'),
+      () => onDetails(dataSheet(assessment, metadata)),
+    ),
+  );
+}
+
+/**
+ * Reminds what to do before planting.
+ * @return {HTMLElement} The section.
+ */
+function beforePlanting() {
+  const {BEFORE} = messages;
+  return h(
+    'section',
+    {},
+    h('h3', {}, BEFORE.title),
+    h(
+      'ul',
+      {class: 'before'},
+      h('li', {}, icon('visit'), BEFORE.visit),
+      h('li', {}, icon('soil'), BEFORE.soil),
+      h('li', {}, icon('legal'), BEFORE.legal),
+    ),
+  );
+}
+
+/**
+ * Shows the complete result of a municipality.
+ * @param {Assessment} assessment Answer of the API.
+ * @param {Site} site Place in use.
+ * @param {Metadata} metadata Validation results and years.
+ * @param {ResultActions} actions What to do with the buttons.
  * @return {Node[]} Content of the section.
  */
-export function resultView(assessment, site, metadata, onCompare) {
-  const {municipality, crop} = assessment;
-  const isSeat = municipality.distance_km < SEAT_DISTANCE_KM;
-  const seat = isSeat
-    ? messages.RESULT.isSeat(municipality)
-    : messages.RESULT.nearestSeat(municipality);
-  const button = {type: 'button', onclick: onCompare};
+export function resultView(assessment, site, metadata, actions) {
+  const {COMPARISON} = messages;
+  const compare = {
+    type: 'button',
+    class: 'primary',
+    onclick: actions.onCompare,
+  };
   return [
+    heading(assessment, site, metadata, actions),
+    yieldCard(assessment, metadata, actions.onDetails),
     h(
-      'div',
-      {class: 'verdict'},
-      h('h2', {}, messages.RESULT.title(crop, site.name)),
-      verdict(assessment, metadata),
-      h('p', {class: 'help'}, seat),
-      h('button', button, messages.RESULT.addToComparison),
+      'button',
+      compare,
+      icon('lines'),
+      actions.isCompared ? COMPARISON.see : COMPARISON.start,
     ),
-    h(
-      'div',
-      {class: 'cards'},
-      historyCard(assessment, metadata),
-      suitabilityCard(assessment),
-      elevationCard(assessment, site.elevation),
-      climateCard(assessment, metadata),
-    ),
+    tiles(assessment, site, metadata, actions.onDetails),
+    beforePlanting(),
+  ];
+}
+
+/**
+ * Tells that the municipality has no records of the crop.
+ * @param {Municipality} municipality Chosen municipality.
+ * @param {string} text Explanation.
+ * @param {() => void} onSearch Opens the list of municipalities.
+ * @return {Node[]} Content of the section.
+ */
+export function missingView(municipality, text, onSearch) {
+  const button = {type: 'button', class: 'primary', onclick: onSearch};
+  return [
+    h('h2', {id: 'result-title', tabindex: '-1'}, titleCase(municipality.name)),
+    h('p', {}, text),
+    h('button', button, icon('search'), messages.PICKER.another),
   ];
 }
