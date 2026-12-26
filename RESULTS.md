@@ -6,7 +6,7 @@
 
 3. **Does location help to choose where to sow?** Test: decide with 2007-2018 from the ten neighboring municipalities and look at what happened in 2019-2025. In coffee, only as rough guidance: it ranks zones but misses the level. Rank correlation 0.36 (95% CI: 0.19 to 0.48), R² -0.09; the municipalities marked as high yielded 1.04 times the national mean and those marked as low, 0.89. In cocoa, the neighbors do not help to choose. Rank correlation 0.11 (95% CI: -0.02 to 0.21), R² -0.41; the municipalities marked as high yielded 1.03 times the national mean and those marked as low, 0.97. The best of the other models (ridge: coordinates and elevation) barely ranks: 0.18 (95% CI: 0.09 to 0.24), with 1.03 against 0.94. It is a weak signal, picked among several models, and is not enough to choose a site.
 
-4. **Can the next year be forecast?** Only as a range. Test: predict each year with the earlier ones and give a range that should contain 80% of the yields. In coffee, it contained 80% of the yields, and 39% in the worst year (2017); the central value does not provably improve on repeating the previous year (change in R² -0.041 (95% CI: -0.174 to 0.158)). In cocoa, it contained 79% of the yields, and 47% in the worst year (2019); the central value does not provably improve on repeating the previous year (change in R² 0.045 (95% CI: -0.016 to 0.123)).
+4. **Can the next years be forecast?** Only as a range. Test: predict each year with the earlier ones and give a range that should contain 80% of the yields. In coffee, it contained 80% of the yields, and 39% in the worst year (2017); the central value does not provably improve on repeating the previous year (change in R² -0.041 (95% CI: -0.174 to 0.158)). In cocoa, it contained 79% of the yields, and 47% in the worst year (2019); the central value does not provably improve on repeating the previous year (change in R² 0.045 (95% CI: -0.016 to 0.123)). The years ahead that can be shown, with the share of yields that their ranges contained: 2 in coffee (between 80% and 81%); 4 in cocoa (between 78% and 83%).
 
 R² measures how much of the yield differences is predicted: 1 is perfect and 0 is the same as always predicting the mean. 95% CI is the confidence interval. A contribution only counts as proven when its interval does not include zero.
 
@@ -326,7 +326,7 @@ Of the municipalities marked as high by the neighbors, old → new, these ended 
 
 The app shows a zone class only when the Spearman interval of that test is above zero. The original rule also required an R² above zero and was changed after seeing the results; the reason is in DECISIONS.md.
 
-## 4. Forecast of the next year
+## 4. Forecast of the next years
 
 LightGBM is trained for five quantiles of the yield with the history of the municipalities, and its limits are moved by the errors of earlier test years. It was chosen among three methods by its pinball loss, which grows when a range is wrong or too wide; choosing with the same years makes it look slightly better than it is. The wide range should contain 80% of the yields and the narrow one, 50%:
 
@@ -391,6 +391,23 @@ Percentage of yields inside, below and above the wide range. A whole year can go
 | cocoa | 2025 | 82 | 5 | 13 |
 
 The rule that was set before the first test only showed the forecast of a crop when the wide range contained at least 75% of the yields, in all the years and in the recent ones, and the central value provably improved on repeating the previous year. Would it be met now? Coffee, no; cocoa, no. The app shows the forecast anyway, with these figures next to it; the reason is in DECISIONS.md.
+
+The same method, with its own models for each number of years ahead and only with what was known when each forecast was made. The ranges keep their share because they widen. A simple range uses the last yield of the municipality with its earlier errors, or the yields of the whole country:
+
+| Crop | Years ahead | Tested years | % in wide range | Worst year | Mean width, t/ha | Pinball loss | Loss, last yield | Loss, country | Meets the rule | Shown |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| coffee | 1 | 10 | 80 | 39 (2017) | 0.68 | 0.0761 | 0.0731 | 0.0988 | no | yes |
+| coffee | 2 | 8 | 81 | 59 (2018) | 0.86 | 0.0952 | 0.1092 | 0.1028 | yes | yes |
+| coffee | 3 | 6 | 85 | 77 (2025) | 0.99 | 0.1027 | 0.1397 | 0.0980 | no | no |
+| coffee | 4 | 4 | 84 | 80 (2023) | 1.11 | 0.1103 | 0.1660 | 0.1048 | no | no |
+| coffee | 5 | 2 | 90 | 89 (2025) | 1.31 | 0.1091 | 0.1547 | 0.1249 | no | no |
+| cocoa | 1 | 10 | 79 | 47 (2019) | 0.27 | 0.0326 | 0.0338 | 0.0507 | yes | yes |
+| cocoa | 2 | 8 | 78 | 57 (2020) | 0.40 | 0.0451 | 0.0497 | 0.0514 | yes | yes |
+| cocoa | 3 | 6 | 80 | 66 (2020) | 0.47 | 0.0511 | 0.0578 | 0.0528 | yes | yes |
+| cocoa | 4 | 4 | 83 | 76 (2022) | 0.50 | 0.0539 | 0.0622 | 0.0556 | yes | yes |
+| cocoa | 5 | 2 | 83 | 83 (2025) | 0.52 | 0.0579 | 0.0690 | 0.0594 | no | no |
+
+A year is shown when it has at least 4 tested years, its range contained at least 75% of the yields, its pinball loss is lower than that of both simple ranges and the years before it are shown too. The next year is always shown, as explained above.
 
 ## Limits
 

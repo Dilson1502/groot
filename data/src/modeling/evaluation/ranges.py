@@ -93,24 +93,51 @@ def by_year(
     predicted: np.ndarray,
     years: np.ndarray,
     correct: Correction,
+    years_ahead: int = 1,
 ) -> np.ndarray:
-    """Corrects each year only with what was known before it.
+    """Corrects each year only with what was known when it was forecast.
 
     Args:
         actual: Observed yields.
         predicted: Out-of-sample quantiles of the same rows.
         years: Year of each row.
         correct: Correction to apply.
+        years_ahead: Years between the last known one and the forecast one.
 
     Returns:
         The quantiles, never negative. They are missing in the first years,
         which do not have enough earlier errors.
     """
     output = np.full(predicted.shape, np.nan)
-    for year in np.unique(years)[MIN_ERROR_YEARS:]:
-        now, before = years == year, years < year
+    for year in np.unique(years):
+        now, before = years == year, years <= year - years_ahead
+        if len(np.unique(years[before])) < MIN_ERROR_YEARS:
+            continue
         output[now] = correct(predicted[now], actual[before], predicted[before])
     return np.maximum(output, 0)
+
+
+def hits(actual: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
+    """Counts the yields inside and outside their range.
+
+    Args:
+        actual: Observed yields.
+        predicted: Quantiles of the same rows.
+
+    Returns:
+        Number of rows, percentages and mean width.
+    """
+    low, inner_low, _, inner_high, high = predicted.T
+    below, above = 100 * (actual < low).mean(), 100 * (actual > high).mean()
+    inside = (actual >= inner_low) & (actual <= inner_high)
+    return {
+        "n": len(actual),
+        "coverage_pct": 100 - below - above,
+        "below_pct": below,
+        "above_pct": above,
+        "inner_coverage_pct": 100 * inside.mean(),
+        "mean_width": (high - low).mean(),
+    }
 
 
 def pinball_loss(actual: np.ndarray, predicted: np.ndarray) -> float:

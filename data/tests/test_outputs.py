@@ -84,6 +84,19 @@ _COLUMNS = {
     }
     | _CONTRIBUTION,
     "forecast_by_year.csv": {"crop", "year", "n", "coverage_pct"},
+    "horizon_validation.csv": {
+        "crop",
+        "years_ahead",
+        "tested_years",
+        "coverage_pct",
+        "worst_coverage_pct",
+        "pinball_loss",
+        "pinball_last_yield",
+        "pinball_national",
+        "meets_rule",
+        "shown",
+    },
+    "horizon_by_year.csv": {"crop", "years_ahead", "year", "coverage_pct"},
     "federation_contribution.csv": {"subset", "model", "block"} | _CONTRIBUTION,
     "location_validation.csv": {
         "crop",
@@ -181,14 +194,27 @@ def test_mandatory_rows_and_repetitions() -> None:
     assert "neighbors (10 nearest)" in location_models
 
 
-def test_forecasts_are_for_the_first_year_without_data() -> None:
+def test_forecasts_are_for_the_years_that_are_shown() -> None:
     forecasts = _read("forecasts.csv")
     last_year = _read("national_series.csv")["year"].max()
-    assert set(forecasts["year"]) == {last_year + 1}
-    assert not forecasts.duplicated(["crop", "code"]).any()
+    test = _read("horizon_validation.csv")
+    shown = test[test["shown"]]
+    expected = set(zip(shown["crop"], shown["years_ahead"], strict=True))
+    ahead = forecasts["year"] - last_year
+    assert set(zip(forecasts["crop"], ahead, strict=True)) == expected
+    assert not forecasts.duplicated(["crop", "code", "year"]).any()
     limits = forecasts[["q10", "q25", "q50", "q75", "q90"]]
     assert (limits["q10"] >= 0).all()
     assert (limits.diff(axis=1).iloc[:, 1:] >= 0).all(axis=None)
+
+
+def test_the_first_year_ahead_repeats_the_test_of_the_method() -> None:
+    chosen = _read("forecast_validation.csv")
+    chosen = chosen[chosen["subset"] == "all"].set_index("crop")
+    ahead = _read("horizon_validation.csv")
+    first = ahead[ahead["years_ahead"] == 1].set_index("crop")
+    columns = ["n", "coverage_pct", "mean_width"]
+    pd.testing.assert_frame_equal(first[columns], chosen[columns], rtol=1e-3)
 
 
 def test_the_forecast_uses_the_method_with_the_lowest_loss() -> None:
@@ -232,7 +258,7 @@ def test_the_report_has_the_figures_of_the_tables() -> None:
 def test_the_database_matches_the_tables() -> None:
     location = _read("location_validation.csv")
     climate = _read("climate_contribution.csv")
-    forecasts = _read("forecast_validation.csv")
+    forecasts = _read("horizon_validation.csv")
     with psycopg.connect(
         os.environ["DATABASE_URL"], row_factory=rows.dict_row
     ) as connection:
@@ -243,9 +269,8 @@ def test_the_database_matches_the_tables() -> None:
         )
         served = {row["crop"]: row for row in accuracy}
         validation = connection.execute(
-            "SELECT * FROM serving.forecast_validation"
-        )
-        tested = {row["crop"]: row for row in validation}
+            "SELECT * FROM serving.forecast_years ORDER BY crop, year"
+        ).fetchall()
         excluded = connection.execute(
             "SELECT count(*) AS n FROM serving.yearly_yields "
             "WHERE yield_t_ha IS NULL"
@@ -270,9 +295,8 @@ def test_the_database_matches_the_tables() -> None:
             & (climate["without"] == "lgbm: history")
         ].iloc[0]
         assert data["delta_r2"] == pytest.approx(future["delta_r2"], abs=6e-4)
-        test = forecasts[
-            (forecasts["crop"] == crop) & (forecasts["subset"] == "all")
-        ].iloc[0]
-        assert tested[crop]["coverage_pct"] == pytest.approx(
-            test["coverage_pct"], abs=0.06
+        shown = forecasts[(forecasts["crop"] == crop) & forecasts["shown"]]
+        coverage = [r["coverage_pct"] for r in validation if r["crop"] == crop]
+        assert coverage == pytest.approx(
+            shown["coverage_pct"].tolist(), abs=0.06
         )

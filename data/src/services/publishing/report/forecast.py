@@ -1,16 +1,17 @@
-"""Question 4 of the report: can the next year be forecast?"""
+"""Question 4 of the report: can the next years be forecast?"""
 
 from src.config import settings
 from src.modeling.evaluation import ranges
 from src.services.experiments import base
 from src.services.experiments import forecast
+from src.services.experiments import horizons
 from src.services.publishing import forecast_rows
 from src.services.publishing.report import formatting
 from src.services.publishing.report import results as results_lib
 
 
 def answer(results: results_lib.Results) -> str:
-    """Answers whether the next year can be forecast.
+    """Answers whether the next years can be forecast.
 
     Args:
         results: Delivered results.
@@ -35,7 +36,32 @@ def answer(results: results_lib.Results) -> str:
     return (
         "Only as a range. Test: predict each year with the earlier ones and "
         f"give a range that should contain {ranges.NOMINAL_PCT}% of the "
-        "yields. " + " ".join(phrases)
+        "yields. " + " ".join(phrases) + " " + _reach(results)
+    )
+
+
+def _reach(results: results_lib.Results) -> str:
+    """Tells how many years ahead the forecast of each crop goes.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        A sentence.
+    """
+    table = results["horizon_validation"]
+    shown = table[table["shown"]]
+    parts = []
+    for crop in settings.CROPS:
+        own = shown[shown["crop"] == crop]
+        low, high = (
+            formatting.number(value, 0)
+            for value in (own["coverage_pct"].min(), own["coverage_pct"].max())
+        )
+        parts.append(f"{len(own)} in {crop} (between {low}% and {high}%)")
+    return (
+        "The years ahead that can be shown, with the share of yields that "
+        f"their ranges contained: {'; '.join(parts)}."
     )
 
 
@@ -49,7 +75,7 @@ def render(results: results_lib.Results) -> str:
         Markdown text.
     """
     return "\n\n".join((
-        "## 4. Forecast of the next year",
+        "## 4. Forecast of the next years",
         "LightGBM is trained for five quantiles of the yield with the history "
         "of the municipalities, and its limits are moved by the errors of "
         "earlier test years. It was chosen among three methods by its pinball "
@@ -66,7 +92,61 @@ def render(results: results_lib.Results) -> str:
         "together:",
         _by_year(results),
         _first_rule(results),
+        "The same method, with its own models for each number of years ahead "
+        "and only with what was known when each forecast was made. The ranges "
+        "keep their share because they widen. A simple range uses the last "
+        "yield of the municipality with its earlier errors, or the yields of "
+        "the whole country:",
+        _horizons(results),
+        "A year is shown when it has at least "
+        f"{horizons.MIN_TESTED_YEARS} tested years, its range contained at "
+        f"least {horizons.MIN_COVERAGE_PCT}% of the yields, its pinball loss "
+        "is lower than that of both simple ranges and the years before it are "
+        "shown too. The next year is always shown, as explained above.",
     ))
+
+
+def _horizons(results: results_lib.Results) -> str:
+    """Lists the test of each number of years ahead.
+
+    Args:
+        results: Delivered results.
+
+    Returns:
+        Markdown table.
+    """
+    return formatting.markdown_table(
+        (
+            "Crop",
+            "Years ahead",
+            "Tested years",
+            "% in wide range",
+            "Worst year",
+            "Mean width, t/ha",
+            "Pinball loss",
+            "Loss, last yield",
+            "Loss, country",
+            "Meets the rule",
+            "Shown",
+        ),
+        [
+            (
+                row["crop"],
+                row["years_ahead"],
+                row["tested_years"],
+                formatting.number(row["coverage_pct"], 0),
+                f"{formatting.number(row['worst_coverage_pct'], 0)} "
+                f"({row['worst_year']})",
+                formatting.number(row["mean_width"]),
+                formatting.number(row["pinball_loss"], 4),
+                formatting.number(row["pinball_last_yield"], 4),
+                formatting.number(row["pinball_national"], 4),
+                "yes" if row["meets_rule"] else "no",
+                "yes" if row["shown"] else "no",
+            )
+            for _, row in results["horizon_validation"].iterrows()
+        ],
+    )
 
 
 def _comparison(results: results_lib.Results) -> str:

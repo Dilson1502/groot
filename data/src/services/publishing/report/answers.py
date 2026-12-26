@@ -25,7 +25,7 @@ def render(results: results_lib.Results) -> str:
         "2. **Which other data help?** " + _other_data(results),
         "3. **Does location help to choose where to sow?** "
         + _location(results),
-        "4. **Can the next year be forecast?** " + forecast.answer(results),
+        "4. **Can the next years be forecast?** " + forecast.answer(results),
         "R² measures how much of the yield differences is predicted: 1 is "
         "perfect and 0 is the same as always predicting the mean. 95% CI "
         "is the confidence interval. A contribution only counts as proven "

@@ -6,6 +6,7 @@ import pytest
 
 from src.modeling.evaluation import ranges
 from src.modeling.models import quantiles
+from src.services.experiments import horizons
 from src.services.publishing import forecast_rows
 
 _CORRECTIONS = [ranges.add_errors, ranges.conformal]
@@ -35,6 +36,18 @@ def test_the_first_years_have_no_range() -> None:
     table = ranges.by_year(np.ones(7), _predicted(7), years, ranges.unchanged)
     known = np.isfinite(table).all(axis=1)
     assert years[known].tolist() == [2016, 2017, 2018, 2019]
+
+
+def test_a_longer_forecast_waits_for_errors_that_were_already_known() -> None:
+    years = np.repeat(range(2015, 2024), 50)
+    predicted = _predicted(len(years))
+    actual = 5 + np.random.default_rng(1).normal(size=len(years))
+    before = ranges.by_year(actual, predicted, years, ranges.conformal, 3)
+    known = np.isfinite(before).all(axis=1)
+    assert np.unique(years[known]).tolist() == [2020, 2021, 2022, 2023]
+    actual[years >= 2021] += 3
+    after = ranges.by_year(actual, predicted, years, ranges.conformal, 3)
+    np.testing.assert_array_equal(before[known], after[known])
 
 
 @pytest.mark.parametrize("correct", _CORRECTIONS)
@@ -103,3 +116,26 @@ def test_the_first_rule_needs_every_condition(
     )
     assert test.meets_first_rule == expected
     assert test.worst["year"] == 2019
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({}, True),
+        ({"tested_years": 3}, False),
+        ({"coverage_pct": 74.9}, False),
+        ({"pinball_last_yield": 0.1}, False),
+        ({"pinball_national": 0.1}, False),
+    ],
+)
+def test_the_rule_of_the_years_ahead_needs_every_condition(
+    changes: dict[str, float], expected: bool
+) -> None:
+    row = {
+        "tested_years": 4,
+        "coverage_pct": 75,
+        "pinball_loss": 0.1,
+        "pinball_last_yield": 0.2,
+        "pinball_national": 0.2,
+    }
+    assert horizons.meets_rule({**row, **changes}) == expected

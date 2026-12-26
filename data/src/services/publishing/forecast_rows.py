@@ -77,21 +77,42 @@ def validation(
     Returns:
         The row of the crop.
     """
-    test = find_test(tables, crop)
-    everything, worst = test.everything, test.worst
+    everything = find_test(tables, crop).everything
     return serving.ForecastValidation(
         crop=crop,
-        year=int(test.by_year["year"].max()) + 1,
-        first_test_year=int(test.by_year["year"].min()),
-        coverage_pct=round(float(everything["coverage_pct"]), 1),
-        inner_coverage_pct=round(float(everything["inner_coverage_pct"]), 1),
-        worst_year=int(worst["year"]),
-        worst_coverage_pct=round(float(worst["coverage_pct"]), 1),
         r2_previous_year=round(float(everything["r2_without"]), 3),
         r2_model=round(float(everything["r2_with"]), 3),
         ci_low=round(float(everything["ci_low"]), 3),
         ci_high=round(float(everything["ci_high"]), 3),
     )
+
+
+def years(
+    tables: dict[str, pd.DataFrame], last_year: int
+) -> list[serving.ForecastYear]:
+    """Builds the test of each year that is shown.
+
+    Args:
+        tables: Delivered tables, by name.
+        last_year: Last year with data.
+
+    Returns:
+        One row per crop and predicted year.
+    """
+    table = tables["horizon_validation"]
+    rows: Iterable[Any] = table[table["shown"]].itertuples()
+    return [
+        serving.ForecastYear(
+            crop=r.crop,
+            year=last_year + r.years_ahead,
+            tested_years=r.tested_years,
+            coverage_pct=round(r.coverage_pct, 1),
+            inner_coverage_pct=round(r.inner_coverage_pct, 1),
+            worst_year=r.worst_year,
+            worst_coverage_pct=round(r.worst_coverage_pct, 1),
+        )
+        for r in rows
+    ]
 
 
 def forecasts(
@@ -104,13 +125,14 @@ def forecasts(
         codes: Municipalities to include.
 
     Returns:
-        One row per municipality and crop.
+        One row per municipality, crop and year.
     """
     rows: Iterable[Any] = tables["forecasts"].itertuples()
     return [
         serving.YieldForecast(
             code=r.code,
             crop=r.crop,
+            year=r.year,
             low_t_ha=round(r.q10, 3),
             inner_low_t_ha=round(r.q25, 3),
             yield_t_ha=round(r.q50, 3),

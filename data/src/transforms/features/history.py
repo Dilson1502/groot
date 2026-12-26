@@ -77,3 +77,33 @@ def next_year(records: pd.DataFrame, year: int) -> pd.DataFrame:
     return pd.concat(
         [everything.loc[is_new, ["code", "year"]], features[is_new]], axis=1
     ).reset_index(drop=True)
+
+
+def ahead(records: pd.DataFrame, years_ahead: int) -> pd.DataFrame:
+    """Joins each year with the history that was known some years before.
+
+    Args:
+        records: Valid records of one crop, with the columns of `history`.
+        years_ahead: Years between the last known one and the described one; one
+            is the next year.
+
+    Returns:
+        Code, year, yield and history features of the records with a yield in
+        the last known year, in their order, followed by the municipalities in
+        the years to come, without yield.
+    """
+    last = records["year"].max()
+    features = pd.concat(
+        [
+            next_year(records[records["year"] < y], y)
+            for y in range(records["year"].min() + 1, last + 2)
+        ],
+        ignore_index=True,
+    )
+    features["year"] += years_ahead - 1
+    past = records[["code", "year", "yield_t_ha"]].merge(
+        features, on=["code", "year"], validate="1:1"
+    )
+    return pd.concat(
+        [past, features[features["year"] > last]], ignore_index=True
+    )
