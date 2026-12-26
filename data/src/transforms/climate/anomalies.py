@@ -1,4 +1,4 @@
-"""Climatology and standardized anomalies of the monthly cubes."""
+"""Compute the climatology and the anomalies of the monthly cubes."""
 
 import warnings
 
@@ -8,9 +8,14 @@ import pandas as pd
 from src.config import settings
 from src.io.schemas import climate
 
+# Treat a smaller deviation as a variable that does not change.
+_MIN_DEVIATION = 1e-6
 
-def climatology(cube: climate.MonthlyCube) -> tuple[np.ndarray, np.ndarray]:
-    """Summarizes each calendar month over the baseline period.
+
+def compute_climatology(
+    cube: climate.MonthlyCube,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Summarize each calendar month over the baseline period.
 
     Args:
         cube: Monthly climate.
@@ -19,15 +24,15 @@ def climatology(cube: climate.MonthlyCube) -> tuple[np.ndarray, np.ndarray]:
         Mean and standard deviation by municipality, variable and month.
     """
     start, end = (y - cube.first_year for y in settings.CLIMATE_BASELINE)
-    baseline = cube.by_calendar_month()[:, :, start : end + 1, :]
+    baseline = cube.split_by_calendar_month()[:, :, start : end + 1, :]
     with warnings.catch_warnings():
-        # San Andrés and Providencia have no soil moisture: they stay missing.
+        # Leave San Andrés and Providencia missing: they have no soil moisture.
         warnings.simplefilter("ignore", RuntimeWarning)
         return np.nanmean(baseline, axis=2), np.nanstd(baseline, axis=2, ddof=1)
 
 
-def anomalies(cube: climate.MonthlyCube) -> np.ndarray:
-    """Standardizes by municipality, variable and calendar month.
+def compute_anomalies(cube: climate.MonthlyCube) -> np.ndarray:
+    """Standardize by municipality, variable and calendar month.
 
     A variable without data (soil moisture in San Andres) becomes zero.
 
@@ -39,18 +44,18 @@ def anomalies(cube: climate.MonthlyCube) -> np.ndarray:
     """
     if cube.standardized:
         return cube.values
-    mean, deviation = climatology(cube)
-    deviation = np.where(deviation > 1e-6, deviation, np.nan)
-    normal = (cube.by_calendar_month() - mean[:, :, None, :]) / deviation[
+    mean, deviation = compute_climatology(cube)
+    deviation = np.where(deviation > _MIN_DEVIATION, deviation, np.nan)
+    normal = (cube.split_by_calendar_month() - mean[:, :, None, :]) / deviation[
         :, :, None, :
     ]
     return np.nan_to_num(normal.reshape(cube.values.shape))
 
 
-def oni_cube(
+def build_oni_cube(
     oni: pd.Series, codes: tuple[str, ...], last_year: int
 ) -> climate.MonthlyCube:
-    """Repeats the ONI for every municipality, like the climate cubes.
+    """Repeat the ONI for every municipality, like the climate cubes.
 
     Args:
         oni: Index by month.

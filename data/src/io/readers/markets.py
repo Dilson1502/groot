@@ -1,4 +1,4 @@
-"""Reads the Coffee Federation and World Bank spreadsheets."""
+"""Read the Coffee Federation and World Bank spreadsheets."""
 
 import datetime
 import pathlib
@@ -12,8 +12,8 @@ from src.config import settings
 from src.io import raw_files
 
 
-def _sheet(path: pathlib.Path, pattern: str) -> list[tuple[Any, ...]]:
-    """Reads the first sheet whose name contains a pattern.
+def _read_sheet(path: pathlib.Path, pattern: str) -> list[tuple[Any, ...]]:
+    """Read the first sheet whose name contains a pattern.
 
     Args:
         path: Excel workbook.
@@ -32,8 +32,8 @@ def _sheet(path: pathlib.Path, pattern: str) -> list[tuple[Any, ...]]:
     raise ValueError(f"{path.name}: no sheet contains '{pattern}'")
 
 
-def _monthly_series(rows: list[tuple[Any, ...]]) -> pd.Series:
-    """Finds the pairs of date and number in a sheet.
+def _find_monthly_series(rows: list[tuple[Any, ...]]) -> pd.Series:
+    """Find the pairs of date and number in a sheet.
 
     Args:
         rows: Rows of the sheet.
@@ -53,7 +53,7 @@ def _monthly_series(rows: list[tuple[Any, ...]]) -> pd.Series:
 
 
 def read_monthly_production_t(raw: pathlib.Path) -> pd.Series:
-    """Reads the production reported by the Coffee Federation.
+    """Read the production reported by the Coffee Federation.
 
     Args:
         raw: Raw data folder.
@@ -61,14 +61,14 @@ def read_monthly_production_t(raw: pathlib.Path) -> pd.Series:
     Returns:
         Tons of green coffee by month.
     """
-    thousand_bags = _monthly_series(
-        _sheet(raw / raw_files.FEDERATION, "Producción mensual")
+    thousand_bags = _find_monthly_series(
+        _read_sheet(raw / raw_files.FEDERATION, "Producción mensual")
     )
     return thousand_bags * settings.KG_PER_BAG
 
 
 def read_domestic_price(raw: pathlib.Path) -> pd.Series:
-    """Reads the domestic price of dry parchment coffee.
+    """Read the domestic price of dry parchment coffee.
 
     Args:
         raw: Raw data folder.
@@ -76,13 +76,13 @@ def read_domestic_price(raw: pathlib.Path) -> pd.Series:
     Returns:
         Pesos per load of 125 kg, by month.
     """
-    return _monthly_series(
-        _sheet(raw / raw_files.FEDERATION, "Precio Interno Mensual")
+    return _find_monthly_series(
+        _read_sheet(raw / raw_files.FEDERATION, "Precio Interno Mensual")
     )
 
 
 def read_plantation_technology(raw: pathlib.Path) -> pd.DataFrame:
-    """Reads the coffee area by department, year and technology class.
+    """Read the coffee area by department, year and technology class.
 
     Args:
         raw: Raw data folder.
@@ -90,7 +90,7 @@ def read_plantation_technology(raw: pathlib.Path) -> pd.DataFrame:
     Returns:
         Thousands of hectares, one row per combination.
     """
-    rows = _sheet(raw / raw_files.FEDERATION, "tecnifi")
+    rows = _read_sheet(raw / raw_files.FEDERATION, "tecnifi")
     start = next(i for i, r in enumerate(rows) if r and "Departamento" in r)
     classes, years = rows[start], rows[start + 1]
     current, blocks = None, {}
@@ -114,7 +114,7 @@ def read_plantation_technology(raw: pathlib.Path) -> pd.DataFrame:
 
 
 def read_world_prices(raw: pathlib.Path) -> pd.DataFrame:
-    """Reads the prices of cocoa and arabica coffee (Pink Sheet).
+    """Read the prices of cocoa and arabica coffee (Pink Sheet).
 
     Args:
         raw: Raw data folder.
@@ -122,7 +122,7 @@ def read_world_prices(raw: pathlib.Path) -> pd.DataFrame:
     Returns:
         USD per kg, with months as rows and crops as columns.
     """
-    rows = _sheet(raw / raw_files.WORLD_PRICES, "Monthly Prices")
+    rows = _read_sheet(raw / raw_files.WORLD_PRICES, "Monthly Prices")
     start = next(i for i, r in enumerate(rows) if "Cocoa" in r)
     columns = {
         settings.COCOA: rows[start].index("Cocoa"),

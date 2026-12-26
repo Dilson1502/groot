@@ -1,4 +1,4 @@
-"""Names of the delivered result tables and their files."""
+"""Name the delivered result tables and their files."""
 
 from collections.abc import Mapping
 import types

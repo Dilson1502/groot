@@ -1,1 +1,1 @@
-"""Use cases that connect the other layers."""
+"""Connect the other layers in use cases."""

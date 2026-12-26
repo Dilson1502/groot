@@ -51,7 +51,17 @@ minutes, so run it in the background and read `data/logs/pipeline.log`.
    - JavaScript: JSDoc with a description, `@param {type}` and
      `@return {type}`. Shared types are in `frontend/src/types.js`.
    - Shell: header comment with globals, arguments, outputs and return value.
-   - Tests have types, and names that say what they check. No docstrings needed.
+   - Tests have types, and names that say what they check. Only their fixtures
+     and helpers need docstrings.
+   - Every docstring, JSDoc text, comment and function name starts with a verb in
+     the imperative: "Return the mean", never "Returns the mean" or "The mean".
+     Functions that answer yes or no start with `is`, `has` or `can`. Exempt:
+     fixtures, properties and the methods with texts in `frontend/src/i18n`,
+     which are named after their value. `scripts/check_wording.py` lists the
+     accepted verbs: add the one that is missing.
+   - No magic values: a number or a text with a meaning is a constant with a
+     name and, if it is a choice, a comment with the reason. Plain 0, 1 and 2
+     are fine, and so are the examples of the tests.
 4. **Import modules, not names** (`from src.config import settings`), one per
    line. Exceptions: `typing` and `collections.abc`.
 5. **Each layer has one job.** Dependencies only go down this list:

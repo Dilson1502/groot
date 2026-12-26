@@ -1,4 +1,4 @@
-"""Delivered results, with the lookups that several report sections need."""
+"""Look up the delivered results that several report sections need."""
 
 from collections.abc import Mapping
 import dataclasses
@@ -23,7 +23,7 @@ CLIMATE_MODELS: Mapping[str, str] = types.MappingProxyType({
 
 @dataclasses.dataclass(frozen=True)
 class Results:
-    """Result tables and sources that failed in the last download.
+    """Hold the result tables and the sources that failed to download.
 
     Attributes:
         tables: Delivered tables, by name.
@@ -36,7 +36,7 @@ class Results:
     stale: tuple[str, ...]
 
     def __getitem__(self, name: str) -> pd.DataFrame:
-        """Gives access to a table.
+        """Give access to a table.
 
         Args:
             name: Name of the table.
@@ -48,26 +48,26 @@ class Results:
 
     @property
     def first_year(self) -> int:
-        """First year with yields."""
+        """Find the first year with yields."""
         return int(self["national_series"]["year"].min())
 
     @property
     def last_year(self) -> int:
-        """Last year with yields."""
+        """Find the last year with yields."""
         return int(self["national_series"]["year"].max())
 
     @property
     def old_period(self) -> str:
-        """Years before the reporting system changed."""
+        """Name the years before the reporting system changed."""
         return f"{self.first_year}-{settings.LAST_YEAR_OLD_SERIES}"
 
     @property
     def new_period(self) -> str:
-        """Years since the reporting system changed."""
+        """Name the years since the reporting system changed."""
         return f"{settings.LAST_YEAR_OLD_SERIES + 1}-{self.last_year}"
 
-    def climate(self, crop: str, model: str) -> pd.Series:
-        """Finds what climate adds in future years, with every test year.
+    def find_climate(self, crop: str, model: str) -> pd.Series:
+        """Find what climate adds in future years, with every test year.
 
         Args:
             crop: Crop.
@@ -84,8 +84,8 @@ class Results:
             with_block=CLIMATE_MODELS[model],
         ).iloc[0]
 
-    def federation(self, model: str) -> pd.Series:
-        """Finds what the Federation's yearly production adds.
+    def find_federation(self, model: str) -> pd.Series:
+        """Find what the Federation's yearly production adds.
 
         Args:
             model: Model of the Federation contribution table.
@@ -99,8 +99,8 @@ class Results:
             table, model=model, block=other_data.FEDERATION_FULL_YEAR
         ).iloc[0]
 
-    def location_tests(self, crop: str) -> pd.DataFrame:
-        """Finds the tests that resemble choosing a site.
+    def find_location_tests(self, crop: str) -> pd.DataFrame:
+        """Find the tests that resemble choosing a site.
 
         Args:
             crop: Crop.
@@ -116,8 +116,8 @@ class Results:
             scheme=location.HELD_OUT_MUNICIPALITY,
         )
 
-    def neighbors(self, crop: str) -> pd.Series:
-        """Finds the test of the neighboring municipalities.
+    def find_neighbors(self, crop: str) -> pd.Series:
+        """Find the test of the neighboring municipalities.
 
         Args:
             crop: Crop.
@@ -126,5 +126,5 @@ class Results:
             Row of the location validation table.
         """
         return formatting.select(
-            self.location_tests(crop), model=location.NEAREST
+            self.find_location_tests(crop), model=location.NEAREST
         ).iloc[0]

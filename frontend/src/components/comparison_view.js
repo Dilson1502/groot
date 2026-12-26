@@ -1,16 +1,17 @@
 /**
- * @fileoverview Comparison of the municipalities of one crop.
+ * @fileoverview Show the comparison of the municipalities of one crop.
  */
 
-import {placeName, titleCase} from '../i18n/format.js';
+import {formatPlaceName, convertToTitleCase} from '../i18n/format.js';
 import {messages} from '../i18n/index.js';
-import {compareForecasts} from '../services/summaries.js';
-import {createScale, highestValue} from './chart_scale.js';
-import {comparisonPainter, slotSample} from './comparison_chart.js';
-import {comparisonSheet, oddsSheet} from './detail_sheets.js';
+import {LIMIT} from '../services/comparison_list.js';
+import {compareForecasts, computePercentage} from '../services/summaries.js';
+import {createScale, findHighestValue} from './chart_scale.js';
+import {createComparisonPainter, drawSlotSample} from './comparison_chart.js';
+import {createComparisonSheet, createOddsSheet} from './detail_sheets.js';
 import {h} from './dom.js';
-import {icon, levelBars} from './marks.js';
-import {YearChart, yearButtons, yearState} from './year_chart.js';
+import {drawIcon, drawLevelBars} from './marks.js';
+import {YearChart, createYearButtons, createYearState} from './year_chart.js';
 
 /**
  * @import {
@@ -19,6 +20,9 @@ import {YearChart, yearButtons, yearState} from './year_chart.js';
  */
 
 /** @typedef {{slot: number, assessment: Assessment}} Entry */
+
+/** Draw a single yield as a bar of this width. */
+const SINGLE_YIELD_WIDTH = '6px';
 
 /**
  * @typedef {object} ComparisonActions
@@ -30,40 +34,43 @@ import {YearChart, yearButtons, yearState} from './year_chart.js';
  */
 
 /**
- * Draws a range, or a single yield, on the same scale as the others.
+ * Draw a range, or a single yield, on the same scale as the others.
  * @param {number} low Lower end.
  * @param {number} high Upper end.
  * @param {number|null} center Central value, or null for a single yield.
  * @param {number} highest End of the scale.
  * @return {HTMLElement} The bar.
  */
-function rangeBar(low, high, center, highest) {
+function drawRangeBar(low, high, center, highest) {
   /**
-   * Places a yield.
+   * Place a yield.
    * @param {number} value Yield.
    * @return {string} Percentage of the width.
    */
-  const at = (value) => `${(value / highest) * 100}%`;
-  const width = center === null ? '6px' : at(high - low);
+  const placeYield = (value) => `${computePercentage(value, highest)}%`;
+  const width = center === null ? SINGLE_YIELD_WIDTH : placeYield(high - low);
   return h(
     'span',
     {'class': 'range-bar', 'aria-hidden': 'true'},
-    h('span', {class: 'range', style: `left:${at(low)};width:${width}`}),
+    h('span', {
+      class: 'range',
+      style: `left:${placeYield(low)};width:${width}`,
+    }),
     center === null
       ? null
-      : h('span', {class: 'center', style: `left:${at(center)}`}),
+      : h('span', {class: 'center', style: `left:${placeYield(center)}`}),
   );
 }
 
 /**
- * Shows a municipality in the year on view.
+ * Show a municipality in the year on view.
  * @param {Entry} entry Color and data.
  * @param {number} year Year on view.
  * @param {number} highest End of the scale of the bars.
  * @param {Metadata} metadata Validation results.
  * @return {Node[]} Figures, bar and accuracy. The first one is the figure.
  */
-function yearFigures({assessment}, year, highest, metadata) {
+function createYearFigures({assessment}, year, highest, metadata) {
   const {FORECAST, LEVEL} = messages;
   const next = assessment.forecast.find((values) => values.year === year);
   const past = assessment.crop_record?.history.find((r) => r.year === year);
@@ -76,15 +83,15 @@ function yearFigures({assessment}, year, highest, metadata) {
   if (next) {
     const {low_t_ha: low, high_t_ha: high, yield_t_ha: center} = next;
     text = messages.formatRange(low, high);
-    bar = rangeBar(low, high, center, highest);
+    bar = drawRangeBar(low, high, center, highest);
   } else if (known !== null) {
     text = messages.formatNumber(known, 2);
-    bar = rangeBar(known, known, null, highest);
+    bar = drawRangeBar(known, known, null, highest);
   }
   const facts = [];
   if (assessment.status === 'classified') {
     const {yield_class: level} = assessment.zone.all;
-    facts.push(h('span', {}, levelBars(level), LEVEL.name[level]));
+    facts.push(h('span', {}, drawLevelBars(level), LEVEL.name[level]));
   }
   if (next && test) {
     facts.push(
@@ -100,24 +107,24 @@ function yearFigures({assessment}, year, highest, metadata) {
 }
 
 /**
- * Names the municipalities, with their department when two are called the same.
+ * Name the municipalities, with their department when two are called the same.
  * @param {Place[]} places Municipalities.
  * @return {string[]} Their names.
  */
-function distinctNames(places) {
+function chooseDistinctNames(places) {
   return places.map((place) =>
     places.filter(({name}) => name === place.name).length > 1
-      ? placeName(place)
-      : titleCase(place.name),
+      ? formatPlaceName(place)
+      : convertToTitleCase(place.name),
   );
 }
 
 /**
- * Writes what can be said about the municipalities.
+ * Write what can be said about the municipalities.
  * @param {Outlook} outlook Result of `compareForecasts`.
  * @return {Node[]} One paragraph per statement.
  */
-function outlookLines({favorite, safest, highest}) {
+function writeOutlook({favorite, safest, highest}) {
   const {COMPARISON} = messages;
   const lines = [];
   if (favorite) {
@@ -140,7 +147,7 @@ function outlookLines({favorite, safest, highest}) {
 }
 
 /**
- * Orders the municipalities by the central value of a year, when the test shows
+ * Order the municipalities by the central value of a year, when the test shows
  * that it tells which would yield more.
  * @template {{entry: Entry}} T
  * @param {T[]} items Municipalities, in the order in which they were added.
@@ -148,28 +155,28 @@ function outlookLines({favorite, safest, highest}) {
  * @param {ForecastYear|undefined} test Test of the year.
  * @return {T[]} The same ones. Those without forecast go last.
  */
-function ordered(items, year, test) {
+function sortByForecast(items, year, test) {
   if (!test?.comparison?.favorite_supported) return items;
   /**
-   * Finds the central value of a municipality.
+   * Find the central value of a municipality.
    * @param {T} item Municipality.
    * @return {number} The value, or -1 without forecast.
    */
-  const center = ({entry}) =>
+  const findCenter = ({entry}) =>
     entry.assessment.forecast.find((values) => values.year === year)
       ?.yield_t_ha ?? -1;
-  return [...items].sort((a, b) => center(b) - center(a));
+  return [...items].sort((a, b) => findCenter(b) - findCenter(a));
 }
 
 /**
- * Shows the chart and the figures of the municipalities.
+ * Show the chart and the figures of the municipalities.
  * @param {Entry[]} entries Colors and data; at least one.
  * @param {Crop} crop Crop.
  * @param {Metadata} metadata Validation results and years.
  * @param {ComparisonActions} actions What to do with the buttons.
  * @return {Node[]} Chart, title and list.
  */
-function comparison(entries, crop, metadata, actions) {
+function createComparison(entries, crop, metadata, actions) {
   const {COMPARISON, FORECAST} = messages;
   const longest = entries
     .map(({assessment}) => assessment.forecast)
@@ -177,33 +184,36 @@ function comparison(entries, crop, metadata, actions) {
   const ahead = longest.length;
   const highest = Math.max(
     ...entries.map(({assessment}) =>
-      highestValue(assessment.crop_record?.history ?? [], assessment.forecast),
+      findHighestValue(
+        assessment.crop_record?.history ?? [],
+        assessment.forecast,
+      ),
     ),
   );
-  // The bars end where the chart does, so that both look alike.
+  // End the bars where the chart does, so that both look alike.
   const size = {width: 1, height: 1};
   const end = createScale(size, metadata, ahead, highest).yields.at(-1) ?? 1;
   const title = h('h3', {});
   const outlook = h('div', {'class': 'outlook', 'aria-live': 'polite'});
   const why = h('div', {});
   const list = h('ul', {class: 'compared-list'});
-  const names = distinctNames(
+  const names = chooseDistinctNames(
     entries.map(({assessment}) => assessment.municipality),
   );
   const items = entries.map((entry) => {
     const {code, name, department} = entry.assessment.municipality;
     const figures = h('div', {class: 'compared-figures'});
-    const place = titleCase(name);
+    const place = convertToTitleCase(name);
     const node = h(
       'li',
       {class: `card compared slot-${entry.slot}`},
-      slotSample(entry.slot),
+      drawSlotSample(entry.slot),
       h(
         'button',
         {
           type: 'button',
           class: 'compared-name',
-          title: titleCase(department),
+          title: convertToTitleCase(department),
           onclick: () => actions.onOpen(code),
         },
         place,
@@ -216,7 +226,7 @@ function comparison(entries, crop, metadata, actions) {
           'aria-label': COMPARISON.remove(place),
           'onclick': () => actions.onRemove(code),
         },
-        icon('close'),
+        drawIcon('close'),
       ),
       figures,
     );
@@ -227,13 +237,13 @@ function comparison(entries, crop, metadata, actions) {
     'class': 'link-button',
     'aria-haspopup': 'dialog',
   };
-  const buttons = yearButtons(
+  const buttons = createYearButtons(
     longest.map((values) => values.year),
     (year) => state.point(year),
   );
 
   /**
-   * Writes the figures of a year.
+   * Write the figures of a year.
    * @param {number} year Year.
    * @return {void}
    */
@@ -252,7 +262,7 @@ function comparison(entries, crop, metadata, actions) {
     );
     const comparisonTest = test?.comparison ?? null;
     outlook.replaceChildren(
-      ...outlookLines(compareForecasts(compared, comparisonTest)),
+      ...writeOutlook(compareForecasts(compared, comparisonTest)),
     );
     why.replaceChildren(
       ...(test && comparisonTest && compared.length > 1
@@ -263,7 +273,7 @@ function comparison(entries, crop, metadata, actions) {
                 ...link,
                 onclick: () =>
                   actions.onDetails(
-                    oddsSheet(comparisonTest, test.tested_years),
+                    createOddsSheet(comparisonTest, test.tested_years),
                   ),
               },
               COMPARISON.why,
@@ -272,9 +282,11 @@ function comparison(entries, crop, metadata, actions) {
         : []),
     );
     for (const {entry, figures} of items) {
-      figures.replaceChildren(...yearFigures(entry, year, end, metadata));
+      figures.replaceChildren(...createYearFigures(entry, year, end, metadata));
     }
-    list.replaceChildren(...ordered(items, year, test).map(({node}) => node));
+    list.replaceChildren(
+      ...sortByForecast(items, year, test).map(({node}) => node),
+    );
     buttons.show(year);
   };
 
@@ -285,13 +297,13 @@ function comparison(entries, crop, metadata, actions) {
       ahead,
       highest,
       label: COMPARISON.chart(crop),
-      paint: comparisonPainter(entries, metadata),
+      paint: createComparisonPainter(entries, metadata),
       onYear: (year) => state.point(year),
       onLeave: () => state.leave(),
     },
     first,
   );
-  const state = yearState(first, metadata.last_year, (year) => {
+  const state = createYearState(first, metadata.last_year, (year) => {
     write(year);
     chart.show(year);
   });
@@ -299,7 +311,7 @@ function comparison(entries, crop, metadata, actions) {
   const assessments = entries.map(({assessment}) => assessment);
   const details = {
     ...link,
-    onclick: () => actions.onDetails(comparisonSheet(assessments)),
+    onclick: () => actions.onDetails(createComparisonSheet(assessments)),
   };
   return [
     h(
@@ -315,22 +327,22 @@ function comparison(entries, crop, metadata, actions) {
 }
 
 /**
- * Shows the comparison of a crop.
+ * Show the comparison of a crop.
  * @param {Entry[]} entries Colors and data.
  * @param {Crop} crop Crop.
  * @param {Metadata} metadata Validation results and years.
  * @param {ComparisonActions} actions What to do with the buttons.
  * @return {Node[]} Content of the section.
  */
-export function comparisonView(entries, crop, metadata, actions) {
+export function createComparisonView(entries, crop, metadata, actions) {
   const {COMPARISON} = messages;
   const add = {'type': 'button', 'class': 'add', 'aria-haspopup': 'dialog'};
   return [
     ...(entries.length
-      ? comparison(entries, crop, metadata, actions)
-      : [h('p', {class: 'soft'}, COMPARISON.empty)]),
+      ? createComparison(entries, crop, metadata, actions)
+      : [h('p', {class: 'soft'}, COMPARISON.empty(LIMIT))]),
     actions.onAdd
       ? h('button', {...add, onclick: actions.onAdd}, `+ ${COMPARISON.add}`)
-      : h('p', {class: 'soft'}, COMPARISON.full),
+      : h('p', {class: 'soft'}, COMPARISON.full(LIMIT)),
   ];
 }

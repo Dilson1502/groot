@@ -1,1 +1,1 @@
-"""Data inputs and outputs."""
+"""Read the inputs and define the outputs."""

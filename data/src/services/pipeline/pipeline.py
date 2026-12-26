@@ -1,4 +1,4 @@
-"""Assembles the stages of the analysis."""
+"""Assemble the stages of the analysis."""
 
 from collections.abc import Callable
 import functools
@@ -40,8 +40,8 @@ EXPERIMENTS: tuple[base.Experiment, ...] = (
 )
 
 
-def code_version(step: Callable[..., None], *arguments: object) -> str:
-    """Summarizes the code that a step runs, and the libraries.
+def summarize_code(step: Callable[..., None], *arguments: object) -> str:
+    """Summarize the code that a step runs, and the libraries.
 
     Args:
         step: Function that does the work.
@@ -52,13 +52,13 @@ def code_version(step: Callable[..., None], *arguments: object) -> str:
     """
     modules = {step.__module__, *(type(a).__module__ for a in arguments)}
     return " ".join([
-        source_code.fingerprint(*sorted(modules)),
-        source_code.libraries(),
+        source_code.compute_fingerprint(*sorted(modules)),
+        source_code.summarize_libraries(),
     ])
 
 
 class Pipeline:
-    """Stages that follow the download, for given folders and data version."""
+    """List the stages after the download, for some folders and data version."""
 
     def __init__(
         self,
@@ -66,7 +66,7 @@ class Pipeline:
         version: downloads.DataVersion,
         target: database.ServingDatabase,
     ) -> None:
-        """Creates the pipeline.
+        """Create the pipeline.
 
         Args:
             paths: Project folders.
@@ -78,35 +78,35 @@ class Pipeline:
         self._target = target
         self._writer = result_writer.ResultTableWriter(paths.results)
 
-    def stages(self) -> list[stages_lib.Stage]:
-        """Lists the stages in order.
+    def list_stages(self) -> list[stages_lib.Stage]:
+        """List the stages in order.
 
         Returns:
             The stages, with what each one depends on.
         """
-        paths, tables = self._paths, self._table_files
-        delivered = result_reader.files(paths.results)
+        paths, tables = self._paths, self._locate_tables
+        delivered = result_reader.list_files(paths.results)
         raw = f"{self._version.content} {self._version.dates}"
         return [
-            self._stage(
+            self._describe_stage(
                 "preparation and audit",
                 (paths.prepared, *tables(preparation.AUDIT_TABLES)),
                 prepare_step.run,
                 data=self._version.content,
             ),
             *(
-                self._stage(
+                self._describe_stage(
                     e.name,
                     tables(e.tables),
                     experiment_step.run,
                     e,
                     inputs=(paths.prepared,),
-                    # Its settings, such as the number of repetitions.
+                    # Include its settings, such as the number of repetitions.
                     data=repr(sorted(vars(e).items())),
                 )
                 for e in EXPERIMENTS
             ),
-            self._stage(
+            self._describe_stage(
                 "database load",
                 (self._target,),
                 load_step.run,
@@ -114,9 +114,9 @@ class Pipeline:
                 inputs=(paths.prepared, *delivered),
                 data=raw,
             ),
-            self._stage(
+            self._describe_stage(
                 "report",
-                report_writer.outputs(paths),
+                report_writer.list_outputs(paths),
                 report_step.run,
                 inputs=(
                     *delivered,
@@ -127,7 +127,7 @@ class Pipeline:
             ),
         ]
 
-    def _stage(
+    def _describe_stage(
         self,
         name: str,
         outputs: tuple[stages_lib.Output, ...],
@@ -136,7 +136,7 @@ class Pipeline:
         data: str,
         inputs: tuple[pathlib.Path, ...] = (),
     ) -> stages_lib.Stage:
-        """Describes a stage, whose code is found from what it runs.
+        """Describe a stage, whose code is found from what it runs.
 
         Args:
             name: Name shown in the log.
@@ -153,12 +153,14 @@ class Pipeline:
             name,
             outputs,
             functools.partial(step, self._paths, *arguments),
-            f"{code_version(step, self._paths, *arguments)} {data}",
+            f"{summarize_code(step, self._paths, *arguments)} {data}",
             inputs,
         )
 
-    def _table_files(self, names: tuple[str, ...]) -> tuple[pathlib.Path, ...]:
-        """Locates some result tables.
+    def _locate_tables(
+        self, names: tuple[str, ...]
+    ) -> tuple[pathlib.Path, ...]:
+        """Locate some result tables.
 
         Args:
             names: Names of the tables.
@@ -166,4 +168,4 @@ class Pipeline:
         Returns:
             Their files.
         """
-        return tuple(map(self._writer.path, names))
+        return tuple(map(self._writer.locate, names))

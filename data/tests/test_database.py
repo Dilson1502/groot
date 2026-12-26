@@ -1,4 +1,4 @@
-"""The load into Postgres. Uses a copy of the tables, not the published ones."""
+"""Test the load into Postgres, with a copy of the published tables."""
 
 from collections.abc import Iterator
 import dataclasses
@@ -20,7 +20,15 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _dataset(name: str = "A") -> serving.ServingDataset:
+def _build_dataset(name: str = "A") -> serving.ServingDataset:
+    """Build a dataset with at least one row in each table that is tested.
+
+    Args:
+        name: Name of the municipality.
+
+    Returns:
+        The dataset.
+    """
     return serving.ServingDataset(
         municipalities=[
             serving.Municipality("05001", name, "X", 6.2, -75.5, None, 0.2)
@@ -93,6 +101,11 @@ def _dataset(name: str = "A") -> serving.ServingDataset:
 
 @pytest.fixture(name="connection")
 def _connection() -> Iterator[psycopg.Connection]:
+    """Create an empty copy of the tables, and delete it afterwards.
+
+    Yields:
+        An open connection.
+    """
     with psycopg.connect(
         os.environ["DATABASE_URL"], autocommit=True
     ) as connection:
@@ -109,7 +122,15 @@ def _connection() -> Iterator[psycopg.Connection]:
         connection.execute(_DROP)
 
 
-def _names(connection: psycopg.Connection) -> list[tuple[str]]:
+def _read_names(connection: psycopg.Connection) -> list[tuple[str]]:
+    """Read the names of the municipalities that were loaded.
+
+    Args:
+        connection: Open connection.
+
+    Returns:
+        One row per municipality.
+    """
     return connection.execute(
         "SELECT name FROM serving_test.municipalities"
     ).fetchall()
@@ -118,21 +139,21 @@ def _names(connection: psycopg.Connection) -> list[tuple[str]]:
 def test_replaces_the_previous_data(connection: psycopg.Connection) -> None:
     target = database.ServingDatabase(os.environ["DATABASE_URL"], _SCHEMA)
     assert not target.exists()
-    target.replace(_dataset("A"))
-    target.replace(_dataset("B"))
+    target.replace(_build_dataset("A"))
+    target.replace(_build_dataset("B"))
     assert target.exists()
-    assert _names(connection) == [("B",)]
+    assert _read_names(connection) == [("B",)]
 
 
 def test_a_failed_load_keeps_the_previous_data(
     connection: psycopg.Connection,
 ) -> None:
     target = database.ServingDatabase(os.environ["DATABASE_URL"], _SCHEMA)
-    target.replace(_dataset("A"))
+    target.replace(_build_dataset("A"))
     broken = dataclasses.replace(
-        _dataset("B"),
+        _build_dataset("B"),
         monthly_rainfall=[serving.MonthlyRainfall("05001", 13, 80)],
     )
     with pytest.raises(psycopg.errors.CheckViolation):
         target.replace(broken)
-    assert _names(connection) == [("A",)]
+    assert _read_names(connection) == [("A",)]

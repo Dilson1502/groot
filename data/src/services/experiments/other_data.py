@@ -1,10 +1,11 @@
-"""Question 2: which other open data help beyond the history?"""
+"""Answer question 2: which other open data help beyond the history?"""
 
 from collections.abc import Callable
 
 import pandas as pd
 
 from src.config import settings
+from src.config import units
 from src.io.schemas import modeling
 from src.modeling.evaluation import evaluator
 from src.modeling.evaluation import schemes
@@ -31,7 +32,7 @@ RULE = "rule"
 
 
 class OtherOpenData:
-    """Adds each block to the history, separately, in future years."""
+    """Add each block to the history, separately, in future years."""
 
     name = "other open data"
     tables = ("other_data",)
@@ -39,7 +40,7 @@ class OtherOpenData:
     def run(
         self, context: modeling.ExperimentContext
     ) -> dict[str, pd.DataFrame]:
-        """Measures the change that each block brings.
+        """Measure the change that each block brings.
 
         Args:
             context: Prepared data.
@@ -48,7 +49,7 @@ class OtherOpenData:
             Result tables, by name.
         """
         cases = [
-            (crop, model, self._models(table, create))
+            (crop, model, self._list_models(table, create))
             for crop, table in context.tables.items()
             for model, create in _LEARNERS.items()
         ]
@@ -60,8 +61,8 @@ class OtherOpenData:
         ])
         rows = []
         for (crop, model, models), output in zip(cases, outputs, strict=True):
-            subsets = base.year_subsets(
-                evaluator.by_model(output), context.adjusted_years[crop]
+            subsets = base.split_by_years(
+                evaluator.pivot_by_model(output), context.adjusted_years[crop]
             )
             rows += [
                 {
@@ -69,7 +70,7 @@ class OtherOpenData:
                     "subset": subset,
                     "model": model,
                     "block": spec.name,
-                    **base.contribution_row(part, _WITHOUT, spec.name),
+                    **base.build_contribution_row(part, _WITHOUT, spec.name),
                 }
                 for subset, part in subsets.items()
                 for spec in models[1:]
@@ -77,10 +78,10 @@ class OtherOpenData:
         return {"other_data": pd.DataFrame(rows)}
 
     @staticmethod
-    def _models(
+    def _list_models(
         table: modeling.ModelingTable, create: Callable[[], model_base.Model]
     ) -> list[model_base.ModelSpec]:
-        """Lists the model with the history and one more per block.
+        """List the model with the history and one more per block.
 
         Args:
             table: Modeling table.
@@ -91,11 +92,11 @@ class OtherOpenData:
         """
         return [
             model_base.ModelSpec(
-                _WITHOUT, create, table.columns(blocks.HISTORY)
+                _WITHOUT, create, table.join_columns(blocks.HISTORY)
             )
         ] + [
             model_base.ModelSpec(
-                name, create, table.columns(blocks.HISTORY, key)
+                name, create, table.join_columns(blocks.HISTORY, key)
             )
             for key, name in _BLOCK_NAMES.items()
             if key in table.blocks
@@ -105,13 +106,15 @@ class OtherOpenData:
 FEDERATION_FULL_YEAR = "+ full-year Federation production"
 _FEDERATION_PARTIAL = "+ January-September Federation production"
 _CLIMATE = "+ climate"
+# Know the production until this month of the year.
+_LAST_MONTHS = {"full": units.MONTHS_PER_YEAR, "partial": 9}
 _FEDERATION_AND_CLIMATE = "+ full-year Federation production and climate"
-# First year in which the EVA total matches the Federation's.
-_FIRST_MATCHING_YEAR = 2013
+# Start in the first year in which the EVA total matches the Federation's.
+FIRST_MATCHING_YEAR = 2013
 
 
 class NationalProduction:
-    """Corrects the municipal yield with the national coffee production."""
+    """Correct the municipal yield with the national coffee production."""
 
     name = "Federation production"
     tables = ("federation_contribution",)
@@ -119,7 +122,7 @@ class NationalProduction:
     def run(
         self, context: modeling.ExperimentContext
     ) -> dict[str, pd.DataFrame]:
-        """Measures the change that the national production brings.
+        """Measure the change that the national production brings.
 
         Args:
             context: Prepared data.
@@ -129,17 +132,17 @@ class NationalProduction:
         """
         table = context.tables[settings.COFFEE]
         rows = table.rows.copy()
-        for suffix, month in (("full", 12), ("partial", 9)):
-            change = national.expected_change(
+        for suffix, month in _LAST_MONTHS.items():
+            change = national.estimate_change(
                 context.eva_national_t,
                 context.federation_monthly_t,
-                _FIRST_MATCHING_YEAR,
+                FIRST_MATCHING_YEAR,
                 month,
             )
             rows[f"change_{suffix}"] = rows["year"].map(change)
             rows[f"lag1_{suffix}"] = rows["lag1"] * rows[f"change_{suffix}"]
-        scheme = schemes.FutureYears(first=_FIRST_MATCHING_YEAR + 1)
-        models = self._models(table)
+        scheme = schemes.FutureYears(first=FIRST_MATCHING_YEAR + 1)
+        models = self._list_models(table)
         predictions = evaluator.predict([
             evaluator.Evaluation(rows, scheme, specs)
             for specs in models.values()
@@ -148,8 +151,8 @@ class NationalProduction:
         for (model, specs), predicted in zip(
             models.items(), predictions, strict=True
         ):
-            subsets = self._subsets(
-                evaluator.by_model(predicted),
+            subsets = self._split_by_years(
+                evaluator.pivot_by_model(predicted),
                 context.adjusted_years[settings.COFFEE],
             )
             for subset, part in subsets.items():
@@ -158,35 +161,37 @@ class NationalProduction:
                         "subset": subset,
                         "model": model,
                         "block": spec.name,
-                        **base.contribution_row(part, _WITHOUT, spec.name),
+                        **base.build_contribution_row(
+                            part, _WITHOUT, spec.name
+                        ),
                     }
                     for spec in specs[1:]
                 ]
         return {"federation_contribution": pd.DataFrame(output)}
 
     @staticmethod
-    def _subsets(
+    def _split_by_years(
         wide: pd.DataFrame, adjusted: tuple[int, ...]
     ) -> dict[str, pd.DataFrame]:
-        """Cuts the predictions by groups of years, naming the whole period.
+        """Cut the predictions by groups of years, naming the whole period.
 
         Args:
-            wide: Result of `evaluator.by_model`.
+            wide: Result of `evaluator.pivot_by_model`.
             adjusted: Years with a uniform adjustment.
 
         Returns:
             Rows of each group, by name.
         """
-        subsets = base.year_subsets(wide, adjusted)
+        subsets = base.split_by_years(wide, adjusted)
         year = wide.index.get_level_values("year")
         everything = subsets.pop(base.ALL)
         return {**subsets, f"{base.ALL} {year.min()}-{year.max()}": everything}
 
     @staticmethod
-    def _models(
+    def _list_models(
         table: modeling.ModelingTable,
     ) -> dict[str, list[model_base.ModelSpec]]:
-        """Lists the models to compare.
+        """List the models to compare.
 
         The first of each group is the reference.
 
@@ -197,8 +202,8 @@ class NationalProduction:
             Models, by type.
         """
 
-        def rule(name: str, column: str) -> model_base.ModelSpec:
-            """Describes a rule that repeats a column.
+        def describe_rule(name: str, column: str) -> model_base.ModelSpec:
+            """Describe a rule that repeats a column.
 
             Args:
                 name: Name of the rule.
@@ -211,17 +216,17 @@ class NationalProduction:
                 name, lambda: baselines.ColumnBaseline(column), (column,)
             )
 
-        history = table.columns(blocks.HISTORY)
-        climate = table.columns(blocks.CLIMATE)
+        history = table.join_columns(blocks.HISTORY)
+        climate = table.join_columns(blocks.CLIMATE)
         full, partial = (
             ("change_full", "lag1_full"),
             ("change_partial", "lag1_partial"),
         )
         models = {
             RULE: [
-                rule(_WITHOUT, "lag1"),
-                rule(FEDERATION_FULL_YEAR, "lag1_full"),
-                rule(_FEDERATION_PARTIAL, "lag1_partial"),
+                describe_rule(_WITHOUT, "lag1"),
+                describe_rule(FEDERATION_FULL_YEAR, "lag1_full"),
+                describe_rule(_FEDERATION_PARTIAL, "lag1_partial"),
             ]
         }
         for name, create in _LEARNERS.items():

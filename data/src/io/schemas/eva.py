@@ -1,4 +1,4 @@
-"""Municipal yield records (EVA) after cleaning."""
+"""Define the municipal yield records (EVA) after cleaning."""
 
 import dataclasses
 
@@ -7,7 +7,7 @@ import pandas as pd
 
 @dataclasses.dataclass(frozen=True)
 class CleanedRecords:
-    """Yield records after cleaning.
+    """Separate the valid yield records from the excluded ones.
 
     Attributes:
         valid: Usable records.

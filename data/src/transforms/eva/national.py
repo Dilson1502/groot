@@ -1,12 +1,13 @@
-"""National totals and their comparison with the Coffee Federation."""
+"""Compute national totals and compare them with the Coffee Federation."""
 
 import pandas as pd
 
 from src.config import settings
+from src.config import units
 
 
-def national_series(records: pd.DataFrame) -> pd.DataFrame:
-    """Adds up the valid records of the country.
+def compute_national_series(records: pd.DataFrame) -> pd.DataFrame:
+    """Add up the valid records of the country.
 
     Args:
         records: Valid records.
@@ -20,16 +21,15 @@ def national_series(records: pd.DataFrame) -> pd.DataFrame:
         municipalities=("code", "nunique"),
     )
     table["national_yield"] = table["production_t"] / table["harvested_ha"]
-    table["million_bags"] = (
-        table["production_t"] * 1000 / settings.KG_PER_BAG / 1e6
-    )
+    bags = table["production_t"] * units.KG_PER_T / settings.KG_PER_BAG
+    table["million_bags"] = bags / units.MILLION
     return table
 
 
 def compare_with_federation(
     records: pd.DataFrame, monthly_t: pd.Series
 ) -> pd.DataFrame:
-    """Compares the EVA coffee total with the Federation's.
+    """Compare the EVA coffee total with the Federation's.
 
     Args:
         records: Records before cleaning.
@@ -44,7 +44,7 @@ def compare_with_federation(
         "sum",
         "count",
     ])
-    complete = per_year.loc[per_year["count"] == 12, "sum"]
+    complete = per_year.loc[per_year["count"] == units.MONTHS_PER_YEAR, "sum"]
     table = pd.DataFrame({
         "eva_t": eva_t,
         "federation_t": complete.reindex(eva_t.index),
@@ -53,13 +53,13 @@ def compare_with_federation(
     return table.rename_axis("year").reset_index()
 
 
-def expected_change(
+def estimate_change(
     eva_t: pd.Series,
     monthly_t: pd.Series,
     first_matching_year: int,
-    last_month: int = 12,
+    last_month: int = units.MONTHS_PER_YEAR,
 ) -> pd.Series:
-    """Expected national change of the EVA production against the previous year.
+    """Estimate the national change of the EVA production in a year.
 
     Uses only what is known before the EVA of the year is published: the
     Federation's production of that year and the totals of the previous one.
@@ -82,7 +82,8 @@ def expected_change(
         monthly_t[month <= last_month].groupby(year[month <= last_month]).sum()
     )
     growth = partial / partial.shift(1)
-    # With the whole year, estimated = reported production of the year.
+    # Note that, with the whole year, this is the reported production of the
+    # year.
     estimated = complete.shift(1) * growth
     return (estimated / eva_t.reindex(complete.index).shift(1)).where(
         complete.index > first_matching_year, growth

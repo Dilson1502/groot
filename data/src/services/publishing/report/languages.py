@@ -1,4 +1,4 @@
-"""Languages of the research document.
+"""Define the languages of the research document.
 
 The code has the English texts. A language gives its version of each one, and
 writes the numbers in its own format, so the figures of every version are the
@@ -19,14 +19,14 @@ _DECIMAL_COMMA = str.maketrans(",.", ".,")
 
 
 class Language(Protocol):
-    """Writes the texts and the numbers of a document."""
+    """Write the texts and the numbers of a document."""
 
     @property
     def template(self) -> pathlib.Path:
-        """File with the text of the research."""
+        """Locate the text of the research."""
 
     def say(self, text: str, **values: object) -> str:
-        """Gives a text of the code in this language.
+        """Give a text of the code in this language.
 
         Args:
             text: English text, with the names of the values in braces.
@@ -37,7 +37,7 @@ class Language(Protocol):
         """
 
     def name(self, name: str) -> str:
-        """Gives a name of the tables, such as a crop, in this language.
+        """Give a name of the tables, such as a crop, in this language.
 
         Args:
             name: English name.
@@ -46,8 +46,8 @@ class Language(Protocol):
             The name.
         """
 
-    def figure(self, text: str) -> str:
-        """Writes a number with the marks of this language.
+    def format_figure(self, text: str) -> str:
+        """Write a number with the marks of this language.
 
         Args:
             text: Number such as "21,279" or "0.08".
@@ -58,12 +58,12 @@ class Language(Protocol):
 
 
 class English:
-    """The language of the code, which needs no changes."""
+    """Keep the language of the code, which needs no changes."""
 
     template = _FOLDER / "research.md"
 
     def say(self, text: str, **values: object) -> str:
-        """Fills in a text. See `Language.say`.
+        """Fill in a text. See `Language.say`.
 
         Args:
             text: English text.
@@ -75,7 +75,7 @@ class English:
         return text.format(**values)
 
     def name(self, name: str) -> str:
-        """Keeps a name. See `Language.name`.
+        """Keep a name. See `Language.name`.
 
         Args:
             name: English name.
@@ -85,8 +85,8 @@ class English:
         """
         return name
 
-    def figure(self, text: str) -> str:
-        """Keeps a number. See `Language.figure`.
+    def format_figure(self, text: str) -> str:
+        """Keep a number. See `Language.format_figure`.
 
         Args:
             text: Number.
@@ -99,7 +99,7 @@ class English:
 
 @dataclasses.dataclass(frozen=True)
 class Spanish:
-    """Spanish of Colombia, with a point for thousands and a decimal comma.
+    """Use the Spanish of Colombia, with its marks for the numbers.
 
     A text without translation stays in English and is logged. The tests fail
     then, but a long analysis is not lost.
@@ -119,7 +119,7 @@ class Spanish:
     template: pathlib.Path = _FOLDER / "research.es.md"
 
     def say(self, text: str, **values: object) -> str:
-        """Translates and fills in a text. See `Language.say`.
+        """Translate and fill in a text. See `Language.say`.
 
         Args:
             text: English text.
@@ -131,7 +131,7 @@ class Spanish:
         return self._find(self.texts, text).format(**values)
 
     def name(self, name: str) -> str:
-        """Translates a name. See `Language.name`.
+        """Translate a name. See `Language.name`.
 
         Args:
             name: English name.
@@ -141,8 +141,8 @@ class Spanish:
         """
         return self._find(self.names, name)
 
-    def figure(self, text: str) -> str:
-        """Swaps the marks of a number. See `Language.figure`.
+    def format_figure(self, text: str) -> str:
+        """Swap the marks of a number. See `Language.format_figure`.
 
         Args:
             text: Number such as "21,279" or "0.08".
@@ -153,7 +153,7 @@ class Spanish:
         return text.translate(_DECIMAL_COMMA)
 
     def _find(self, versions: Mapping[str, str], text: str) -> str:
-        """Looks for the Spanish version of a text.
+        """Look for the Spanish version of a text.
 
         Args:
             versions: Spanish version of each English text.

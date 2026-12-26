@@ -1,5 +1,6 @@
-"""Creates the web application."""
+"""Create the web application."""
 
+import http
 import logging
 
 import fastapi
@@ -12,12 +13,17 @@ from src.services import catalog
 from src.services import dataset_store
 
 _LOG = logging.getLogger(__name__)
+_TITLE = "Coffee and cocoa yield API"
+_VERSION = "1.0.0"
+_UNAVAILABLE_CODE = "dataset_unavailable"
+# Send the responses that are smaller than this without compression.
+_MIN_COMPRESSED_BYTES = 1000
 
 
-def _unavailable(
+def _answer_unavailable(
     request: fastapi.Request, error: Exception
 ) -> http_responses.JSONResponse:
-    """Answers the requests that arrive while there is no dataset.
+    """Answer the requests that arrive while there is no dataset.
 
     Args:
         request: Request received.
@@ -29,12 +35,13 @@ def _unavailable(
     del request
     _LOG.warning("Dataset unavailable: %s", error)
     return http_responses.JSONResponse(
-        {"code": "dataset_unavailable"}, status_code=503
+        {"code": _UNAVAILABLE_CODE},
+        status_code=http.HTTPStatus.SERVICE_UNAVAILABLE,
     )
 
 
 def create_app(source: dataset_store.DatasetSource) -> fastapi.FastAPI:
-    """Builds the application.
+    """Build the application.
 
     Args:
         source: Where the dataset comes from.
@@ -42,10 +49,12 @@ def create_app(source: dataset_store.DatasetSource) -> fastapi.FastAPI:
     Returns:
         The application.
     """
-    app = fastapi.FastAPI(title="Coffee and cocoa yield API", version="1.0.0")
+    app = fastapi.FastAPI(title=_TITLE, version=_VERSION)
     app.state.store = dataset_store.DatasetStore(source)
     app.state.catalog = catalog.Catalog()
-    app.add_middleware(gzip.GZipMiddleware, minimum_size=1000)
-    app.add_exception_handler(dataset.DatasetUnavailableError, _unavailable)
+    app.add_middleware(gzip.GZipMiddleware, minimum_size=_MIN_COMPRESSED_BYTES)
+    app.add_exception_handler(
+        dataset.DatasetUnavailableError, _answer_unavailable
+    )
     app.include_router(routes.router)
     return app

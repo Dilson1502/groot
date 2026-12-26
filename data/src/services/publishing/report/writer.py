@@ -1,4 +1,4 @@
-"""Writes the results and the research, with the figures of the tables."""
+"""Write the results and the research, with the figures of the tables."""
 
 from collections.abc import Mapping
 import json
@@ -18,18 +18,18 @@ from src.services.publishing.report import training
 
 _SECTIONS = (
     answers.render,
-    sections.data_quality,
-    sections.climate,
-    sections.other_data,
-    sections.location,
+    sections.describe_data_quality,
+    sections.detail_climate,
+    sections.detail_other_data,
+    sections.detail_location,
     forecast.render,
-    sections.limits,
-    sections.unverified,
+    sections.list_limits,
+    sections.list_unverified,
 )
 
 
-def outputs(paths: settings.Paths) -> tuple[pathlib.Path, ...]:
-    """Lists the documents.
+def list_outputs(paths: settings.Paths) -> tuple[pathlib.Path, ...]:
+    """List the documents.
 
     Args:
         paths: Project folders.
@@ -44,14 +44,14 @@ def outputs(paths: settings.Paths) -> tuple[pathlib.Path, ...]:
 def render(
     paths: settings.Paths, tables: Mapping[str, pd.DataFrame]
 ) -> tuple[str, ...]:
-    """Builds the documents, with the sources that failed to download.
+    """Build the documents, with the sources that failed to download.
 
     Args:
         paths: Project folders.
         tables: Delivered tables, by name.
 
     Returns:
-        Markdown text of each one of `outputs`.
+        Markdown text of each one of `list_outputs`.
     """
     unavailable, stale = (
         tuple(json.loads((paths.raw / name).read_text(encoding="utf-8")))
@@ -68,11 +68,13 @@ def render(
 
 
 def write(paths: settings.Paths, tables: Mapping[str, pd.DataFrame]) -> None:
-    """Writes the documents.
+    """Write the documents.
 
     Args:
         paths: Project folders.
         tables: Delivered tables, by name.
     """
-    for path, text in zip(outputs(paths), render(paths, tables), strict=True):
+    for path, text in zip(
+        list_outputs(paths), render(paths, tables), strict=True
+    ):
         path.write_text(text, encoding="utf-8", newline="\n")

@@ -1,1 +1,1 @@
-"""Yield by location."""
+"""Compute yields by location."""

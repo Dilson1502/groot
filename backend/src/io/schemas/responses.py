@@ -1,4 +1,4 @@
-"""Output data: what the API returns."""
+"""Define the output data: what the API returns."""
 
 from collections.abc import Mapping
 import dataclasses
@@ -8,7 +8,7 @@ from src.io.schemas import dataset
 
 
 class Status(enum.StrEnum):
-    """Outcome of an assessment."""
+    """List the outcomes of an assessment."""
 
     CLASSIFIED = "classified"
     NOT_SUPPORTED = "not_supported"
@@ -17,7 +17,7 @@ class Status(enum.StrEnum):
 
 
 class YieldClass(enum.StrEnum):
-    """Position of a zone among all the zones of the country."""
+    """List the positions of a zone among all the zones of the country."""
 
     LOW = "low"
     MEDIUM = "medium"
@@ -26,7 +26,7 @@ class YieldClass(enum.StrEnum):
 
 @dataclasses.dataclass(frozen=True)
 class MunicipalitySummary:
-    """Entry of the municipality list.
+    """Hold an entry of the municipality list.
 
     Attributes:
         code: Official five-digit code.
@@ -52,7 +52,7 @@ class MunicipalitySummary:
 
 @dataclasses.dataclass(frozen=True)
 class NearbyMunicipality:
-    """A municipality and its distance to the site.
+    """Hold a municipality and its distance to the site.
 
     Attributes:
         code: Official five-digit code.
@@ -69,7 +69,7 @@ class NearbyMunicipality:
 
 @dataclasses.dataclass(frozen=True)
 class PeriodZone:
-    """Yield of the neighboring municipalities in one period.
+    """Hold the yield of the neighboring municipalities in one period.
 
     Attributes:
         yield_class: Position among the zones of the country.
@@ -90,7 +90,7 @@ class PeriodZone:
 
 @dataclasses.dataclass(frozen=True)
 class Warming:
-    """Observed temperature trend.
+    """Hold the observed temperature trend.
 
     Attributes:
         degrees_c: Degrees gained in the period.
@@ -105,7 +105,7 @@ class Warming:
 
 @dataclasses.dataclass(frozen=True)
 class NeighborElevation:
-    """Range of elevations among the neighboring municipalities.
+    """Hold the range of elevations among the neighboring municipalities.
 
     Attributes:
         min_m: Lowest elevation.
@@ -118,7 +118,7 @@ class NeighborElevation:
 
 @dataclasses.dataclass(frozen=True)
 class SiteAssessment:
-    """What happened around a site, and its yield forecast.
+    """Hold what happened around a site, and its yield forecast.
 
     Attributes:
         crop: Crop assessed.
@@ -152,7 +152,7 @@ class SiteAssessment:
 
 @dataclasses.dataclass(frozen=True)
 class InvalidSite:
-    """Why a site was rejected.
+    """Hold why a site was rejected.
 
     Attributes:
         code: Reason.
@@ -167,7 +167,7 @@ class InvalidSite:
 
 @dataclasses.dataclass(frozen=True)
 class Health:
-    """State of the service.
+    """Hold the state of the service.
 
     Attributes:
         status: "ok" when the dataset can be read.

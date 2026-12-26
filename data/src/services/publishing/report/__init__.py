@@ -1,1 +1,1 @@
-"""Results report."""
+"""Write the results report."""

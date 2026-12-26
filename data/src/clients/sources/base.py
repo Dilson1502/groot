@@ -1,4 +1,4 @@
-"""Contract that every data source follows."""
+"""Define the contract that every data source follows."""
 
 from collections.abc import Iterable
 from typing import Protocol
@@ -7,7 +7,7 @@ from src.io.schemas import downloads
 
 
 class Source(Protocol):
-    """An external source: it lists its files but does not download them.
+    """List the files of an external source, without downloading them.
 
     Attributes:
         name: Name for the log and the report.
@@ -22,8 +22,8 @@ class Source(Protocol):
     threads: int
     pause_s: float
 
-    def tasks(self) -> Iterable[downloads.DownloadTask]:
-        """Lists the files that make up the source.
+    def list_tasks(self) -> Iterable[downloads.DownloadTask]:
+        """List the files that make up the source.
 
         Returns:
             The files to download.

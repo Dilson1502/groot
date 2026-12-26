@@ -1,12 +1,14 @@
-"""Names of the raw files, shared by their sources and their readers."""
+"""Name the raw files, for their sources and their readers."""
+
+from src.config import settings
 
 EVA_OLD = "eva_2007_2018.json"
 EVA_NEW = "eva_since_2019.json"
 MUNICIPALITIES = "municipalities.json"
 HARVEST_CALENDAR = "harvest_calendar.json"
 SUITABILITY = {
-    "coffee": "suitability_coffee.json",
-    "cocoa": "suitability_cocoa.json",
+    settings.COFFEE: "suitability_coffee.json",
+    settings.COCOA: "suitability_cocoa.json",
 }
 SOILS = "soils.json"
 CREDIT = "credit.json"
@@ -18,9 +20,9 @@ ELEVATION_DIR = "elevation"
 POWER_DIR = "nasa_power"
 CHIRPS_DIR = "chirps"
 
-# Row of the harvest calendar for departments without one of their own.
+# Use this row of the harvest calendar for departments without their own.
 NATIONAL_CALENDAR = "national"
-# Variables requested from NASA POWER, in the order the readers use.
+# Request these variables from NASA POWER, in the order the readers use.
 POWER_VARIABLES = (
     "PRECTOTCORR",
     "T2M",

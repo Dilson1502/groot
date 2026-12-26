@@ -1,4 +1,4 @@
-# Context of scripts/Dockerfile: only the lists of packages.
+# Send only the lists of packages, the context of scripts/Dockerfile.
 *
 !backend/requirements.txt
 !data/requirements.txt

@@ -1,4 +1,4 @@
-"""Tests of the ranges of the forecast and of the rule that was set first."""
+"""Test the ranges of the forecast and the rule that was set first."""
 
 import numpy as np
 import pandas as pd
@@ -9,10 +9,18 @@ from src.modeling.models import quantiles
 from src.services.experiments import horizons
 from src.services.publishing import forecast_rows
 
-_CORRECTIONS = [ranges.add_errors, ranges.conformal]
+_CORRECTIONS = [ranges.add_errors, ranges.correct_conformally]
 
 
-def _predicted(rows: int) -> np.ndarray:
+def _build_predicted(rows: int) -> np.ndarray:
+    """Build the same quantiles, around 5 t/ha, for every row.
+
+    Args:
+        rows: Number of rows.
+
+    Returns:
+        One column per quantile.
+    """
     return np.tile([4.9, 4.95, 5.0, 5.05, 5.1], (rows, 1))
 
 
@@ -21,11 +29,11 @@ def test_a_range_only_uses_the_errors_of_earlier_years(
     correct: ranges.Correction,
 ) -> None:
     years = np.repeat(range(2013, 2020), 50)
-    predicted = _predicted(len(years))
+    predicted = _build_predicted(len(years))
     actual = 5 + np.random.default_rng(1).normal(size=len(years))
-    before = ranges.by_year(actual, predicted, years, correct)
+    before = ranges.correct_by_year(actual, predicted, years, correct)
     actual[years >= 2017] += 3
-    after = ranges.by_year(actual, predicted, years, correct)
+    after = ranges.correct_by_year(actual, predicted, years, correct)
     np.testing.assert_array_equal(before[years <= 2017], after[years <= 2017])
     last = years == 2019
     assert (after[last, -1] > before[last, -1]).all()
@@ -33,20 +41,26 @@ def test_a_range_only_uses_the_errors_of_earlier_years(
 
 def test_the_first_years_have_no_range() -> None:
     years = np.arange(2013, 2020)
-    table = ranges.by_year(np.ones(7), _predicted(7), years, ranges.unchanged)
+    table = ranges.correct_by_year(
+        np.ones(7), _build_predicted(7), years, ranges.keep_unchanged
+    )
     known = np.isfinite(table).all(axis=1)
     assert years[known].tolist() == [2016, 2017, 2018, 2019]
 
 
 def test_a_longer_forecast_waits_for_errors_that_were_already_known() -> None:
     years = np.repeat(range(2015, 2024), 50)
-    predicted = _predicted(len(years))
+    predicted = _build_predicted(len(years))
     actual = 5 + np.random.default_rng(1).normal(size=len(years))
-    before = ranges.by_year(actual, predicted, years, ranges.conformal, 3)
+    before = ranges.correct_by_year(
+        actual, predicted, years, ranges.correct_conformally, 3
+    )
     known = np.isfinite(before).all(axis=1)
     assert np.unique(years[known]).tolist() == [2020, 2021, 2022, 2023]
     actual[years >= 2021] += 3
-    after = ranges.by_year(actual, predicted, years, ranges.conformal, 3)
+    after = ranges.correct_by_year(
+        actual, predicted, years, ranges.correct_conformally, 3
+    )
     np.testing.assert_array_equal(before[known], after[known])
 
 
@@ -55,7 +69,7 @@ def test_corrected_ranges_contain_their_share(
     correct: ranges.Correction,
 ) -> None:
     actual = 5 + np.random.default_rng(2).normal(size=4000)
-    limits = correct(_predicted(4000), actual, _predicted(4000))
+    limits = correct(_build_predicted(4000), actual, _build_predicted(4000))
     assert (np.diff(limits, axis=1) >= 0).all()
     wide = (actual >= limits[:, 0]) & (actual <= limits[:, -1])
     narrow = (actual >= limits[:, 1]) & (actual <= limits[:, -2])
@@ -81,7 +95,7 @@ def test_the_pinball_loss_prefers_the_true_quantiles() -> None:
     actual = np.random.default_rng(4).normal(size=5000)
     true = np.quantile(actual, quantiles.QUANTILES)
     good, shifted, wide = (
-        ranges.pinball_loss(actual, np.tile(q, (5000, 1)))
+        ranges.compute_pinball_loss(actual, np.tile(q, (5000, 1)))
         for q in (true, true + 1, true * 3)
     )
     assert good < min(shifted, wide)
@@ -138,4 +152,4 @@ def test_the_rule_of_the_years_ahead_needs_every_condition(
         "pinball_last_yield": 0.2,
         "pinball_national": 0.2,
     }
-    assert horizons.meets_rule({**row, **changes}) == expected
+    assert horizons.apply_rule({**row, **changes}) == expected

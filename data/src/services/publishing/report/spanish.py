@@ -1,4 +1,4 @@
-"""Spanish version of the texts that the code writes in the research.
+"""Translate the texts that the code writes in the research.
 
 The keys are the English texts of the code. A test fails when one of them has no
 version here, or when a version belongs to a text that no longer exists. The
@@ -8,14 +8,14 @@ rest of the document is in `research.es.md`.
 from collections.abc import Mapping
 import types
 
-# Sentences, with the names of their values in braces.
+# Translate the sentences, with the names of their values in braces.
 TEXTS: Mapping[str, str] = types.MappingProxyType({
     "none": "ninguno",
     "in {crop}, {items}": "en {crop}, {items}",
     "{value} (95% CI: {low} to {high})": (
         "{value} (IC del 95%: {low} a {high})"
     ),
-    # Climate.
+    # Translate what is said about climate.
     "Something, in at least one crop, when predicting future years.": (
         "Algo, en al menos un cultivo, al predecir años futuros."
     ),
@@ -50,7 +50,7 @@ TEXTS: Mapping[str, str] = types.MappingProxyType({
     "in {crop}, {random} with the random split and {future} in future years": (
         "en {crop}, {random} con la división al azar y {future} en años futuros"
     ),
-    # Other open data.
+    # Translate what is said about other open data.
     "Blocks that improve the prediction of future years with both models: "
     "{crops}.": (
         "Bloques que mejoran la predicción de años futuros con ambos modelos: "
@@ -81,7 +81,7 @@ TEXTS: Mapping[str, str] = types.MappingProxyType({
     "Added to the models, there is no provable improvement: {parts}.": (
         "Agregada a los modelos, no hay una mejora demostrable: {parts}."
     ),
-    # Location.
+    # Translate what is said about location.
     "in {crop}, the ten nearest municipalities cannot be proven to put the "
     "zones in order": (
         "en {crop}, no se pudo demostrar que los diez municipios más cercanos "
@@ -155,7 +155,7 @@ TEXTS: Mapping[str, str] = types.MappingProxyType({
         "Los años hacia adelante que se pueden mostrar, con el porcentaje de "
         "rendimientos que sus rangos contuvieron: {parts}."
     ),
-    # Comparison of two municipalities.
+    # Translate the comparison of two municipalities.
     "{score} in {crop} (it can be used to name a favorite)": (
         "{score} en {crop} (sirve para nombrar un favorito)"
     ),
@@ -180,7 +180,7 @@ TEXTS: Mapping[str, str] = types.MappingProxyType({
     ),
     "{crop} at {n} year": "{crop} a {n} año",
     "{crop} at {n} years": "{crop} a {n} años",
-    # Data.
+    # Translate what is said about the data.
     "In the last run, every source was downloaded without problems.": (
         "En la última ejecución, todas las fuentes se descargaron sin "
         "problemas."
@@ -194,7 +194,7 @@ TEXTS: Mapping[str, str] = types.MappingProxyType({
         "{crop}, departamento {department}, {year} ({n} registros)"
     ),
     "{year} in {crop}, with {pct}%": "{year} en {crop}, con {pct}%",
-    # Training.
+    # Translate what is said about the training.
     "Training rows, {crop}": "Filas de entrenamiento, {crop}",
     "Tested rows, {crop}": "Filas probadas, {crop}",
     "Splits, {crop}": "Divisiones, {crop}",
@@ -202,13 +202,13 @@ TEXTS: Mapping[str, str] = types.MappingProxyType({
     "{n} years before": "{n} años antes",
 })
 
-# Crops, models, tests, sources and headers of the tables.
+# Translate the names and the headers of the tables.
 NAMES: Mapping[str, str] = types.MappingProxyType({
     "coffee": "café",
     "cocoa": "cacao",
     "yes": "sí",
     "no": "no",
-    # Headers.
+    # Translate the headers.
     "Crop": "Cultivo",
     "Years ahead": "Años hacia adelante",
     "Tested years": "Años probados",
@@ -243,20 +243,20 @@ NAMES: Mapping[str, str] = types.MappingProxyType({
     "Years with a tested range": "Años con un rango probado",
     "Experiment": "Experimento",
     "Total": "Total",
-    # Reasons to discard a record.
+    # Translate the reasons to discard a record.
     "no harvested area": "sin área cosechada",
     "no production": "sin producción",
     "department and year with yields multiplied by ~10": (
         "departamento y año con rendimientos multiplicados por ~10"
     ),
     "yield above 3 t/ha": "rendimiento mayor de 3 t/ha",
-    # Versions of the hyperparameters.
+    # Translate the versions of the hyperparameters.
     "used": "usado",
     "simpler": "más simple",
     "more complex": "más complejo",
     "less regularized": "menos regularizado",
     "more regularized": "más regularizado",
-    # Tests.
+    # Translate the tests.
     "future years": "años futuros",
     "unseen municipality, with its own history": (
         "municipio no visto, con su propia historia"
@@ -267,7 +267,7 @@ NAMES: Mapping[str, str] = types.MappingProxyType({
     ),
     "unseen department, without history": "departamento no visto, sin historia",
     "random split": "división al azar",
-    # Models.
+    # Translate the models.
     "ridge: history": "ridge: historia",
     "ridge: history+climate": "ridge: historia+clima",
     "lgbm: history": "lgbm: historia",
@@ -285,7 +285,7 @@ NAMES: Mapping[str, str] = types.MappingProxyType({
         "lgbm: coordenadas, altitud, aptitud y clima medio"
     ),
     "the municipality itself, earlier": "el mismo municipio, antes",
-    # Blocks of other open data.
+    # Translate the blocks of other open data.
     "ENSO (ONI)": "ENSO (ONI)",
     "CHIRPS rainfall": "lluvia de CHIRPS",
     "UPRA suitability": "aptitud de la UPRA",
@@ -294,7 +294,7 @@ NAMES: Mapping[str, str] = types.MappingProxyType({
     "prices": "precios",
     "coffee plantation technology": "tecnología de los cafetales",
     "mean climate of the site": "clima medio del sitio",
-    # Experiments.
+    # Translate the experiments.
     "Climate, in the six tests": "Clima, en las seis pruebas",
     "Climate, retrained without doubtful years": (
         "Clima, reentrenado sin los años dudosos"
@@ -308,7 +308,7 @@ NAMES: Mapping[str, str] = types.MappingProxyType({
         "Predicción del año siguiente, tres métodos"
     ),
     "Forecast of several years": "Predicción de varios años",
-    # Sources, when a download fails.
+    # Translate the sources, for when a download fails.
     "datos.gov.co": "datos.gov.co",
     "soils and credit": "suelos y crédito",
     "NASA POWER": "NASA POWER",

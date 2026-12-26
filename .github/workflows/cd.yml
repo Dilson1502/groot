@@ -1,4 +1,4 @@
-# Deploys to production when a tag such as v1.2.0 is pushed. Only the parts that
+# Deploy to production when a tag such as v1.2.0 is pushed. Only the parts that
 # changed since the last deployed release: migrations, backend, page.
 name: CD
 
@@ -58,7 +58,7 @@ jobs:
     timeout-minutes: 30
     env:
       RAILWAY_CLI: "@railway/cli@5.91.2"
-      # The connection crosses the internet: never without encryption.
+      # Encrypt the connection always: it crosses the internet.
       PGSSLMODE: require
     steps:
       - uses: actions/checkout@v7
@@ -86,7 +86,8 @@ jobs:
           docker build --tag migrations database
           docker run --rm -e DATABASE_URL -e PGSSLMODE migrations
 
-      # Without data the backend answers 503 and its deployment would fail.
+      # Stop without data: the backend answers 503 and its deployment would
+      # fail.
       - name: Check that production has data
         if: steps.changed.outputs.backend == 'true'
         env:

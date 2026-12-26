@@ -1,4 +1,6 @@
-/** @fileoverview Tests of the page logic: node --test frontend/tests/app.test.mjs */
+/**
+ * @fileoverview Test the page logic: node --test frontend/tests/app.test.mjs
+ */
 
 /**
  * @import {
@@ -13,13 +15,13 @@ import {test} from 'node:test';
 import {ApiError, fetchAssessment} from '../src/clients/backend.js';
 import {
   createScale,
-  historyPath,
+  buildHistoryPath,
   isKnown,
-  nearestYear,
+  findNearestYear,
 } from '../src/components/chart_scale.js';
-import {yearState} from '../src/components/year_chart.js';
-import {apiErrorMessage, STATIC_TEXT} from '../src/i18n/en.js';
-import {titleCase} from '../src/i18n/format.js';
+import {createYearState} from '../src/components/year_chart.js';
+import {explainApiError, STATIC_TEXT} from '../src/i18n/en.js';
+import {convertToTitleCase} from '../src/i18n/format.js';
 import {MESSAGES} from '../src/i18n/index.js';
 import {
   AddResult,
@@ -28,7 +30,7 @@ import {
 } from '../src/services/comparison_list.js';
 import {parseCoordinates, parseElevation} from '../src/services/coordinates.js';
 import {
-  addressIn,
+  buildAddress,
   readLanguage,
   storeLanguage,
 } from '../src/services/language_preference.js';
@@ -40,17 +42,17 @@ import {Selection} from '../src/services/selection.js';
 import {
   compareForecasts,
   countOwnYears,
-  periodLabels,
-  timesInTen,
-  yearlyRainfall,
+  formatPeriods,
+  convertToTimesInTen,
+  sumYearlyRainfall,
 } from '../src/services/summaries.js';
 
 /**
- * Imitates the storage of the browser.
+ * Imitate the storage of the browser.
  * @param {Map<string, string>} data Stored values.
  * @return {Pick<Storage, 'getItem'|'setItem'>} The storage.
  */
-function fakeStorage(data) {
+function createFakeStorage(data) {
   return {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => {
@@ -60,12 +62,12 @@ function fakeStorage(data) {
 }
 
 /**
- * Creates a municipality.
+ * Create a municipality.
  * @param {string} name Name, in capitals.
  * @param {Partial<Municipality>} [facts] What differs from the usual.
  * @return {Municipality} The municipality.
  */
-function municipality(name, facts = {}) {
+function createMunicipality(name, facts = {}) {
   return {
     code: '41551',
     name,
@@ -80,12 +82,12 @@ function municipality(name, facts = {}) {
 }
 
 /**
- * Creates a comparison that accepts every municipality.
+ * Create a comparison that accepts every municipality.
  * @param {Map<string, string>} [data] Stored values.
  * @return {ComparisonList} The comparison.
  */
-function comparison(data = new Map()) {
-  return new ComparisonList(fakeStorage(data), () => true);
+function createComparison(data = new Map()) {
+  return new ComparisonList(createFakeStorage(data), () => true);
 }
 
 const METADATA = /** @type {import('../src/types.js').Metadata} */ ({
@@ -133,7 +135,7 @@ test('finds municipalities without accents, first those that start like it', () 
     {name: 'GARZÓN', department: 'HUILA'},
   ];
   /**
-   * Searches and gives only the names.
+   * Search and give only the names.
    * @param {string} text Search.
    * @return {string[]} Names.
    */
@@ -147,20 +149,20 @@ test('finds municipalities without accents, first those that start like it', () 
 test('the municipality rules: a point stays until another one is chosen', () => {
   const selection = new Selection();
   assert.equal(selection.site, null);
-  const pitalito = municipality('PITALITO');
+  const pitalito = createMunicipality('PITALITO');
   selection.choose(pitalito);
   assert.equal(selection.department, 'HUILA');
   const seat = {lat: 1.85, lon: -76.05, elevation: 1300, isPlot: false};
   assert.deepEqual(selection.site, seat);
   selection.usePlot({lat: 1.9, lon: -76.1}, null);
   assert.equal(selection.municipality, pitalito);
-  // The elevation of the seat is not the one of the plot.
+  // Expect no elevation: that of the seat is not the one of the plot.
   const plot = {lat: 1.9, lon: -76.1, elevation: null, isPlot: true};
   assert.deepEqual(selection.site, plot);
   selection.useSeat();
   assert.deepEqual(selection.site, seat);
   selection.usePlot({lat: 1.9, lon: -76.1}, 1500);
-  selection.choose(municipality('GARZÓN', {lat: 2.2}));
+  selection.choose(createMunicipality('GARZÓN', {lat: 2.2}));
   assert.deepEqual(selection.site, {...seat, lat: 2.2});
   assert.ok(selection.hasCrop);
   selection.crop = 'cocoa';
@@ -176,15 +178,15 @@ test('the default point names its sources', () => {
 
 test('summarizes periods and rainfall', () => {
   assert.deepEqual(
-    periodLabels({
+    formatPeriods({
       first_year: 2007,
       last_year_old_series: 2018,
       last_year: 2025,
     }),
     {old: '2007-2018', new: '2019-2025'},
   );
-  assert.equal(yearlyRainfall([101, 102]), 200);
-  assert.deepEqual([79.4, 84.9, 85].map(timesInTen), [8, 8, 9]);
+  assert.equal(sumYearlyRainfall([101, 102]), 200);
+  assert.deepEqual([79.4, 84.9, 85].map(convertToTimesInTen), [8, 8, 9]);
 });
 
 test('the client turns rejections and network failures into errors with a code', async (t) => {
@@ -211,12 +213,12 @@ test('the client turns rejections and network failures into errors with a code',
   await assert.rejects(fetchAssessment(swapped), (error) => {
     assert.ok(error instanceof ApiError);
     assert.match(
-      apiErrorMessage(error.code, error.suggestion),
+      explainApiError(error.code, error.suggestion),
       /swapped.*1\.85, -76\.05/,
     );
     return true;
   });
-  // The coordinates go in the body: servers log the addresses.
+  // Expect the coordinates in the body: servers log the addresses.
   const [address, options] = fetchMock.mock.calls[0].arguments;
   assert.equal(address, '/api/v1/assessment');
   assert.equal(options?.method, 'POST');
@@ -225,42 +227,42 @@ test('the client turns rejections and network failures into errors with a code',
     throw new TypeError('network');
   });
   await assert.rejects(fetchAssessment(swapped), {code: 'unavailable'});
-  assert.match(apiErrorMessage('unavailable', null), /could not be loaded/);
+  assert.match(explainApiError('unavailable', null), /could not be loaded/);
 });
 
 test('the comparison stores, does not repeat and enforces the limit', () => {
   const data = new Map();
-  const list = comparison(data);
+  const list = createComparison(data);
   for (let i = 0; i < LIMIT; i++) {
     assert.equal(list.add('coffee', `0000${i}`), AddResult.ADDED);
   }
   assert.equal(list.add('coffee', '00000'), AddResult.DUPLICATE);
   assert.equal(list.add('coffee', '00009'), AddResult.FULL);
-  assert.equal(comparison(data).of('coffee').length, LIMIT);
+  assert.equal(createComparison(data).get('coffee').length, LIMIT);
   list.remove('coffee', '00000');
-  assert.equal(comparison(data).of('coffee').length, LIMIT - 1);
+  assert.equal(createComparison(data).get('coffee').length, LIMIT - 1);
 });
 
 test('each crop has its own comparison', () => {
-  const list = comparison();
+  const list = createComparison();
   for (let i = 0; i < LIMIT; i++) list.add('coffee', `0000${i}`);
   assert.equal(list.add('cocoa', '00000'), AddResult.ADDED);
-  assert.deepEqual(list.of('cocoa'), [{code: '00000', slot: 0}]);
+  assert.deepEqual(list.get('cocoa'), [{code: '00000', slot: 0}]);
   list.remove('coffee', '00000');
   assert.ok(list.has('cocoa', '00000'));
   assert.ok(!list.has('coffee', '00000'));
 });
 
 test('a compared municipality keeps its color when another is removed', () => {
-  const list = comparison();
+  const list = createComparison();
   for (const code of ['00000', '00001', '00002']) list.add('coffee', code);
   list.remove('coffee', '00000');
-  assert.deepEqual(list.of('coffee'), [
+  assert.deepEqual(list.get('coffee'), [
     {code: '00001', slot: 1},
     {code: '00002', slot: 2},
   ]);
   list.add('coffee', '00003');
-  assert.equal(list.of('coffee').at(-1)?.slot, 0);
+  assert.equal(list.get('coffee').at(-1)?.slot, 0);
 });
 
 test('damaged or outdated storage does not break the page', () => {
@@ -271,9 +273,9 @@ test('damaged or outdated storage does not break the page', () => {
     },
   };
   const list = new ComparisonList(storage, () => true);
-  assert.deepEqual(list.of('coffee'), []);
+  assert.deepEqual(list.get('coffee'), []);
   list.add('coffee', '00001');
-  assert.equal(list.of('coffee').length, 1);
+  assert.equal(list.get('coffee').length, 1);
   const stored = {
     coffee: [
       {code: '00001', slot: 2},
@@ -287,22 +289,22 @@ test('damaged or outdated storage does not break the page', () => {
   };
   const data = new Map([['compared-municipalities', JSON.stringify(stored)]]);
   const valid = new ComparisonList(
-    fakeStorage(data),
+    createFakeStorage(data),
     (_, code) => code !== '99999',
   );
-  assert.deepEqual(valid.of('coffee'), [{code: '00001', slot: 2}]);
-  assert.deepEqual(valid.of('cocoa'), []);
+  assert.deepEqual(valid.get('coffee'), [{code: '00001', slot: 2}]);
+  assert.deepEqual(valid.get('cocoa'), []);
 });
 
 /**
- * Creates the forecast of a municipality.
+ * Create the forecast of a municipality.
  * @param {string} name Name.
  * @param {number} low Lower limit.
  * @param {number} center Central value.
  * @param {number} high Upper limit.
  * @return {{name: string, forecast: YieldForecast}} The forecast.
  */
-function predicted(name, low, center, high) {
+function createForecast(name, low, center, high) {
   const inner = {inner_low_t_ha: center, inner_high_t_ha: center};
   return {
     name,
@@ -331,13 +333,13 @@ const COMPARISON_TEST = {
 };
 
 test('the comparison names the favorite, the safest and the highest', () => {
-  const safe = predicted('A', 0.9, 1, 1.2);
-  const strong = predicted('B', 0.5, 1.2, 2);
+  const safe = createForecast('A', 0.9, 1, 1.2);
+  const strong = createForecast('B', 0.5, 1.2, 2);
   const {favorite, safest, highest} = compareForecasts(
     [safe, strong],
     COMPARISON_TEST,
   );
-  // 69.9% is not 7 out of 10.
+  // Expect 6, because 69.9% is not 7 out of 10.
   assert.deepEqual(favorite, {
     first: 'B',
     second: 'A',
@@ -346,17 +348,20 @@ test('the comparison names the favorite, the safest and the highest', () => {
   });
   assert.deepEqual(safest, {name: 'A', value: 0.9});
   assert.deepEqual(highest, {name: 'B', value: 2});
-  const near = predicted('C', 0.9, 1.19, 2);
+  const near = createForecast('C', 0.9, 1.19, 2);
   const close = compareForecasts([safe, strong, near], COMPARISON_TEST);
   assert.equal(close.favorite?.second, 'C');
   assert.ok(close.favorite?.isTied);
-  // Two that look the same are not told apart.
+  // Expect none, because two that look the same are not told apart.
   assert.equal(close.safest, null);
   assert.equal(close.highest, null);
 });
 
 test('the comparison only says what passed the test', () => {
-  const pair = [predicted('A', 0.9, 1, 1.2), predicted('B', 0.5, 2, 3)];
+  const pair = [
+    createForecast('A', 0.9, 1, 1.2),
+    createForecast('B', 0.5, 2, 3),
+  ];
   const nothing = {favorite: null, safest: null, highest: null};
   const failed = {
     ...COMPARISON_TEST,
@@ -385,9 +390,9 @@ test('the history breaks its line, and only own figures count', () => {
   }));
   assert.equal(countOwnYears(history), 3);
   const scale = createScale({width: 340, height: 230}, METADATA, 2, 1.4);
-  const path = historyPath(history.filter(isKnown), scale, 2018);
-  // Only 2017 and 2018 are joined: the series changes in 2019, and 2020 was
-  // discarded.
+  const path = buildHistoryPath(history.filter(isKnown), scale, 2018);
+  // Expect a line only between 2017 and 2018: the series changes in 2019, and
+  // 2020 was discarded.
   assert.equal(path.replace(/[^ML]/g, ''), 'MLMM');
 });
 
@@ -397,9 +402,9 @@ test('the scale fits every year and finds the one that is touched', () => {
   assert.ok(scale.x(2029) <= scale.right);
   assert.ok((scale.yields.at(-1) ?? 0) >= 1.4);
   for (const year of [2007, 2018, 2026, 2029]) {
-    assert.equal(nearestYear(scale, scale.x(year) + 1), year);
+    assert.equal(findNearestYear(scale, scale.x(year) + 1), year);
   }
-  // The first predicted year has more room than a year of the history.
+  // Expect more room for the first predicted year than for one of the history.
   const past = scale.x(2025) - scale.x(2024);
   assert.ok(scale.x(2026) - scale.x(2025) > 2 * past);
 });
@@ -407,7 +412,7 @@ test('the scale fits every year and finds the one that is touched', () => {
 test('a predicted year stays on view, and a past one only meanwhile', () => {
   /** @type {number[]} */
   const drawn = [];
-  const state = yearState(2026, 2025, (year) => drawn.push(year));
+  const state = createYearState(2026, 2025, (year) => drawn.push(year));
   state.point(2026);
   state.point(2027);
   state.point(2010);
@@ -423,28 +428,28 @@ test('every text of the HTML exists', () => {
   );
   const keys = [...html.matchAll(/data-text="(\w+)"/g)].map((m) => m[1]);
   assert.deepEqual(keys.sort(), Object.keys(STATIC_TEXT).sort());
-  assert.equal(titleCase('VALLE DEL CAUCA'), 'Valle del Cauca');
-  assert.equal(titleCase('BOGOTÁ, D.C.'), 'Bogotá, D.C.');
+  assert.equal(convertToTitleCase('VALLE DEL CAUCA'), 'Valle del Cauca');
+  assert.equal(convertToTitleCase('BOGOTÁ, D.C.'), 'Bogotá, D.C.');
 });
 
 /**
- * Lists the names and the kinds of everything inside the texts of a language.
+ * List the names and the kinds of everything inside the texts of a language.
  * @param {unknown} value Texts, or a part of them.
  * @param {string} path Name of the part.
  * @return {string[]} One line per text, function or list item.
  */
-function outline(value, path = '') {
+function listOutline(value, path = '') {
   if (value === null || typeof value !== 'object') {
     return [`${path}: ${typeof value}`];
   }
   return Object.entries(value)
-    .flatMap(([key, child]) => outline(child, `${path}.${key}`))
+    .flatMap(([key, child]) => listOutline(child, `${path}.${key}`))
     .sort();
 }
 
 test('every language has the same texts', () => {
   for (const messages of Object.values(MESSAGES)) {
-    assert.deepEqual(outline({...messages}), outline({...MESSAGES.en}));
+    assert.deepEqual(listOutline({...messages}), listOutline({...MESSAGES.en}));
     assert.ok(Object.values(messages.STATIC_TEXT).every(Boolean));
   }
 });
@@ -488,10 +493,10 @@ test('the forecast says how often it was right and what is not proven', () => {
 
 test('the language comes from the link, the last visit or the default', () => {
   const page = 'https://example.com/';
-  const storage = fakeStorage(new Map());
+  const storage = createFakeStorage(new Map());
   assert.equal(readLanguage(page, null), 'es');
   assert.equal(readLanguage(`${page}?lang=fr`, storage), 'es');
   storeLanguage('en', storage);
   assert.equal(readLanguage(page, storage), 'en');
-  assert.equal(readLanguage(addressIn(page, 'es'), storage), 'es');
+  assert.equal(readLanguage(buildAddress(page, 'es'), storage), 'es');
 });

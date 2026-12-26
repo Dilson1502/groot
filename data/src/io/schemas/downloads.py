@@ -1,4 +1,4 @@
-"""Inputs and outputs of the download step."""
+"""Define the inputs and outputs of the download step."""
 
 from collections.abc import Callable
 import dataclasses
@@ -8,7 +8,7 @@ Validator = Callable[[bytes], bool]
 
 @dataclasses.dataclass(frozen=True)
 class DownloadTask:
-    """One file to download.
+    """Describe one file to download.
 
     Attributes:
         target: Path relative to the raw folder.
@@ -30,7 +30,7 @@ class DownloadTask:
 
 @dataclasses.dataclass(frozen=True)
 class DataVersion:
-    """Version of the raw data in use.
+    """Identify the version of the raw data in use.
 
     Attributes:
         content: Changes when any data changes; decides whether the analysis is

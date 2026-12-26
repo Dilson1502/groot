@@ -1,4 +1,4 @@
-"""Runs an experiment."""
+"""Run an experiment."""
 
 from src.config import settings
 from src.io.readers import prepared_data
@@ -7,7 +7,7 @@ from src.services.experiments import base
 
 
 def run(paths: settings.Paths, experiment: base.Experiment) -> None:
-    """Runs an experiment and writes its tables.
+    """Run an experiment and write its tables.
 
     Args:
         paths: Project folders.

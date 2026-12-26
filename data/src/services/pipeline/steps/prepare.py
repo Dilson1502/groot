@@ -1,4 +1,4 @@
-"""Prepares the data and audits the yield records."""
+"""Prepare the data and audit the yield records."""
 
 from src.config import settings
 from src.io.readers import source_data
@@ -8,7 +8,7 @@ from src.services import preparation
 
 
 def run(paths: settings.Paths) -> None:
-    """Prepares the data and writes the audit tables.
+    """Prepare the data and write the audit tables.
 
     Args:
         paths: Project folders.

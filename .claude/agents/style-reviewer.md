@@ -17,11 +17,13 @@ types, missing documentation and Spanish words. Look for what it cannot see:
    type where a new class fits, dependencies on a concrete class where there is
    a `Protocol`.
 3. **Documentation.** Docstrings that repeat the name, are out of date or omit
-   units, missing values or errors. Comments that say what instead of why.
+   units, missing values or errors. Comments that say what instead of why. A
+   verb that is there only to pass `scripts/check_wording.py`.
 4. **Names.** Unclear or inconsistent between the pipeline, the database, the
    API and the page; units that are missing.
 5. **Duplication** of something that already exists in the repository.
-6. **Constants** without an explanation, and paths outside `settings.py`.
+6. **Constants** without an explanation, magic values in the code that the
+   linters miss, such as factors in a formula, and paths outside `settings.py`.
 7. **Tests** that would pass if the code were wrong.
 8. **Documents** that the change leaves out of date: `README.md`,
    `docs/DECISIONS.md`, `CLAUDE.md` and the skills.

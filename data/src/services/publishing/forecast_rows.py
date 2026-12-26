@@ -1,4 +1,4 @@
-"""Rows of the forecast, and what its test in past years says."""
+"""Build the rows of the forecast, and what its test in past years says."""
 
 from collections.abc import Iterable
 import dataclasses
@@ -11,13 +11,17 @@ from src.io.schemas import serving
 from src.services.experiments import base
 from src.services.experiments import comparisons
 
-# The nominal 80% minus a margin of five points, set before the first test.
+# Subtract a margin of five points from the nominal 80%. It was set before the
+# first test.
 MIN_COVERAGE_PCT = 75
+
+_DECIMALS = 3
+_PCT_DECIMALS = 1
 
 
 @dataclasses.dataclass(frozen=True)
 class ForecastTest:
-    """How the forecast of a crop did in past years.
+    """Tell how the forecast of a crop did in past years.
 
     Attributes:
         everything: Row of the validation table with every tested year.
@@ -31,7 +35,7 @@ class ForecastTest:
 
     @property
     def meets_first_rule(self) -> bool:
-        """Whether it meets the rule that was set first; see DECISIONS.md."""
+        """Tell whether it meets the rule set first; see DECISIONS.md."""
         return bool(
             self.everything["coverage_pct"] >= MIN_COVERAGE_PCT
             and self.recent["coverage_pct"] >= MIN_COVERAGE_PCT
@@ -40,12 +44,12 @@ class ForecastTest:
 
     @property
     def worst(self) -> pd.Series:
-        """Year in which the range contained the fewest yields."""
+        """Find the year in which the range contained the fewest yields."""
         return self.by_year.sort_values("coverage_pct", kind="stable").iloc[0]
 
 
 def find_test(tables: dict[str, pd.DataFrame], crop: str) -> ForecastTest:
-    """Finds the test of a crop.
+    """Find the test of a crop.
 
     Args:
         tables: Delivered tables, by name.
@@ -66,10 +70,10 @@ def find_test(tables: dict[str, pd.DataFrame], crop: str) -> ForecastTest:
     )
 
 
-def validation(
+def build_validation(
     tables: dict[str, pd.DataFrame], crop: str
 ) -> serving.ForecastValidation:
-    """Builds the summary of the test of a crop.
+    """Build the summary of the test of a crop.
 
     Args:
         tables: Delivered tables, by name.
@@ -81,17 +85,17 @@ def validation(
     everything = find_test(tables, crop).everything
     return serving.ForecastValidation(
         crop=crop,
-        r2_previous_year=round(float(everything["r2_without"]), 3),
-        r2_model=round(float(everything["r2_with"]), 3),
-        ci_low=round(float(everything["ci_low"]), 3),
-        ci_high=round(float(everything["ci_high"]), 3),
+        r2_previous_year=round(float(everything["r2_without"]), _DECIMALS),
+        r2_model=round(float(everything["r2_with"]), _DECIMALS),
+        ci_low=round(float(everything["ci_low"]), _DECIMALS),
+        ci_high=round(float(everything["ci_high"]), _DECIMALS),
     )
 
 
-def years(
+def build_years(
     tables: dict[str, pd.DataFrame], last_year: int
 ) -> list[serving.ForecastYear]:
-    """Builds the test of each year that is shown.
+    """Build the test of each year that is shown.
 
     Args:
         tables: Delivered tables, by name.
@@ -107,19 +111,19 @@ def years(
             crop=r.crop,
             year=last_year + r.years_ahead,
             tested_years=r.tested_years,
-            coverage_pct=round(r.coverage_pct, 1),
-            inner_coverage_pct=round(r.inner_coverage_pct, 1),
+            coverage_pct=round(r.coverage_pct, _PCT_DECIMALS),
+            inner_coverage_pct=round(r.inner_coverage_pct, _PCT_DECIMALS),
             worst_year=r.worst_year,
-            worst_coverage_pct=round(r.worst_coverage_pct, 1),
+            worst_coverage_pct=round(r.worst_coverage_pct, _PCT_DECIMALS),
         )
         for r in rows
     ]
 
 
-def _shown_comparisons(
+def _select_shown_comparisons(
     tables: dict[str, pd.DataFrame], name: str
 ) -> pd.DataFrame:
-    """Keeps the main count of the years that are shown.
+    """Keep the main count of the years that are shown.
 
     Args:
         tables: Delivered tables, by name.
@@ -135,10 +139,10 @@ def _shown_comparisons(
     return own.merge(shown, on=["crop", "years_ahead"])
 
 
-def comparison_tests(
+def build_comparison_tests(
     tables: dict[str, pd.DataFrame], last_year: int
 ) -> list[serving.ComparisonTest]:
-    """Builds what can be said about two municipalities.
+    """Build what can be said about two municipalities.
 
     Args:
         tables: Delivered tables, by name.
@@ -147,7 +151,7 @@ def comparison_tests(
     Returns:
         One row per crop and predicted year.
     """
-    rows: Iterable[Any] = _shown_comparisons(
+    rows: Iterable[Any] = _select_shown_comparisons(
         tables, "comparison_validation"
     ).itertuples()
     return [
@@ -157,19 +161,19 @@ def comparison_tests(
             favorite_supported=r.favorite_supported,
             floor_supported=r.floor_supported,
             ceiling_supported=r.ceiling_supported,
-            score=round(r.score, 1),
-            ci_low=round(r.score_ci_low, 1),
-            ci_high=round(r.score_ci_high, 1),
-            last_yield_score=round(r.last_yield_score, 1),
+            score=round(r.score, _PCT_DECIMALS),
+            ci_low=round(r.score_ci_low, _PCT_DECIMALS),
+            ci_high=round(r.score_ci_high, _PCT_DECIMALS),
+            last_yield_score=round(r.last_yield_score, _PCT_DECIMALS),
         )
         for r in rows
     ]
 
 
-def comparison_odds(
+def build_comparison_odds(
     tables: dict[str, pd.DataFrame], last_year: int
 ) -> list[serving.ComparisonOdds]:
-    """Builds how often the higher central value won.
+    """Build how often the higher central value won.
 
     Args:
         tables: Delivered tables, by name.
@@ -178,7 +182,7 @@ def comparison_odds(
     Returns:
         One row per crop, predicted year and group with pairs.
     """
-    rows: Iterable[Any] = _shown_comparisons(
+    rows: Iterable[Any] = _select_shown_comparisons(
         tables, "comparison_odds"
     ).itertuples()
     return [
@@ -186,8 +190,8 @@ def comparison_odds(
             crop=r.crop,
             year=last_year + r.years_ahead,
             min_gap_pct=r.min_gap_pct,
-            win_pct=round(r.win_pct, 1),
-            tie_pct=round(r.tie_pct, 1),
+            win_pct=round(r.win_pct, _PCT_DECIMALS),
+            tie_pct=round(r.tie_pct, _PCT_DECIMALS),
             verdict=r.verdict,
         )
         for r in rows
@@ -195,10 +199,10 @@ def comparison_odds(
     ]
 
 
-def forecasts(
+def build_forecasts(
     tables: dict[str, pd.DataFrame], codes: set[str]
 ) -> list[serving.YieldForecast]:
-    """Builds the forecasts.
+    """Build the forecasts.
 
     Args:
         tables: Delivered tables, by name.
@@ -213,11 +217,11 @@ def forecasts(
             code=r.code,
             crop=r.crop,
             year=r.year,
-            low_t_ha=round(r.q10, 3),
-            inner_low_t_ha=round(r.q25, 3),
-            yield_t_ha=round(r.q50, 3),
-            inner_high_t_ha=round(r.q75, 3),
-            high_t_ha=round(r.q90, 3),
+            low_t_ha=round(r.q10, _DECIMALS),
+            inner_low_t_ha=round(r.q25, _DECIMALS),
+            yield_t_ha=round(r.q50, _DECIMALS),
+            inner_high_t_ha=round(r.q75, _DECIMALS),
+            high_t_ha=round(r.q90, _DECIMALS),
         )
         for r in rows
         if r.code in codes

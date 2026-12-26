@@ -1,4 +1,4 @@
-"""Loads the processed data into the database."""
+"""Load the processed data into the database."""
 
 from src.clients import database
 from src.config import settings
@@ -8,7 +8,7 @@ from src.services.publishing import serving_dataset
 
 
 def run(paths: settings.Paths, target: database.ServingDatabase) -> None:
-    """Replaces the data of the database.
+    """Replace the data of the database.
 
     Args:
         paths: Project folders.

@@ -1,17 +1,23 @@
-"""Datasets of the Colombian open data portal (datos.gov.co)."""
+"""Describe datasets of the Colombian open data portal (datos.gov.co)."""
 
 from collections.abc import Iterable
 
 from src.clients import http
+from src.config import settings
 from src.io import raw_files
 from src.io.schemas import downloads
 
 _SOCRATA = "https://www.datos.gov.co/resource/{}.json"
+# Ask for more rows than any dataset has; the default is 1,000.
+_MAX_ROWS = "200000"
+_SUITABILITY_DATASETS = {
+    settings.COFFEE: "kwvf-nwea",
+    settings.COCOA: "jdjx-qer4",
+}
 
 
 def _query(target: str, dataset: str, **clauses: str) -> downloads.DownloadTask:
-    # With a fixed order, the same data always produce the same file.
-    """Builds the task of a query to the portal.
+    """Build the task of a query to the portal.
 
     Args:
         target: Path relative to the raw folder.
@@ -21,8 +27,9 @@ def _query(target: str, dataset: str, **clauses: str) -> downloads.DownloadTask:
     Returns:
         The file to download.
     """
+    # Fix the order: the same data must always produce the same file.
     clauses.setdefault("order", clauses.get("group", ":id"))
-    params = {"$limit": "200000", **{f"${k}": v for k, v in clauses.items()}}
+    params = {"$limit": _MAX_ROWS, **{f"${k}": v for k, v in clauses.items()}}
     return downloads.DownloadTask(
         target,
         _SOCRATA.format(dataset),
@@ -33,15 +40,15 @@ def _query(target: str, dataset: str, **clauses: str) -> downloads.DownloadTask:
 
 
 class CoreOpenData:
-    """Yield records, municipalities, harvest calendar and land suitability."""
+    """Provide yields, municipalities, harvest calendar and suitability."""
 
     name = "datos.gov.co"
     essential = True
     threads = 4
     pause_s = 0.0
 
-    def tasks(self) -> Iterable[downloads.DownloadTask]:
-        """Lists one file per dataset.
+    def list_tasks(self) -> Iterable[downloads.DownloadTask]:
+        """List one file per dataset.
 
         Yields:
             The files to download.
@@ -58,9 +65,8 @@ class CoreOpenData:
             "6nv9-uruw",
             where="cultivo in('Café','Cacao') and calendario='Cosechas'",
         )
-        for crop, dataset in (("coffee", "kwvf-nwea"), ("cocoa", "jdjx-qer4")):
-            # Added up on the server: the polygons are too heavy and are not
-            # used.
+        for crop, dataset in _SUITABILITY_DATASETS.items():
+            # Add up on the server: the polygons are too heavy and are not used.
             yield _query(
                 raw_files.SUITABILITY[crop],
                 dataset,
@@ -70,15 +76,15 @@ class CoreOpenData:
 
 
 class ComplementaryOpenData:
-    """Soil analyses and farm credit."""
+    """Provide soil analyses and farm credit."""
 
     name = "soils and credit"
     essential = False
     threads = 3
     pause_s = 0.0
 
-    def tasks(self) -> Iterable[downloads.DownloadTask]:
-        """Lists one file per dataset.
+    def list_tasks(self) -> Iterable[downloads.DownloadTask]:
+        """List one file per dataset.
 
         Yields:
             The files to download.

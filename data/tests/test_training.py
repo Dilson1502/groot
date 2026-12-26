@@ -1,4 +1,4 @@
-"""A training is only skipped when nothing that decides it has changed."""
+"""Test that a training is only skipped when nothing has changed."""
 
 from collections.abc import Callable
 import functools
@@ -22,36 +22,57 @@ _CREATE = functools.partial(learners.Lgbm, _SMALL)
 
 @pytest.fixture(name="store")
 def _store(tmp_path: pathlib.Path) -> prediction_store.PredictionStore:
+    """Create a store in the folder of the test.
+
+    Args:
+        tmp_path: Folder of the test.
+
+    Returns:
+        The store, without predictions.
+    """
     return prediction_store.PredictionStore(tmp_path / "predictions")
 
 
-def _data() -> tuple[pd.DataFrame, np.ndarray, pd.DataFrame]:
+def _build_data() -> tuple[pd.DataFrame, np.ndarray, pd.DataFrame]:
+    """Build random data with one missing value.
+
+    Returns:
+        Features and yields to train with, and features to predict.
+    """
     rng = np.random.default_rng(1)
     x = pd.DataFrame(rng.normal(size=(300, 3)), columns=["a", "b", "c"])
     x.iloc[0, 0] = np.nan
     return x, x["b"].to_numpy() + rng.normal(size=300), x.head(20)
 
 
-def _saved(folder: pathlib.Path) -> int:
+def _count_saved(folder: pathlib.Path) -> int:
+    """Count the predictions that were kept.
+
+    Args:
+        folder: Folder of the test.
+
+    Returns:
+        Number of files.
+    """
     return len(list((folder / "predictions").glob("*")))
 
 
 def test_the_kept_predictions_are_the_ones_of_the_model(
     store: prediction_store.PredictionStore, tmp_path: pathlib.Path
 ) -> None:
-    x, y, new = _data()
+    x, y, new = _build_data()
     model = _CREATE()
     model.fit(x, y)
     for _ in range(2):
         predicted = training.fit_and_predict(_CREATE, x, y, new, store)
         np.testing.assert_array_equal(predicted, model.predict(new))
-    assert _saved(tmp_path) == 1
+    assert _count_saved(tmp_path) == 1
 
 
 def test_any_change_trains_again(
     store: prediction_store.PredictionStore, tmp_path: pathlib.Path
 ) -> None:
-    x, y, new = _data()
+    x, y, new = _build_data()
     other_x, other_y = x.copy(), y.copy()
     other_x.loc[5, "b"] = np.nextafter(x["b"].to_numpy()[5], 9)
     other_y[5] += 1e-12
@@ -70,7 +91,7 @@ def test_any_change_trains_again(
     ]
     for create, known, target, unseen in calls:
         training.fit_and_predict(create, known, target, unseen, store)
-    assert _saved(tmp_path) == len(calls)
+    assert _count_saved(tmp_path) == len(calls)
 
 
 def test_another_code_or_library_trains_again(
@@ -78,18 +99,18 @@ def test_another_code_or_library_trains_again(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    x, y, new = _data()
+    x, y, new = _build_data()
     training.fit_and_predict(_CREATE, x, y, new, store)
-    for name in ("fingerprint", "libraries"):
+    for name in ("compute_fingerprint", "summarize_libraries"):
         monkeypatch.setattr(source_code, name, lambda *_: "other")
         training.fit_and_predict(_CREATE, x, y, new, store)
-    assert _saved(tmp_path) == 3
+    assert _count_saved(tmp_path) == 3
 
 
 def test_an_unreadable_file_trains_again(
     store: prediction_store.PredictionStore, tmp_path: pathlib.Path
 ) -> None:
-    x, y, new = _data()
+    x, y, new = _build_data()
     expected = training.fit_and_predict(_CREATE, x, y, new, store)
     (file,) = (tmp_path / "predictions").iterdir()
     file.write_bytes(file.read_bytes()[:40])
@@ -100,9 +121,9 @@ def test_an_unreadable_file_trains_again(
 def test_fast_models_are_not_kept(
     store: prediction_store.PredictionStore, tmp_path: pathlib.Path
 ) -> None:
-    x, y, new = _data()
+    x, y, new = _build_data()
     training.fit_and_predict(baselines.TrainingMean, x, y, new, store)
-    assert _saved(tmp_path) == 0
+    assert _count_saved(tmp_path) == 0
 
 
 def test_only_unused_predictions_are_deleted(

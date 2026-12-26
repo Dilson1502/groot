@@ -1,4 +1,4 @@
-"""List of sources. A new source needs its class and an entry here."""
+"""List the sources. A new one needs its class and an entry here."""
 
 from collections.abc import Sequence
 import pathlib
@@ -11,10 +11,10 @@ from src.clients.sources import markets
 from src.clients.sources import open_data
 
 
-def all_sources(
+def list_sources(
     raw: pathlib.Path, client: http.HttpClient
 ) -> Sequence[base.Source]:
-    """Lists the sources in order.
+    """List the sources in order.
 
     Open data goes first because it decides the years and the points of the
     others.

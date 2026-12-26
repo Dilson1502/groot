@@ -1,4 +1,4 @@
-"""Question 4 of the report: can the next years be forecast?"""
+"""Write question 4 of the report: can the next years be forecast?"""
 
 from src.config import settings
 from src.modeling.evaluation import ranges
@@ -16,7 +16,7 @@ def answer(
     results: results_lib.Results,
     language: languages.Language = languages.ENGLISH,
 ) -> str:
-    """Answers whether the next years can be forecast.
+    """Answer whether the next years can be forecast.
 
     Args:
         results: Delivered results.
@@ -35,7 +35,7 @@ def answer(
     for crop in settings.CROPS:
         test = forecast_rows.find_test(dict(results.tables), crop)
         everything, worst = test.everything, test.worst
-        better = formatting.reading(everything) == "improves"
+        better = formatting.interpret_change(everything) == "improves"
         phrases.append(
             language.say(
                 "In {crop}, it contained {coverage}% of the yields, and "
@@ -48,26 +48,30 @@ def answer(
                 "not provably improve on repeating the previous year (change "
                 "in R² {change}).",
                 crop=language.name(crop),
-                coverage=formatting.number(
+                coverage=formatting.format_number(
                     everything["coverage_pct"], 0, language
                 ),
-                worst=formatting.number(worst["coverage_pct"], 0, language),
+                worst=formatting.format_number(
+                    worst["coverage_pct"], 0, language
+                ),
                 year=int(worst["year"]),
-                change=formatting.with_interval(everything, language=language),
+                change=formatting.format_with_interval(
+                    everything, language=language
+                ),
             )
         )
     return " ".join((
         *phrases,
-        reach(results, language),
+        describe_reach(results, language),
         comparison.answer(results, language),
     ))
 
 
-def reach(
+def describe_reach(
     results: results_lib.Results,
     language: languages.Language = languages.ENGLISH,
 ) -> str:
-    """Tells how many years ahead the forecast of each crop goes.
+    """Tell how many years ahead the forecast of each crop goes.
 
     Args:
         results: Delivered results.
@@ -86,8 +90,12 @@ def reach(
                 "{n} in {crop} (between {low}% and {high}%)",
                 n=len(own),
                 crop=language.name(crop),
-                low=formatting.number(own["coverage_pct"].min(), 0, language),
-                high=formatting.number(own["coverage_pct"].max(), 0, language),
+                low=formatting.format_number(
+                    own["coverage_pct"].min(), 0, language
+                ),
+                high=formatting.format_number(
+                    own["coverage_pct"].max(), 0, language
+                ),
             )
         )
     return language.say(
@@ -98,7 +106,7 @@ def reach(
 
 
 def render(results: results_lib.Results) -> str:
-    """Details question 4.
+    """Detail question 4.
 
     Args:
         results: Delivered results.
@@ -115,21 +123,21 @@ def render(results: results_lib.Results) -> str:
         "the same years makes it look slightly better than it is. The wide "
         f"range should contain {ranges.NOMINAL_PCT}% of the yields and the "
         f"narrow one, {ranges.INNER_NOMINAL_PCT}%:",
-        _comparison(results),
+        _compare_methods(results),
         f"Test of the chosen method ({forecast.CHOSEN}). R² and MAE without "
         "the model are those of repeating the previous year:",
-        _validation(results),
+        _compare_center(results),
         "Percentage of yields inside, below and above the wide range. A whole "
         "year can go wrong at once, because many municipalities change "
         "together:",
-        _by_year(results),
-        _first_rule(results),
+        _list_years(results),
+        _check_first_rule(results),
         "The same method, with its own models for each number of years ahead "
         "and only with what was known when each forecast was made. The ranges "
         "keep their share because they widen. A simple range uses the last "
         "yield of the municipality with its earlier errors, or the yields of "
         "the whole country:",
-        horizons_table(results),
+        build_horizons_table(results),
         "A year is shown when it has at least "
         f"{horizons.MIN_TESTED_YEARS} tested years, its range contained at "
         f"least {horizons.MIN_COVERAGE_PCT}% of the yields, its pinball loss "
@@ -139,11 +147,11 @@ def render(results: results_lib.Results) -> str:
     ))
 
 
-def horizons_table(
+def build_horizons_table(
     results: results_lib.Results,
     language: languages.Language = languages.ENGLISH,
 ) -> str:
-    """Lists the test of each number of years ahead.
+    """List the test of each number of years ahead.
 
     Args:
         results: Delivered results.
@@ -153,8 +161,8 @@ def horizons_table(
         Markdown table.
     """
 
-    def number(value: float, decimals: int = 2) -> str:
-        """Formats a number in the language of the table.
+    def format_number(value: float, decimals: int = 2) -> str:
+        """Format a number in the language of the table.
 
         Args:
             value: Number.
@@ -163,9 +171,9 @@ def horizons_table(
         Returns:
             The formatted number.
         """
-        return formatting.number(value, decimals, language)
+        return formatting.format_number(value, decimals, language)
 
-    return formatting.markdown_table(
+    return formatting.build_markdown_table(
         map(
             language.name,
             (
@@ -187,12 +195,13 @@ def horizons_table(
                 language.name(row["crop"]),
                 row["years_ahead"],
                 row["tested_years"],
-                number(row["coverage_pct"], 0),
-                f"{number(row['worst_coverage_pct'], 0)} ({row['worst_year']})",
-                number(row["mean_width"]),
-                number(row["pinball_loss"], 4),
-                number(row["pinball_last_yield"], 4),
-                number(row["pinball_national"], 4),
+                format_number(row["coverage_pct"], 0),
+                f"{format_number(row['worst_coverage_pct'], 0)} "
+                f"({row['worst_year']})",
+                format_number(row["mean_width"]),
+                format_number(row["pinball_loss"], 4),
+                format_number(row["pinball_last_yield"], 4),
+                format_number(row["pinball_national"], 4),
                 language.name("yes" if row["meets_rule"] else "no"),
                 language.name("yes" if row["shown"] else "no"),
             )
@@ -201,8 +210,8 @@ def horizons_table(
     )
 
 
-def _comparison(results: results_lib.Results) -> str:
-    """Compares the methods.
+def _compare_methods(results: results_lib.Results) -> str:
+    """Compare the methods.
 
     Args:
         results: Delivered results.
@@ -210,7 +219,7 @@ def _comparison(results: results_lib.Results) -> str:
     Returns:
         Markdown table.
     """
-    return formatting.markdown_table(
+    return formatting.build_markdown_table(
         (
             "Crop",
             "Method",
@@ -225,18 +234,18 @@ def _comparison(results: results_lib.Results) -> str:
                 row["crop"],
                 row["method"],
                 row["subset"],
-                formatting.number(row["pinball_loss"], 4),
-                formatting.number(row["coverage_pct"], 0),
-                formatting.number(row["inner_coverage_pct"], 0),
-                formatting.number(row["mean_width"]),
+                formatting.format_number(row["pinball_loss"], 4),
+                formatting.format_number(row["coverage_pct"], 0),
+                formatting.format_number(row["inner_coverage_pct"], 0),
+                formatting.format_number(row["mean_width"]),
             )
             for _, row in results["forecast_comparison"].iterrows()
         ],
     )
 
 
-def _validation(results: results_lib.Results) -> str:
-    """Compares the central value with repeating the previous year.
+def _compare_center(results: results_lib.Results) -> str:
+    """Compare the central value with repeating the previous year.
 
     Args:
         results: Delivered results.
@@ -244,7 +253,7 @@ def _validation(results: results_lib.Results) -> str:
     Returns:
         Markdown table.
     """
-    return formatting.markdown_table(
+    return formatting.build_markdown_table(
         (
             "Crop",
             "Years",
@@ -262,21 +271,21 @@ def _validation(results: results_lib.Results) -> str:
                 row["crop"],
                 row["subset"],
                 row["n"],
-                formatting.number(row["coverage_pct"], 0),
-                formatting.number(row["r2_without"]),
-                formatting.number(row["r2_with"]),
-                formatting.with_interval(row),
-                formatting.reading(row),
-                formatting.number(row["mae_without"], 3),
-                formatting.number(row["mae_with"], 3),
+                formatting.format_number(row["coverage_pct"], 0),
+                formatting.format_number(row["r2_without"]),
+                formatting.format_number(row["r2_with"]),
+                formatting.format_with_interval(row),
+                formatting.interpret_change(row),
+                formatting.format_number(row["mae_without"], 3),
+                formatting.format_number(row["mae_with"], 3),
             )
             for _, row in results["forecast_validation"].iterrows()
         ],
     )
 
 
-def _by_year(results: results_lib.Results) -> str:
-    """Lists the coverage of each year.
+def _list_years(results: results_lib.Results) -> str:
+    """List the coverage of each year.
 
     Args:
         results: Delivered results.
@@ -284,14 +293,14 @@ def _by_year(results: results_lib.Results) -> str:
     Returns:
         Markdown table.
     """
-    return formatting.markdown_table(
+    return formatting.build_markdown_table(
         ("Crop", "Year", "% in range", "% below", "% above"),
         [
             (
                 row["crop"],
                 row["year"],
                 *(
-                    formatting.number(row[f"{name}_pct"], 0)
+                    formatting.format_number(row[f"{name}_pct"], 0)
                     for name in ("coverage", "below", "above")
                 ),
             )
@@ -300,8 +309,8 @@ def _by_year(results: results_lib.Results) -> str:
     )
 
 
-def _first_rule(results: results_lib.Results) -> str:
-    """Tells whether the rule that was set first would show the forecast.
+def _check_first_rule(results: results_lib.Results) -> str:
+    """Tell whether the rule that was set first would show the forecast.
 
     Args:
         results: Delivered results.

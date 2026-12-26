@@ -1,4 +1,4 @@
-"""Numbers, tables and selections shared by the report sections."""
+"""Format the numbers and tables that the report sections share."""
 
 from collections.abc import Iterable
 
@@ -7,12 +7,12 @@ import pandas as pd
 from src.services.publishing.report import languages
 
 
-def number(
+def format_number(
     value: float,
     decimals: int = 2,
     language: languages.Language = languages.ENGLISH,
 ) -> str:
-    """Formats a number, without "-0.00".
+    """Format a number, without "-0.00".
 
     Args:
         value: Number to format.
@@ -23,11 +23,15 @@ def number(
         The formatted number.
     """
     text = f"{value:.{decimals}f}"
-    return language.figure(text.lstrip("-") if float(text) == 0 else text)
+    return language.format_figure(
+        text.lstrip("-") if float(text) == 0 else text
+    )
 
 
-def count(value: int, language: languages.Language = languages.ENGLISH) -> str:
-    """Formats a count with a mark for the thousands.
+def format_count(
+    value: int, language: languages.Language = languages.ENGLISH
+) -> str:
+    """Format a count with a mark for the thousands.
 
     Args:
         value: Count.
@@ -36,17 +40,17 @@ def count(value: int, language: languages.Language = languages.ENGLISH) -> str:
     Returns:
         The formatted count.
     """
-    return language.figure(f"{value:,}")
+    return language.format_figure(f"{value:,}")
 
 
-def with_interval(
+def format_with_interval(
     row: pd.Series,
     value: str = "delta_r2",
     prefix: str = "",
     decimals: int = 3,
     language: languages.Language = languages.ENGLISH,
 ) -> str:
-    """Formats a value followed by its 95% interval.
+    """Format a value followed by its 95% interval.
 
     Args:
         row: Row with the value and the ends of its interval.
@@ -60,16 +64,16 @@ def with_interval(
     """
     return language.say(
         "{value} (95% CI: {low} to {high})",
-        value=number(row[value], decimals, language),
-        low=number(row[f"{prefix}ci_low"], decimals, language),
-        high=number(row[f"{prefix}ci_high"], decimals, language),
+        value=format_number(row[value], decimals, language),
+        low=format_number(row[f"{prefix}ci_low"], decimals, language),
+        high=format_number(row[f"{prefix}ci_high"], decimals, language),
     )
 
 
-def rank_with_interval(
+def format_rank(
     row: pd.Series, language: languages.Language = languages.ENGLISH
 ) -> str:
-    """Formats the Spearman correlation of a row with its interval.
+    """Format the Spearman correlation of a row with its interval.
 
     Args:
         row: Row of the location validation table.
@@ -78,13 +82,13 @@ def rank_with_interval(
     Returns:
         The correlation and its 95% interval.
     """
-    return with_interval(
+    return format_with_interval(
         row, "spearman", "spearman_", decimals=2, language=language
     )
 
 
-def reading(row: pd.Series) -> str:
-    """Draws the conclusion that the interval allows, without going further.
+def interpret_change(row: pd.Series) -> str:
+    """Draw the conclusion that the interval allows, without going further.
 
     Args:
         row: Row with the ends of the interval of a change.
@@ -99,10 +103,10 @@ def reading(row: pd.Series) -> str:
     return "not distinguishable from zero"
 
 
-def markdown_table(
+def build_markdown_table(
     headers: Iterable[str], rows: Iterable[Iterable[object]]
 ) -> str:
-    """Builds a Markdown table.
+    """Build a Markdown table.
 
     Args:
         headers: Titles of the columns.
@@ -119,7 +123,7 @@ def markdown_table(
 
 
 def select(table: pd.DataFrame, **conditions: object) -> pd.DataFrame:
-    """Keeps the rows whose columns equal the given values.
+    """Keep the rows whose columns equal the given values.
 
     Args:
         table: Table to filter.

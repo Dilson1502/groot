@@ -1,4 +1,4 @@
-"""Forecast of several years ahead, and its test in past years."""
+"""Forecast several years ahead, and test it in past years."""
 
 import dataclasses
 from typing import Any
@@ -18,7 +18,7 @@ from src.transforms.features import context_blocks
 from src.transforms.features import history
 from src.transforms.features import modeling_table
 
-# Set before testing them; see DECISIONS.md.
+# Keep these values: they were set before testing them; see DECISIONS.md.
 HORIZONS = (1, 2, 3, 4, 5)
 MIN_TESTED_YEARS = 4
 MIN_COVERAGE_PCT = 75
@@ -28,7 +28,7 @@ _LAST_YIELD = "lag1"
 
 @dataclasses.dataclass(frozen=True)
 class _Horizon:
-    """What is needed to forecast some years ahead.
+    """Hold what is needed to forecast some years ahead.
 
     Attributes:
         crop: Crop.
@@ -54,7 +54,7 @@ class _Horizon:
 def _describe(
     records: pd.DataFrame, location: pd.DataFrame, years_ahead: int
 ) -> pd.DataFrame:
-    """Joins each year with what was known some years before.
+    """Join each year with what was known some years before.
 
     Args:
         records: Valid records of the crop.
@@ -62,16 +62,18 @@ def _describe(
         years_ahead: Horizon.
 
     Returns:
-        Result of `history.ahead`, with the location.
+        Result of `history.build_ahead`, with the location.
     """
-    rows = history.ahead(records, years_ahead)
-    return pd.concat([rows, context_blocks.fixed(location, rows)], axis=1)
+    rows = history.build_ahead(records, years_ahead)
+    return pd.concat(
+        [rows, context_blocks.repeat_fixed(location, rows)], axis=1
+    )
 
 
-def _past_tests(
+def _split_past_tests(
     rows: pd.DataFrame, years_ahead: int, last_year: int
 ) -> list[tuple[pd.Series, pd.Series]]:
-    """Separates, for each past year, what was known from what is forecast.
+    """Separate, for each past year, what was known from what is forecast.
 
     Args:
         rows: Result of `_describe`.
@@ -89,10 +91,10 @@ def _past_tests(
     ]
 
 
-def _past_limits(
+def _correct_past_limits(
     rows: pd.DataFrame, past: np.ndarray, years_ahead: int
 ) -> np.ndarray:
-    """Corrects the quantiles of the past years.
+    """Correct the quantiles of the past years.
 
     Args:
         rows: Result of `_describe`.
@@ -104,7 +106,7 @@ def _past_limits(
     """
     tested = np.isfinite(past).all(axis=1)
     limits = np.full(past.shape, np.nan)
-    limits[tested] = ranges.by_year(
+    limits[tested] = ranges.correct_by_year(
         rows.loc[tested, "yield_t_ha"].to_numpy(),
         past[tested],
         rows.loc[tested, "year"].to_numpy(),
@@ -115,7 +117,7 @@ def _past_limits(
 
 
 class SeveralYearsForecast:
-    """Forecasts each of the next years with its own models."""
+    """Forecast each of the next years with its own models."""
 
     name = "forecast of several years"
     tables = (
@@ -129,7 +131,7 @@ class SeveralYearsForecast:
     def run(
         self, context: modeling.ExperimentContext
     ) -> dict[str, pd.DataFrame]:
-        """Tests every horizon in past years and forecasts the next ones.
+        """Test every horizon in past years and forecast the next ones.
 
         Args:
             context: Prepared data.
@@ -139,7 +141,7 @@ class SeveralYearsForecast:
             horizons that are shown.
         """
         horizons = self._prepare(context)
-        compared = parallel.starmap(
+        compared = parallel.run_calls(
             self._compare,
             ((h, context.adjusted_years[h.crop]) for h in horizons),
         )
@@ -147,14 +149,14 @@ class SeveralYearsForecast:
         shown = True
         for horizon in horizons:
             row, yearly = self._test(horizon)
-            passes = meets_rule(row)
-            # The next year is shown by decision of the owner.
+            passes = apply_rule(row)
+            # Show the next year always, by decision of the owner.
             shown = horizon.years_ahead == 1 or (shown and passes)
             validation.append({**row, "meets_rule": passes, "shown": shown})
             by_year += yearly
             if shown:
                 shown_horizons.append(horizon)
-        forecasts = parallel.starmap(
+        forecasts = parallel.run_calls(
             self._forecast, ((h, context.last_year) for h in shown_horizons)
         )
         comparison = [row for counts, _ in compared for row in counts]
@@ -169,7 +171,7 @@ class SeveralYearsForecast:
 
     @staticmethod
     def _prepare(context: modeling.ExperimentContext) -> list[_Horizon]:
-        """Forecasts each past year with what was known at the time.
+        """Forecast each past year with what was known at the time.
 
         Args:
             context: Prepared data.
@@ -186,20 +188,20 @@ class SeveralYearsForecast:
             for crop in context.tables
         }
         columns = {
-            crop: list(table.columns(modeling_table.HISTORY))
+            crop: list(table.join_columns(modeling_table.HISTORY))
             for crop, table in context.tables.items()
         }
-        tables = parallel.starmap(
+        tables = parallel.run_calls(
             _describe,
             ((records[crop], location, ahead) for crop, ahead in keys),
         )
         tests = [
-            _past_tests(rows, ahead, context.last_year)
+            _split_past_tests(rows, ahead, context.last_year)
             for (_, ahead), rows in zip(keys, tables, strict=True)
         ]
         create = forecast.METHODS[forecast.CHOSEN].create
         predicted = iter(
-            parallel.starmap(
+            parallel.run_calls(
                 forecast.fit_and_predict,
                 (
                     (create, rows[before], rows[now], columns[crop])
@@ -223,7 +225,7 @@ class SeveralYearsForecast:
                     rows,
                     columns[crop],
                     past,
-                    _past_limits(rows, past, ahead),
+                    _correct_past_limits(rows, past, ahead),
                 )
             )
         return output
@@ -232,7 +234,7 @@ class SeveralYearsForecast:
     def _compare(
         horizon: _Horizon, adjusted_years: tuple[int, ...]
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        """Tests which of two municipalities yields more in past years.
+        """Test which of two municipalities yields more in past years.
 
         Args:
             horizon: Result of `_prepare`.
@@ -243,7 +245,7 @@ class SeveralYearsForecast:
         """
         ready = np.isfinite(horizon.limits).all(axis=1)
         rows, limits = horizon.rows[ready], horizon.limits[ready]
-        flags = audit.flags(horizon.records, adjusted_years)
+        flags = audit.find_flags(horizon.records, adjusted_years)
         keys = zip(rows["code"], rows["year"], strict=True)
         return comparisons.test(
             pd.DataFrame({
@@ -263,7 +265,7 @@ class SeveralYearsForecast:
     def _test(
         horizon: _Horizon,
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        """Measures the ranges and compares them with two simple ones.
+        """Measure the ranges and compare them with two simple ones.
 
         Args:
             horizon: Result of `_prepare`.
@@ -278,15 +280,17 @@ class SeveralYearsForecast:
         last = np.repeat(
             rows[[_LAST_YIELD]].to_numpy(), len(quantiles.QUANTILES), axis=1
         )
-        repeated = ranges.by_year(actual, last, year, ranges.add_errors, ahead)
-        national = _national_ranges(horizon.records, year, ahead)
+        repeated = ranges.correct_by_year(
+            actual, last, year, ranges.add_errors, ahead
+        )
+        national = _compute_national_ranges(horizon.records, year, ahead)
         ready = np.isfinite(limits).all(axis=1)
         key = {"crop": horizon.crop, "years_ahead": ahead}
         by_year: list[dict[str, Any]] = [
             {
                 **key,
                 "year": int(y),
-                **ranges.hits(actual[year == y], limits[year == y]),
+                **ranges.count_hits(actual[year == y], limits[year == y]),
             }
             for y in np.unique(year[ready])
         ]
@@ -296,11 +300,13 @@ class SeveralYearsForecast:
                 **key,
                 "tested_years": len(by_year),
                 "first_test_year": by_year[0]["year"],
-                **ranges.hits(actual[ready], limits[ready]),
+                **ranges.count_hits(actual[ready], limits[ready]),
                 "worst_year": worst["year"],
                 "worst_coverage_pct": worst["coverage_pct"],
                 **{
-                    name: ranges.pinball_loss(actual[ready], values[ready])
+                    name: ranges.compute_pinball_loss(
+                        actual[ready], values[ready]
+                    )
                     for name, values in (
                         ("pinball_loss", limits),
                         ("pinball_last_yield", repeated),
@@ -313,7 +319,7 @@ class SeveralYearsForecast:
 
     @staticmethod
     def _forecast(horizon: _Horizon, last_year: int) -> pd.DataFrame:
-        """Forecasts a year without data.
+        """Forecast a year without data.
 
         Args:
             horizon: Result of `_prepare`.
@@ -339,10 +345,10 @@ class SeveralYearsForecast:
         return output
 
 
-def _national_ranges(
+def _compute_national_ranges(
     records: pd.DataFrame, years: np.ndarray, years_ahead: int
 ) -> np.ndarray:
-    """Gives every municipality the quantiles of the known national yields.
+    """Give every municipality the quantiles of the known national yields.
 
     Args:
         records: Valid records of the crop.
@@ -360,8 +366,8 @@ def _national_ranges(
     return output
 
 
-def meets_rule(row: dict[str, Any]) -> bool:
-    """Applies the rule that was set before the test.
+def apply_rule(row: dict[str, Any]) -> bool:
+    """Apply the rule that was set before the test.
 
     Args:
         row: Row of a horizon in the validation table.

@@ -1,4 +1,4 @@
-"""Detailed sections of the report, one function each."""
+"""Write the detailed sections of the report, one function each."""
 
 from collections.abc import Mapping
 import types
@@ -9,6 +9,7 @@ from src.config import settings
 from src.modeling.evaluation import schemes
 from src.services.experiments import base
 from src.services.experiments import model_specs
+from src.services.experiments import other_data
 from src.services.publishing.report import formatting
 from src.services.publishing.report import languages
 from src.services.publishing.report import results as results_lib
@@ -23,8 +24,8 @@ REASONS: Mapping[str, str] = types.MappingProxyType({
 })
 
 
-def data_quality(results: results_lib.Results) -> str:
-    """Describes the problems of the yield records.
+def describe_data_quality(results: results_lib.Results) -> str:
+    """Describe the problems of the yield records.
 
     Args:
         results: Delivered results.
@@ -32,14 +33,16 @@ def data_quality(results: results_lib.Results) -> str:
     Returns:
         Markdown text.
     """
-    number = formatting.number
+    number = formatting.format_number
     excluded = results["excluded_records"]
     ratio = (
         results["eva_vs_federation"]
         .dropna()
         .set_index("year")["eva_federation_ratio"]
     )
-    before, since = ratio.loc[:2012], ratio.loc[2013:]
+    first_match = other_data.FIRST_MATCHING_YEAR
+    before = ratio.loc[: first_match - 1]
+    since = ratio.loc[first_match:]
     rows = [
         (
             row["crop"],
@@ -79,13 +82,14 @@ def data_quality(results: results_lib.Results) -> str:
         f"{'; '.join(reasons)}.",
         f"- Coffee: the EVA total was between {number(before.min())} and "
         f"{number(before.max())} times the Federation's in "
-        f"{results.first_year}-2012, and between {number(since.min())} and "
-        f"{number(since.max())} since 2013. Both series are in the same "
+        f"{results.first_year}-{first_match - 1}, and between "
+        f"{number(since.min())} and {number(since.max())} since "
+        f"{first_match}. Both series are in the same "
         'unit, green coffee, although the new one says "parchment".',
         "Percentage of municipalities that repeat the previous year's "
         "yield, percentage that change by the same factor (±1%) and "
         "correlation with the previous year:",
-        formatting.markdown_table(
+        formatting.build_markdown_table(
             (
                 "Crop",
                 "Year",
@@ -100,8 +104,8 @@ def data_quality(results: results_lib.Results) -> str:
     ))
 
 
-def climate(results: results_lib.Results) -> str:
-    """Details question 1.
+def detail_climate(results: results_lib.Results) -> str:
+    """Detail question 1.
 
     Args:
         results: Delivered results.
@@ -115,10 +119,10 @@ def climate(results: results_lib.Results) -> str:
             row["scheme"],
             row["subset"],
             row["with_block"],
-            formatting.number(row["r2_without"]),
-            formatting.number(row["r2_with"]),
-            formatting.with_interval(row),
-            formatting.reading(row),
+            formatting.format_number(row["r2_without"]),
+            formatting.format_number(row["r2_with"]),
+            formatting.format_with_interval(row),
+            formatting.interpret_change(row),
         )
         for _, row in results["climate_contribution"].iterrows()
     ]
@@ -127,9 +131,9 @@ def climate(results: results_lib.Results) -> str:
         "Models that predict future years (test "
         f"{settings.FIRST_TEST_YEAR}-{results.last_year}, trained only on "
         "earlier years):",
-        _metrics(results["metrics"], schemes.FUTURE_YEARS),
+        _list_metrics(results["metrics"], schemes.FUTURE_YEARS),
         "What climate adds in each form of validation:",
-        formatting.markdown_table(
+        formatting.build_markdown_table(
             (
                 "Crop",
                 "Validation",
@@ -146,15 +150,15 @@ def climate(results: results_lib.Results) -> str:
         "municipalities in the same year. Climate can then help it to "
         "recognize whether the year was good or bad for the country, "
         "which is unknown when predicting a future year.",
-        placebo(results["placebo"]),
-        _panel(results["panel_fixed_effects"]),
-        _sensitivity(results["hyperparameter_sensitivity"]),
-        _random_split(results["metrics"]),
+        compare_placebo(results["placebo"]),
+        _describe_panel(results["panel_fixed_effects"]),
+        _show_sensitivity(results["hyperparameter_sensitivity"]),
+        _show_random_split(results["metrics"]),
     ))
 
 
-def _metrics(metrics: pd.DataFrame, scheme: str) -> str:
-    """Lists the accuracy of every model.
+def _list_metrics(metrics: pd.DataFrame, scheme: str) -> str:
+    """List the accuracy of every model.
 
     Args:
         metrics: Metrics table.
@@ -163,26 +167,26 @@ def _metrics(metrics: pd.DataFrame, scheme: str) -> str:
     Returns:
         Markdown table.
     """
-    return formatting.markdown_table(
+    return formatting.build_markdown_table(
         ("Crop", "Model", "n", "R²", "RMSE", "MAE"),
         [
             (
                 row["crop"],
                 row["model"],
                 row["n"],
-                formatting.number(row["r2"]),
-                formatting.number(row["rmse"], 3),
-                formatting.number(row["mae"], 3),
+                formatting.format_number(row["r2"]),
+                formatting.format_number(row["rmse"], 3),
+                formatting.format_number(row["mae"], 3),
             )
             for _, row in formatting.select(metrics, scheme=scheme).iterrows()
         ],
     )
 
 
-def placebo(
+def compare_placebo(
     table: pd.DataFrame, language: languages.Language = languages.ENGLISH
 ) -> str:
-    """Compares the real climate with the climate of shuffled years.
+    """Compare the real climate with the climate of shuffled years.
 
     Args:
         table: Placebo table. The row without seed has the real climate.
@@ -202,10 +206,10 @@ def placebo(
                 "{median} ({low} to {high}) with shuffled years; the real one "
                 "beats {beaten} of {total}",
                 crop=language.name(crop),
-                actual=formatting.number(actual, 3, language),
-                median=formatting.number(chance.median(), 3, language),
-                low=formatting.number(chance.min(), 3, language),
-                high=formatting.number(chance.max(), 3, language),
+                actual=formatting.format_number(actual, 3, language),
+                median=formatting.format_number(chance.median(), 3, language),
+                low=formatting.format_number(chance.min(), 3, language),
+                high=formatting.format_number(chance.max(), 3, language),
                 beaten=int((chance < actual).sum()),
                 total=len(chance),
             )
@@ -216,8 +220,8 @@ def placebo(
     )
 
 
-def _panel(panel: pd.DataFrame) -> str:
-    """Separates the national signal of climate from the local one.
+def _describe_panel(panel: pd.DataFrame) -> str:
+    """Separate the national signal of climate from the local one.
 
     Args:
         panel: Fixed effects table.
@@ -230,7 +234,7 @@ def _panel(panel: pd.DataFrame) -> str:
             row["crop"],
             row["fixed_effects"],
             *(
-                formatting.number(row[column], 3)
+                formatting.format_number(row[column], 3)
                 for column in (
                     "within_r2",
                     "shuffled_r2_median",
@@ -246,7 +250,7 @@ def _panel(panel: pd.DataFrame) -> str:
         "variation that climate explains. With a year effect, only the "
         "difference between municipalities in the same year remains. "
         "Without beating the shuffled years, there is no signal:",
-        formatting.markdown_table(
+        formatting.build_markdown_table(
             (
                 "Crop",
                 "Fixed effects",
@@ -260,8 +264,8 @@ def _panel(panel: pd.DataFrame) -> str:
     ))
 
 
-def _sensitivity(sensitivity: pd.DataFrame) -> str:
-    """Shows what climate adds with other hyperparameters.
+def _show_sensitivity(sensitivity: pd.DataFrame) -> str:
+    """Show what climate adds with other hyperparameters.
 
     Args:
         sensitivity: Hyperparameter sensitivity table.
@@ -274,23 +278,23 @@ def _sensitivity(sensitivity: pd.DataFrame) -> str:
             row["crop"],
             row["with_block"],
             row["variant"],
-            formatting.number(row["r2_without"]),
-            formatting.number(row["r2_with"]),
-            formatting.with_interval(row),
+            formatting.format_number(row["r2_without"]),
+            formatting.format_number(row["r2_with"]),
+            formatting.format_with_interval(row),
         )
         for _, row in sensitivity.iterrows()
     ]
     return "\n\n".join((
         "**Other hyperparameters.** What climate adds in future years:",
-        formatting.markdown_table(
+        formatting.build_markdown_table(
             ("Crop", "Model", "Variant", "R² without", "R² with", "Change"),
             rows,
         ),
     ))
 
 
-def _random_split(metrics: pd.DataFrame) -> str:
-    """Shows how much a random split flatters the models.
+def _show_random_split(metrics: pd.DataFrame) -> str:
+    """Show how much a random split flatters the models.
 
     Args:
         metrics: Metrics table.
@@ -302,9 +306,10 @@ def _random_split(metrics: pd.DataFrame) -> str:
         "crop",
         "scheme",
     ])["r2"]
+    number = formatting.format_number
     phrases = [
-        f"{crop}, {formatting.number(r2[crop, schemes.RANDOM_SPLIT])} against "
-        f"{formatting.number(r2[crop, schemes.FUTURE_YEARS])}"
+        f"{crop}, {number(r2[crop, schemes.RANDOM_SPLIT])} against "
+        f"{number(r2[crop, schemes.FUTURE_YEARS])}"
         for crop in settings.CROPS
     ]
     return (
@@ -314,8 +319,8 @@ def _random_split(metrics: pd.DataFrame) -> str:
     )
 
 
-def other_data(results: results_lib.Results) -> str:
-    """Details question 2.
+def detail_other_data(results: results_lib.Results) -> str:
+    """Detail question 2.
 
     Args:
         results: Delivered results.
@@ -329,8 +334,8 @@ def other_data(results: results_lib.Results) -> str:
             row["crop"],
             row["block"],
             row["model"],
-            formatting.with_interval(row),
-            formatting.reading(row),
+            formatting.format_with_interval(row),
+            formatting.interpret_change(row),
         )
         for _, row in everything.sort_values([
             "crop",
@@ -343,10 +348,10 @@ def other_data(results: results_lib.Results) -> str:
             row["subset"],
             row["model"],
             row["block"],
-            formatting.number(row["r2_without"]),
-            formatting.number(row["r2_with"]),
-            formatting.with_interval(row),
-            formatting.reading(row),
+            formatting.format_number(row["r2_without"]),
+            formatting.format_number(row["r2_with"]),
+            formatting.format_with_interval(row),
+            formatting.interpret_change(row),
         )
         for _, row in results["federation_contribution"].iterrows()
     ]
@@ -355,7 +360,7 @@ def other_data(results: results_lib.Results) -> str:
         "Change in R² in future years when each block is added, on its "
         f"own, to the history. There are {len(blocks)} comparisons: by "
         "chance, some may differ from zero.",
-        formatting.markdown_table(
+        formatting.build_markdown_table(
             ("Crop", "Block", "Model", "Change", "Reading"), blocks
         ),
         "**National coffee production.** It only uses the Federation's "
@@ -363,7 +368,7 @@ def other_data(results: results_lib.Results) -> str:
         "are known before the EVA are published. It is evaluated since "
         "2014, the first year in which both sources agreed on the previous "
         "one. `rule` is repeating the previous year's yield.",
-        formatting.markdown_table(
+        formatting.build_markdown_table(
             (
                 "Years",
                 "Model",
@@ -382,8 +387,8 @@ def other_data(results: results_lib.Results) -> str:
     ))
 
 
-def location(results: results_lib.Results) -> str:
-    """Details question 3.
+def detail_location(results: results_lib.Results) -> str:
+    """Detail question 3.
 
     Args:
         results: Delivered results.
@@ -391,7 +396,7 @@ def location(results: results_lib.Results) -> str:
     Returns:
         Markdown text.
     """
-    number = formatting.number
+    number = formatting.format_number
     table = results["location_validation"]
     rows = []
     for _, row in table[table["evaluated_on"] != relative_yield.OLD].iterrows():
@@ -402,13 +407,15 @@ def location(results: results_lib.Results) -> str:
             row["scheme"],
             row["model"],
             number(row["r2"]),
-            formatting.rank_with_interval(row) if ranks else "",
+            formatting.format_rank(row) if ranks else "",
             number(row["low_tercile"]) if ranks else "",
             number(row["high_tercile"]) if ranks else "",
         ))
     correct = [
-        f"{number(results.neighbors(crop)['pct_high_correct'], 0)}% in {crop}"
-        for crop in settings.CROPS
+        f"{number(row['pct_high_correct'], 0)}% in {crop}"
+        for crop, row in (
+            (crop, results.find_neighbors(crop)) for crop in settings.CROPS
+        )
     ]
     return "\n\n".join((
         "## 3. Location",
@@ -418,7 +425,7 @@ def location(results: results_lib.Results) -> str:
         "sow is old → new. The tercile columns give the real relative "
         "yield of the municipalities that the model placed in the lowest "
         "and in the highest third.",
-        formatting.markdown_table(
+        formatting.build_markdown_table(
             (
                 "Crop",
                 "Trained on → evaluated on",
@@ -441,8 +448,8 @@ def location(results: results_lib.Results) -> str:
     ))
 
 
-def limits(results: results_lib.Results) -> str:
-    """Lists what the results cannot support.
+def list_limits(results: results_lib.Results) -> str:
+    """List what the results cannot support.
 
     Args:
         results: Delivered results.
@@ -472,8 +479,8 @@ def limits(results: results_lib.Results) -> str:
     ))
 
 
-def _outliers(outliers: pd.DataFrame) -> list[str]:
-    """Finds years with many municipalities far below the years around them.
+def _find_outliers(outliers: pd.DataFrame) -> list[str]:
+    """Find years with many municipalities far below the years around them.
 
     Args:
         outliers: Outliers table.
@@ -484,15 +491,15 @@ def _outliers(outliers: pd.DataFrame) -> list[str]:
     return [
         f"- Whether the {crop} figures of {year} in {len(group)} "
         "municipalities are errors: their yield is a median of "
-        f"{formatting.number(group['ratio'].median())} times the lower of the "
-        "previous and next years. They were kept."
+        f"{formatting.format_number(group['ratio'].median())} times the lower "
+        "of the previous and next years. They were kept."
         for (crop, year), group in outliers.groupby(["crop", "year"])
         if len(group) >= _MIN_OUTLIERS
     ]
 
 
-def unverified(results: results_lib.Results) -> str:
-    """Lists what could not be checked.
+def list_unverified(results: results_lib.Results) -> str:
+    """List what could not be checked.
 
     Args:
         results: Delivered results.
@@ -505,7 +512,7 @@ def unverified(results: results_lib.Results) -> str:
         "",
         "- Why values are repeated or adjusted: the sources do not document "
         "it.",
-        *_outliers(results["outliers"]),
+        *_find_outliers(results["outliers"]),
         "- Age and variety of the crops, which strongly affect yield: there "
         "are no open data by municipality and year.",
         "- Accuracy within a municipality: there are no data by plot.",

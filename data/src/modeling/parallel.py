@@ -1,4 +1,4 @@
-"""Spreads independent work among the processors."""
+"""Spread independent work among the processors."""
 
 from collections.abc import Callable
 from collections.abc import Iterable
@@ -9,10 +9,10 @@ import joblib
 from src.config import settings
 
 
-def starmap[T](
+def run_calls[T](
     function: Callable[..., T], calls: Iterable[tuple[Any, ...]]
 ) -> list[T]:
-    """Calls a function many times, in several processes.
+    """Call a function many times, in several processes.
 
     One long list keeps every process busy; several short ones make them wait
     for the slowest call of each list.

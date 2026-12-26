@@ -1,4 +1,4 @@
-"""Trains models, without repeating a training that was already done."""
+"""Train models, without repeating a training that was already done."""
 
 from collections.abc import Callable
 import hashlib
@@ -19,7 +19,7 @@ def fit_and_predict(
     new: pd.DataFrame,
     store: prediction_store.PredictionStore | None = None,
 ) -> np.ndarray:
-    """Trains a model and predicts other rows.
+    """Train a model and predict other rows.
 
     The predictions of a `base.Repeatable` model are kept. They are used again
     only when everything that decides them is the same: the code of the model
@@ -42,9 +42,9 @@ def fit_and_predict(
         model.fit(known, y)
         return model.predict(new)
     store = store or prediction_store.PredictionStore(
-        settings.default_paths().predictions
+        settings.find_paths().predictions
     )
-    key = _key(model, known, y, new)
+    key = _compute_key(model, known, y, new)
     predicted = store.read(key)
     if predicted is None:
         model.fit(known, y)
@@ -53,13 +53,13 @@ def fit_and_predict(
     return predicted
 
 
-def _key(
+def _compute_key(
     model: base.Repeatable,
     known: pd.DataFrame,
     y: np.ndarray,
     new: pd.DataFrame,
 ) -> str:
-    """Summarizes everything that decides some predictions.
+    """Summarize everything that decides some predictions.
 
     Args:
         model: Model, before its training.
@@ -73,10 +73,10 @@ def _key(
     kind = type(model)
     digest = hashlib.sha256()
     for text in (
-        source_code.libraries(),
-        source_code.fingerprint(kind.__module__, __name__),
+        source_code.summarize_libraries(),
+        source_code.compute_fingerprint(kind.__module__, __name__),
         kind.__qualname__,
-        model.description(),
+        model.describe(),
         repr(list(known.columns)),
         repr(list(new.columns)),
     ):

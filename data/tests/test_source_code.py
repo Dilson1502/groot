@@ -1,4 +1,4 @@
-"""The fingerprint of a module changes with everything that can affect it."""
+"""Test that a fingerprint changes with everything that can affect it."""
 
 import pathlib
 
@@ -24,6 +24,14 @@ _FILES = {
 
 @pytest.fixture(name="package")
 def _package(tmp_path: pathlib.Path) -> pathlib.Path:
+    """Write a small package whose modules depend on each other.
+
+    Args:
+        tmp_path: Folder of the test.
+
+    Returns:
+        Folder of the package.
+    """
     package = tmp_path / "pkg"
     (package / "deep").mkdir(parents=True)
     for name, text in _FILES.items():
@@ -31,11 +39,23 @@ def _package(tmp_path: pathlib.Path) -> pathlib.Path:
     return package
 
 
-def _changes(package: pathlib.Path, name: str, text: str) -> bool:
-    before = source_code.fingerprint("pkg.main", package=package)
+def _has_changed(package: pathlib.Path, name: str, text: str) -> bool:
+    """Tell whether changing a file changes the fingerprint of the main module.
+
+    Args:
+        package: Folder of the package.
+        name: File to change.
+        text: Its new content.
+
+    Returns:
+        Whether it does.
+    """
+    before = source_code.compute_fingerprint("pkg.main", package=package)
     (package / name).write_text(text, encoding="utf-8")
-    source_code.fingerprint.cache_clear()
-    return source_code.fingerprint("pkg.main", package=package) != before
+    source_code.compute_fingerprint.cache_clear()
+    return (
+        source_code.compute_fingerprint("pkg.main", package=package) != before
+    )
 
 
 @pytest.mark.parametrize(
@@ -52,7 +72,7 @@ def _changes(package: pathlib.Path, name: str, text: str) -> bool:
 def test_direct_and_indirect_dependencies_count(
     package: pathlib.Path, name: str, text: str
 ) -> None:
-    assert _changes(package, name, text)
+    assert _has_changed(package, name, text)
 
 
 @pytest.mark.parametrize(
@@ -65,7 +85,7 @@ def test_direct_and_indirect_dependencies_count(
 def test_other_modules_and_comments_do_not_count(
     package: pathlib.Path, name: str, text: str
 ) -> None:
-    assert not _changes(package, name, text)
+    assert not _has_changed(package, name, text)
 
 
 @pytest.mark.parametrize(
@@ -81,12 +101,14 @@ def test_imports_that_cannot_be_followed_are_refused(
 ) -> None:
     (package / "main.py").write_text(text, encoding="utf-8")
     with pytest.raises(ValueError, match="mports"):
-        source_code.fingerprint("pkg.main", package=package)
+        source_code.compute_fingerprint("pkg.main", package=package)
 
 
 def test_each_stage_depends_on_what_it_runs() -> None:
     placebo, forecast = (
-        source_code.dependencies(experiment.run.__module__, type(e).__module__)
+        source_code.find_dependencies(
+            experiment.run.__module__, type(e).__module__
+        )
         for e in pipeline.EXPERIMENTS
         if e.name in {"placebo", "forecast of several years"}
     )
@@ -98,12 +120,12 @@ def test_each_stage_depends_on_what_it_runs() -> None:
     assert "src.transforms.climate.shuffling" in placebo
     assert "src.modeling.evaluation.pairs" in forecast
     assert "src.modeling.evaluation.pairs" not in placebo
-    assert "src.transforms.eva.cleaning" in source_code.dependencies(
+    assert "src.transforms.eva.cleaning" in source_code.find_dependencies(
         prepare.run.__module__
     )
-    assert "src.clients.database" in source_code.dependencies(
+    assert "src.clients.database" in source_code.find_dependencies(
         load.run.__module__
     )
     assert "src.services.publishing.report.research" in (
-        source_code.dependencies(report.run.__module__)
+        source_code.find_dependencies(report.run.__module__)
     )

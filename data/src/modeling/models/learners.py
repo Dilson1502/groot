@@ -1,4 +1,4 @@
-"""Ridge and LightGBM.
+"""Configure ridge and LightGBM.
 
 The hyperparameters were set before looking at any test result. The two variants
 of each model are only used in the sensitivity analysis.
@@ -19,7 +19,7 @@ from src.config import settings
 
 @dataclasses.dataclass(frozen=True)
 class LgbmParams:
-    """Hyperparameters of LightGBM that the variants change.
+    """Hold the hyperparameters of LightGBM that the variants change.
 
     Attributes:
         trees: Number of trees.
@@ -32,6 +32,13 @@ class LgbmParams:
     min_leaf_samples: int = 40
 
 
+# Share these settings between the variants of LightGBM.
+_LEARNING_RATE = 0.03
+_ROW_SHARE = 0.8
+_COLUMN_SHARE = 0.8
+_L2_PENALTY = 5.0
+_DEFAULT_QUANTILE = 0.9
+
 RIDGE_ALPHA = 10.0
 RIDGE_VARIANTS = {"less regularized": 1.0, "more regularized": 300.0}
 LGBM_VARIANTS = {
@@ -41,10 +48,10 @@ LGBM_VARIANTS = {
 
 
 class Ridge:
-    """Ridge regression with median imputation and standardized features."""
+    """Fit a ridge regression with imputed and standardized features."""
 
     def __init__(self, alpha: float = RIDGE_ALPHA) -> None:
-        """Creates the model.
+        """Create the model.
 
         Args:
             alpha: Strength of the regularization.
@@ -56,7 +63,7 @@ class Ridge:
         )
 
     def fit(self, x: pd.DataFrame, y: np.ndarray) -> None:
-        """Estimates the coefficients.
+        """Estimate the coefficients.
 
         Args:
             x: Features of the training rows.
@@ -65,7 +72,7 @@ class Ridge:
         self._pipeline.fit(x.to_numpy(float), y)
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
-        """Predicts yields.
+        """Predict yields.
 
         Args:
             x: Features, with the columns used in training.
@@ -77,14 +84,14 @@ class Ridge:
 
 
 class Lgbm:
-    """Deterministic LightGBM, with one thread per model."""
+    """Fit a deterministic LightGBM, with one thread per model."""
 
     def __init__(
         self,
         params: LgbmParams = LgbmParams(),
         quantile: float | None = None,
     ) -> None:
-        """Creates the model.
+        """Create the model.
 
         Args:
             params: Hyperparameters.
@@ -94,23 +101,23 @@ class Lgbm:
             n_estimators=params.trees,
             num_leaves=params.leaves,
             min_child_samples=params.min_leaf_samples,
-            learning_rate=0.03,
-            subsample=0.8,
+            learning_rate=_LEARNING_RATE,
+            subsample=_ROW_SHARE,
             subsample_freq=1,
-            colsample_bytree=0.8,
-            reg_lambda=5.0,
+            colsample_bytree=_COLUMN_SHARE,
+            reg_lambda=_L2_PENALTY,
             random_state=settings.SEED,
             n_jobs=1,
             deterministic=True,
             force_row_wise=True,
             verbosity=-1,
             objective=None if quantile is None else "quantile",
-            # Only the quantile objective reads it; 0.9 is its default.
-            alpha=0.9 if quantile is None else quantile,
+            # Give the default without a quantile: only that objective reads it.
+            alpha=_DEFAULT_QUANTILE if quantile is None else quantile,
         )
 
     def fit(self, x: pd.DataFrame, y: np.ndarray) -> None:
-        """Trains the trees.
+        """Train the trees.
 
         Args:
             x: Features of the training rows.
@@ -119,7 +126,7 @@ class Lgbm:
         self._model.fit(x.to_numpy(float), y)
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
-        """Predicts yields.
+        """Predict yields.
 
         Args:
             x: Features, with the columns used in training.
@@ -129,8 +136,8 @@ class Lgbm:
         """
         return np.asarray(self._model.predict(x.to_numpy(float)))
 
-    def description(self) -> str:
-        """Describes the settings, also the ones that LightGBM has by default.
+    def describe(self) -> str:
+        """Describe the settings, also the ones that LightGBM has by default.
 
         Returns:
             Every parameter with its value.

@@ -1,4 +1,4 @@
-"""Writes JSON files."""
+"""Write JSON files."""
 
 import json
 import pathlib
@@ -7,7 +7,7 @@ import pathlib
 def write(
     path: pathlib.Path, content: object, indent: int | None = None
 ) -> None:
-    """Writes UTF-8 JSON; compact unless an indent is given.
+    """Write UTF-8 JSON; compact unless an indent is given.
 
     Args:
         path: Output file.

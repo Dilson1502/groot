@@ -1,4 +1,4 @@
-"""Error metrics and bootstrap intervals over years and municipalities."""
+"""Compute error metrics and bootstrap intervals."""
 
 import functools
 
@@ -7,14 +7,16 @@ import pandas as pd
 from scipy import stats
 
 from src.config import settings
+from src.config import units
 from src.io.schemas import modeling
 
 _REPETITIONS = 2000
 _INTERVAL = (0.025, 0.975)
+_TERCILES = 3
 
 
-def r2(actual: np.ndarray, predicted: np.ndarray) -> float:
-    """Computes R² against the mean of the evaluated rows.
+def compute_r2(actual: np.ndarray, predicted: np.ndarray) -> float:
+    """Compute R² against the mean of the evaluated rows.
 
     Args:
         actual: Observed values.
@@ -28,8 +30,10 @@ def r2(actual: np.ndarray, predicted: np.ndarray) -> float:
     )
 
 
-def summary(actual: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
-    """Computes the error metrics of a prediction.
+def summarize_errors(
+    actual: np.ndarray, predicted: np.ndarray
+) -> dict[str, float]:
+    """Compute the error metrics of a prediction.
 
     Args:
         actual: Observed values.
@@ -41,7 +45,7 @@ def summary(actual: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
     error = actual - predicted
     return {
         "n": len(actual),
-        "r2": r2(actual, predicted),
+        "r2": compute_r2(actual, predicted),
         "rmse": float(np.sqrt(np.mean(error**2))),
         "mae": float(np.mean(np.abs(error))),
     }
@@ -53,7 +57,7 @@ def _sum_by_cell(
     code_pos: np.ndarray,
     shape: tuple[int, int],
 ) -> np.ndarray:
-    """Adds up the values of each combination of year and municipality.
+    """Add up the values of each combination of year and municipality.
 
     Args:
         values: One value per row.
@@ -71,8 +75,10 @@ def _sum_by_cell(
 
 
 @functools.lru_cache(maxsize=8)
-def _draws(years: int, codes: int, repetitions: int) -> tuple[np.ndarray, ...]:
-    """Draws how many times each year and municipality is repeated.
+def _draw_weights(
+    years: int, codes: int, repetitions: int
+) -> tuple[np.ndarray, ...]:
+    """Draw how many times each year and municipality is repeated.
 
     The draws only depend on the numbers, which are the same in most
     comparisons, so they are kept.
@@ -96,7 +102,7 @@ def _draws(years: int, codes: int, repetitions: int) -> tuple[np.ndarray, ...]:
     return draws
 
 
-def contribution(
+def measure_contribution(
     actual: np.ndarray,
     without: np.ndarray,
     with_block: np.ndarray,
@@ -104,7 +110,7 @@ def contribution(
     codes: np.ndarray,
     repetitions: int = _REPETITIONS,
 ) -> modeling.Contribution:
-    """Compares two predictions of the same rows.
+    """Compare two predictions of the same rows.
 
     The bootstrap resamples years and municipalities at once: errors within a
     year, or within a municipality, are not independent, and treating them as
@@ -125,10 +131,10 @@ def contribution(
     year_pos, unique_years = pd.factorize(years)
     code_pos, unique_codes = pd.factorize(codes)
     shape = (len(unique_years), len(unique_codes))
-    year_draws, code_draws = _draws(*shape, repetitions)
+    year_draws, code_draws = _draw_weights(*shape, repetitions)
 
-    def weighted(values: np.ndarray) -> np.ndarray:
-        """Adds up the values in each bootstrap draw.
+    def add_weighted(values: np.ndarray) -> np.ndarray:
+        """Add up the values in each bootstrap draw.
 
         Args:
             values: One value per row.
@@ -139,25 +145,28 @@ def contribution(
         cells = _sum_by_cell(values, year_pos, code_pos, shape)
         return np.sum((year_draws @ cells) * code_draws, axis=1)
 
-    weight, total = weighted(np.ones(len(actual))), weighted(actual)
-    variation = weighted(actual**2) - total**2 / weight
+    weight, total = add_weighted(np.ones(len(actual))), add_weighted(actual)
+    variation = add_weighted(actual**2) - total**2 / weight
     deltas = (
-        weighted((actual - without) ** 2 - (actual - with_block) ** 2)
+        add_weighted((actual - without) ** 2 - (actual - with_block) ** 2)
         / variation
     )
     low, high = np.quantile(deltas, _INTERVAL)
     return modeling.Contribution(
-        r2(actual, without), r2(actual, with_block), float(low), float(high)
+        compute_r2(actual, without),
+        compute_r2(actual, with_block),
+        float(low),
+        float(high),
     )
 
 
-def ranking_summary(
+def summarize_ranking(
     actual: np.ndarray,
     predicted: np.ndarray,
     department: np.ndarray,
     ranks: bool = True,
 ) -> dict[str, float]:
-    """Measures whether a prediction gets the level and the order.
+    """Measure whether a prediction gets the level and the order.
 
     The level is measured with R²; the order, with Spearman and terciles. The
     intervals resample whole departments, because nearby municipalities are
@@ -178,8 +187,8 @@ def ranking_summary(
     )
     groups, names = pd.factorize(department)
 
-    def by_department(values: np.ndarray) -> np.ndarray:
-        """Adds up the values of each department.
+    def add_by_department(values: np.ndarray) -> np.ndarray:
+        """Add up the values of each department.
 
         Args:
             values: One value per municipality.
@@ -193,10 +202,10 @@ def ranking_summary(
     draws = np.random.default_rng(settings.SEED).multinomial(
         count, np.full(count, 1 / count), size=_REPETITIONS
     )
-    n = draws @ by_department(np.ones(len(actual)))
+    n = draws @ add_by_department(np.ones(len(actual)))
 
-    def covariance(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-        """Computes, in each draw, the sum of products around the means.
+    def compute_covariance(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+        """Compute, in each draw, the sum of products around the means.
 
         Args:
             a: One value per municipality.
@@ -206,33 +215,36 @@ def ranking_summary(
             One value per draw.
         """
         return (
-            draws @ by_department(a * b)
-            - (draws @ by_department(a)) * (draws @ by_department(b)) / n
+            draws @ add_by_department(a * b)
+            - (draws @ add_by_department(a))
+            * (draws @ add_by_department(b))
+            / n
         )
 
     r2_draws = 1 - (
-        draws @ by_department((actual - predicted) ** 2)
-    ) / covariance(actual, actual)
-    result = {"n": len(actual), "r2": r2(actual, predicted)}
+        draws @ add_by_department((actual - predicted) ** 2)
+    ) / compute_covariance(actual, actual)
+    result = {"n": len(actual), "r2": compute_r2(actual, predicted)}
     result["r2_ci_low"], result["r2_ci_high"] = np.quantile(r2_draws, _INTERVAL)
     if not ranks:
         return result
-    rho = covariance(actual_rank, predicted_rank) / np.sqrt(
-        covariance(actual_rank, actual_rank)
-        * covariance(predicted_rank, predicted_rank)
+    rho = compute_covariance(actual_rank, predicted_rank) / np.sqrt(
+        compute_covariance(actual_rank, actual_rank)
+        * compute_covariance(predicted_rank, predicted_rank)
     )
     result["spearman"] = np.corrcoef(actual_rank, predicted_rank)[0, 1]
     result["spearman_ci_low"], result["spearman_ci_high"] = np.quantile(
         rho, _INTERVAL
     )
-    low = predicted_rank <= len(actual) / 3
-    high = predicted_rank > 2 * len(actual) / 3
+    low = predicted_rank <= len(actual) / _TERCILES
+    high_cut = 2 * len(actual) / _TERCILES
+    high = predicted_rank > high_cut
     result["low_tercile"], result["high_tercile"] = (
         actual[low].mean(),
         actual[high].mean(),
     )
-    # By chance, a third of the municipalities marked as high would be so.
+    # Compare it with a third, which is what chance would give.
     result["pct_high_correct"] = (
-        100 * (actual_rank > 2 * len(actual) / 3)[high].mean()
+        units.PERCENT * (actual_rank > high_cut)[high].mean()
     )
     return result

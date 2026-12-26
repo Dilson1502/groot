@@ -1,1 +1,1 @@
-"""HTTP layer."""
+"""Answer the HTTP requests."""

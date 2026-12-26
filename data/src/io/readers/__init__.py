@@ -1,1 +1,1 @@
-"""Parsing of raw and published files."""
+"""Parse raw and published files."""

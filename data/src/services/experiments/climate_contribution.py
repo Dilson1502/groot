@@ -1,4 +1,4 @@
-"""Question 1: how much does climate add to the municipal history?"""
+"""Answer question 1: how much does climate add to the municipal history?"""
 
 import functools
 from typing import Any
@@ -6,6 +6,7 @@ from typing import Any
 import pandas as pd
 
 from src.config import settings
+from src.config import units
 from src.io.schemas import modeling
 from src.modeling.evaluation import evaluator
 from src.modeling.evaluation import metrics
@@ -30,6 +31,7 @@ _COMPARISONS = {
     schemes.UNSEEN_MUNICIPALITY_NO_HISTORY: _OVER_LOCATION,
     schemes.UNSEEN_DEPARTMENT_NO_HISTORY: _OVER_LOCATION,
 }
+_MUNICIPALITY_PARTS = 5
 _PREDICTION_COLUMNS = [
     "crop",
     "code",
@@ -43,7 +45,7 @@ _PREDICTION_COLUMNS = [
 
 
 class ClimateContribution:
-    """Predictions of every scheme and what climate adds in each one."""
+    """Predict with every scheme and measure what climate adds in each one."""
 
     name = "climate contribution"
     tables = ("predictions", "metrics", "climate_contribution")
@@ -51,7 +53,7 @@ class ClimateContribution:
     def run(
         self, context: modeling.ExperimentContext
     ) -> dict[str, pd.DataFrame]:
-        """Evaluates every scheme and compares the models in each one.
+        """Evaluate every scheme and compare the models in each one.
 
         Args:
             context: Prepared data.
@@ -63,14 +65,16 @@ class ClimateContribution:
             (crop, name): evaluation
             for crop, table in context.tables.items()
             for name, evaluation in (
-                *self._plan(table).items(),
-                *self._retrained(table, context.adjusted_years[crop]).items(),
+                *self._plan_schemes(table).items(),
+                *self._plan_retrained(
+                    table, context.adjusted_years[crop]
+                ).items(),
             )
         }
         outputs = evaluator.predict(list(evaluations.values()))
         predictions, contributions = [], []
         for (crop, name), output in zip(evaluations, outputs, strict=True):
-            wide = evaluator.by_model(output)
+            wide = evaluator.pivot_by_model(output)
             if name.endswith(base.RETRAINED):
                 contributions += self._compare(
                     crop, schemes.FUTURE_YEARS, {name: wide}
@@ -78,7 +82,9 @@ class ClimateContribution:
                 continue
             predictions.append(output.assign(scheme=name))
             if name == schemes.FUTURE_YEARS:
-                subsets = base.year_subsets(wide, context.adjusted_years[crop])
+                subsets = base.split_by_years(
+                    wide, context.adjusted_years[crop]
+                )
             else:
                 subsets = {base.ALL: wide}
             if name in _COMPARISONS:
@@ -86,15 +92,15 @@ class ClimateContribution:
         everything = pd.concat(predictions, ignore_index=True)
         return {
             "predictions": everything[_PREDICTION_COLUMNS],
-            "metrics": self._metrics(everything),
+            "metrics": self._compute_metrics(everything),
             "climate_contribution": pd.DataFrame(contributions),
         }
 
     @staticmethod
-    def _plan(
+    def _plan_schemes(
         table: modeling.ModelingTable,
     ) -> dict[str, evaluator.Evaluation]:
-        """Decides which models are evaluated in each scheme.
+        """Decide which models are evaluated in each scheme.
 
         Args:
             table: Modeling table.
@@ -102,15 +108,25 @@ class ClimateContribution:
         Returns:
             What to evaluate, by name of the scheme.
         """
-        baselines, history = specs.baseline_specs(), specs.history_specs(table)
-        no_history = specs.no_history_specs(table)
-        climate_only = specs.climate_only_spec(table)
-        municipalities = schemes.NewGroups(5, parts=5)
-        departments = schemes.NewGroups(2, parts=None)
+        baselines, history = (
+            specs.list_baseline_specs(),
+            specs.list_history_specs(table),
+        )
+        no_history = specs.list_no_history_specs(table)
+        climate_only = specs.build_climate_only_spec(table)
+        municipalities = schemes.NewGroups(
+            units.MUNICIPALITY_DIGITS, parts=_MUNICIPALITY_PARTS
+        )
+        departments = schemes.NewGroups(units.DEPARTMENT_DIGITS, parts=None)
         plan: dict[str, tuple[schemes.Scheme, list[model_base.ModelSpec]]] = {
             schemes.FUTURE_YEARS: (
                 schemes.FutureYears(),
-                [*baselines, *history, climate_only, specs.panel_spec(table)],
+                [
+                    *baselines,
+                    *history,
+                    climate_only,
+                    specs.build_panel_spec(table),
+                ],
             ),
             schemes.UNSEEN_MUNICIPALITY_WITH_HISTORY: (
                 municipalities,
@@ -136,10 +152,10 @@ class ClimateContribution:
         }
 
     @staticmethod
-    def _retrained(
+    def _plan_retrained(
         table: modeling.ModelingTable, adjusted: tuple[int, ...]
     ) -> dict[str, evaluator.Evaluation]:
-        """Repeats future years without the doubtful years in training either.
+        """Repeat future years without the doubtful years in training either.
 
         Args:
             table: Modeling table.
@@ -157,13 +173,13 @@ class ClimateContribution:
             cases[f"{base.WITHOUT_ADJUSTED_YEARS} {base.RETRAINED}"] = adjusted
         output = {}
         for name, left_out in cases.items():
-            reduced = table.with_rows(
+            reduced = table.replace_rows(
                 table.rows[~table.rows["year"].isin(left_out)]
             )
             output[name] = evaluator.Evaluation(
                 reduced.rows,
                 schemes.FutureYears(),
-                specs.history_specs(reduced),
+                specs.list_history_specs(reduced),
             )
         return output
 
@@ -171,13 +187,13 @@ class ClimateContribution:
     def _compare(
         crop: str, scheme: str, subsets: dict[str, pd.DataFrame]
     ) -> list[dict[str, Any]]:
-        """Compares the models without and with climate.
+        """Compare the models without and with climate.
 
         Args:
             crop: Crop.
             scheme: Name of the scheme.
-            subsets: Groups of years of the result of `evaluator.by_model`, by
-                name.
+            subsets: Groups of years from `evaluator.pivot_by_model`,
+                by name.
 
         Returns:
             One row per group of years and pair of models.
@@ -189,15 +205,15 @@ class ClimateContribution:
                 "subset": subset,
                 "without": without,
                 "with_block": with_block,
-                **base.contribution_row(rows, without, with_block),
+                **base.build_contribution_row(rows, without, with_block),
             }
             for subset, rows in subsets.items()
             for without, with_block in _COMPARISONS[scheme]
         ]
 
     @staticmethod
-    def _metrics(predictions: pd.DataFrame) -> pd.DataFrame:
-        """Computes the metrics of each model.
+    def _compute_metrics(predictions: pd.DataFrame) -> pd.DataFrame:
+        """Compute the metrics of each model.
 
         Args:
             predictions: Predictions of every scheme.
@@ -211,7 +227,7 @@ class ClimateContribution:
                 "scheme": scheme,
                 "crop": crop,
                 "model": model,
-                **metrics.summary(
+                **metrics.summarize_errors(
                     g["yield_t_ha"].to_numpy(), g["prediction"].to_numpy()
                 ),
             }
@@ -220,7 +236,7 @@ class ClimateContribution:
 
 
 class HyperparameterSensitivity:
-    """What climate adds with two variants of each model."""
+    """Measure what climate adds with two variants of each model."""
 
     name = "hyperparameter sensitivity"
     tables = ("hyperparameter_sensitivity",)
@@ -228,7 +244,7 @@ class HyperparameterSensitivity:
     def run(
         self, context: modeling.ExperimentContext
     ) -> dict[str, pd.DataFrame]:
-        """Evaluates the variants in future years.
+        """Evaluate the variants in future years.
 
         Args:
             context: Prepared data.
@@ -249,7 +265,7 @@ class HyperparameterSensitivity:
             evaluator.Evaluation(
                 table.rows,
                 schemes.FutureYears(),
-                specs.history_specs(
+                specs.list_history_specs(
                     table,
                     create_ridge=functools.partial(learners.Ridge, alpha),
                     create_lgbm=functools.partial(learners.Lgbm, params),
@@ -259,7 +275,7 @@ class HyperparameterSensitivity:
         ])
         rows = []
         for (crop, _, ridge, lgbm), output in zip(cases, outputs, strict=True):
-            wide = evaluator.by_model(output)
+            wide = evaluator.pivot_by_model(output)
             for (variant, _), (without, with_block) in zip(
                 (ridge, lgbm), _OVER_HISTORY, strict=True
             ):
@@ -268,6 +284,6 @@ class HyperparameterSensitivity:
                     "variant": variant,
                     "without": without,
                     "with_block": with_block,
-                    **base.contribution_row(wide, without, with_block),
+                    **base.build_contribution_row(wide, without, with_block),
                 })
         return {"hyperparameter_sensitivity": pd.DataFrame(rows)}

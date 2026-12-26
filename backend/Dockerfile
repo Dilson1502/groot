@@ -11,6 +11,6 @@ COPY src/ src/
 COPY tests/ tests/
 USER nobody
 EXPOSE 8000
-# Without an access log: the coordinates may point to someone's land.
+# Keep no access log: the coordinates may point to someone's land.
 CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", \
      "--no-access-log"]

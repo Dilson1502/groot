@@ -1,1 +1,1 @@
-"""Writing of output files."""
+"""Write output files."""

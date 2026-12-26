@@ -1,1 +1,1 @@
-"""Business logic without input or output."""
+"""Apply the business logic, without input or output."""

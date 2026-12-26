@@ -1,4 +1,4 @@
-"""Compares ways to forecast the next year with its limits."""
+"""Compare ways to forecast the next year with its limits."""
 
 from collections.abc import Callable
 import dataclasses
@@ -25,7 +25,7 @@ _PREVIOUS_YEAR = "lag1"
 
 @dataclasses.dataclass(frozen=True)
 class Method:
-    """A way to predict the quantiles.
+    """Define a way to predict the quantiles.
 
     Attributes:
         create: Creates the model.
@@ -41,10 +41,10 @@ LGBM = "lgbm quantiles"
 LGBM_CONFORMAL = "lgbm quantiles + past errors"
 METHODS = {
     RIDGE: Method(quantiles.RepeatedPoint, ranges.add_errors),
-    LGBM: Method(quantiles.LgbmQuantiles, ranges.unchanged),
-    LGBM_CONFORMAL: Method(quantiles.LgbmQuantiles, ranges.conformal),
+    LGBM: Method(quantiles.LgbmQuantiles, ranges.keep_unchanged),
+    LGBM_CONFORMAL: Method(quantiles.LgbmQuantiles, ranges.correct_conformally),
 }
-# Chosen by the criterion that was set before comparing; see DECISIONS.md.
+# Choose by the criterion that was set before comparing; see DECISIONS.md.
 CHOSEN = LGBM_CONFORMAL
 
 
@@ -54,7 +54,7 @@ def fit_and_predict(
     new: pd.DataFrame,
     columns: list[str],
 ) -> np.ndarray:
-    """Trains a model with the yields of some rows and predicts other rows.
+    """Train a model with the yields of some rows and predict other rows.
 
     Args:
         create: Creates the model.
@@ -71,7 +71,7 @@ def fit_and_predict(
 
 
 class NextYearForecast:
-    """Compares the methods in past years and tests the chosen one."""
+    """Compare the methods in past years and test the chosen one."""
 
     name = "next year forecast"
     tables = (
@@ -83,7 +83,7 @@ class NextYearForecast:
     def run(
         self, context: modeling.ExperimentContext
     ) -> dict[str, pd.DataFrame]:
-        """Predicts each past year with the ones before it.
+        """Predict each past year with the ones before it.
 
         Args:
             context: Prepared data.
@@ -93,10 +93,12 @@ class NextYearForecast:
         """
         comparison, validation, yearly = [], [], []
         for crop, table in context.tables.items():
-            columns = list(table.columns(modeling_table.HISTORY))
-            past = self._past_predictions(table.rows, columns)
+            columns = list(table.join_columns(modeling_table.HISTORY))
+            past = self._predict_past(table.rows, columns)
             tested = {
-                name: self._corrected(table.rows, past[method.create], method)
+                name: self._correct_past(
+                    table.rows, past[method.create], method
+                )
                 for name, method in METHODS.items()
             }
             for name, rows in tested.items():
@@ -106,7 +108,7 @@ class NextYearForecast:
                 crop, chosen, context.adjusted_years[crop]
             )
             yearly += [
-                {"crop": crop, "year": year, **self._hits(rows)}
+                {"crop": crop, "year": year, **self._count_hits(rows)}
                 for year, rows in chosen.groupby(level="year")
             ]
         return {
@@ -116,10 +118,10 @@ class NextYearForecast:
         }
 
     @staticmethod
-    def _past_predictions(
+    def _predict_past(
         rows: pd.DataFrame, columns: list[str]
     ) -> dict[Callable[[], quantiles.QuantileModel], np.ndarray]:
-        """Predicts each test year with the years before it.
+        """Predict each test year with the years before it.
 
         Args:
             rows: Rows of the modeling table.
@@ -129,10 +131,10 @@ class NextYearForecast:
             Quantiles of every row, by model. They are missing before the first
             test year.
         """
-        splits = list(schemes.FutureYears().splits(rows))
+        splits = list(schemes.FutureYears().generate_splits(rows))
         models = list(dict.fromkeys(m.create for m in METHODS.values()))
         parts = iter(
-            parallel.starmap(
+            parallel.run_calls(
                 fit_and_predict,
                 (
                     (create, rows.iloc[train], rows.iloc[test], columns)
@@ -150,14 +152,14 @@ class NextYearForecast:
         return output
 
     @staticmethod
-    def _corrected(
+    def _correct_past(
         rows: pd.DataFrame, predicted: np.ndarray, method: Method
     ) -> pd.DataFrame:
-        """Gives each year the range that it would have had at the time.
+        """Give each year the range that it would have had at the time.
 
         Args:
             rows: Rows of the modeling table.
-            predicted: Quantiles from `_past_predictions`.
+            predicted: Quantiles from `_predict_past`.
             method: Method.
 
         Returns:
@@ -166,7 +168,7 @@ class NextYearForecast:
         """
         tested = np.isfinite(predicted).all(axis=1)
         known = rows[tested]
-        limits = ranges.by_year(
+        limits = ranges.correct_by_year(
             known["yield_t_ha"].to_numpy(),
             predicted[tested],
             known["year"].to_numpy(),
@@ -181,19 +183,19 @@ class NextYearForecast:
     def _compare(
         self, crop: str, method: str, rows: pd.DataFrame
     ) -> list[dict[str, Any]]:
-        """Measures a method in all the tested years and in the recent ones.
+        """Measure a method in all the tested years and in the recent ones.
 
         Args:
             crop: Crop.
             method: Name of the method.
-            rows: Result of `_corrected`.
+            rows: Result of `_correct_past`.
 
         Returns:
             One row per group of years.
         """
         groups = {
             name: group
-            for name, group in base.year_subsets(rows, ()).items()
+            for name, group in base.split_by_years(rows, ()).items()
             if not name.startswith("without")
         }
         return [
@@ -201,50 +203,52 @@ class NextYearForecast:
                 "crop": crop,
                 "method": method,
                 "subset": subset,
-                "pinball_loss": ranges.pinball_loss(
+                "pinball_loss": ranges.compute_pinball_loss(
                     group["actual"].to_numpy(),
                     group[QUANTILE_COLUMNS].to_numpy(),
                 ),
-                **self._hits(group),
+                **self._count_hits(group),
             }
             for subset, group in groups.items()
         ]
 
     @staticmethod
-    def _hits(rows: pd.DataFrame) -> dict[str, float]:
-        """Counts the yields inside and outside their range.
+    def _count_hits(rows: pd.DataFrame) -> dict[str, float]:
+        """Count the yields inside and outside their range.
 
         Args:
-            rows: Rows of `_corrected`.
+            rows: Rows of `_correct_past`.
 
         Returns:
             Number of rows, percentages and mean width.
         """
-        return ranges.hits(
+        return ranges.count_hits(
             rows["actual"].to_numpy(), rows[QUANTILE_COLUMNS].to_numpy()
         )
 
     def _validate(
         self, crop: str, tested: pd.DataFrame, adjusted: tuple[int, ...]
     ) -> list[dict[str, Any]]:
-        """Measures the ranges and compares with repeating the previous year.
+        """Measure the ranges and compare with repeating the previous year.
 
         Args:
             crop: Crop.
-            tested: Result of `_corrected`.
+            tested: Result of `_correct_past`.
             adjusted: Years with a uniform adjustment.
 
         Returns:
             One row per group of years.
         """
         output = []
-        for subset, rows in base.year_subsets(tested, adjusted).items():
-            mae = functools.partial(metrics.summary, rows["actual"].to_numpy())
+        for subset, rows in base.split_by_years(tested, adjusted).items():
+            mae = functools.partial(
+                metrics.summarize_errors, rows["actual"].to_numpy()
+            )
             output.append({
                 "crop": crop,
                 "subset": subset,
-                **self._hits(rows),
-                **base.contribution_row(rows, _PREVIOUS_YEAR, _CENTER),
+                **self._count_hits(rows),
+                **base.build_contribution_row(rows, _PREVIOUS_YEAR, _CENTER),
                 "mae_without": mae(rows[_PREVIOUS_YEAR].to_numpy())["mae"],
                 "mae_with": mae(rows[_CENTER].to_numpy())["mae"],
             })

@@ -1,5 +1,5 @@
 /**
- * @fileoverview Optional form with the coordinates and the elevation of a plot.
+ * @fileoverview Ask for the coordinates and the elevation of a plot, if wanted.
  */
 
 import {messages} from '../i18n/index.js';
@@ -13,8 +13,8 @@ import {h} from './dom.js';
 /** @import {Place, Point, Site} from '../types.js' */
 
 /**
- * What to do after a point: nothing else, correct it or answer whether the plot
- * is in the municipality of a nearer seat.
+ * Tell what to do after a point: nothing else, correct it or answer whether the
+ * plot is in the municipality of a nearer seat.
  * @typedef {{error: string}|{nearer: Place, onChange: () => void,
  *     onStay: () => void}|null} PointAnswer
  */
@@ -29,14 +29,14 @@ import {h} from './dom.js';
  */
 
 /**
- * Creates a text field with its label.
+ * Create a text field with its label.
  * @param {string} label Label.
  * @param {string} value Initial value.
  * @param {Record<string, string>} attributes Other attributes.
  * @return {{node: HTMLElement, input: HTMLInputElement}} The label, which
  *     holds the field, and the field.
  */
-function field(label, value, attributes) {
+function createField(label, value, attributes) {
   const input = /** @type {HTMLInputElement} */ (
     h('input', {
       autocomplete: 'off',
@@ -48,24 +48,28 @@ function field(label, value, attributes) {
 }
 
 /**
- * Creates the form of the plot.
+ * Create the form of the plot.
  * @param {PlotFormOptions} options Place in use and events.
  * @return {Node[]} Content of the panel.
  */
-export function plotForm({site, municipality, onPoint, onReset}) {
+export function createPlotForm({site, municipality, onPoint, onReset}) {
   const {PLOT} = messages;
-  const coordinates = field(PLOT.coordinates, `${site.lat}, ${site.lon}`, {
-    'name': 'coordinates',
-    'placeholder': '1.85, -76.05',
-    'aria-describedby': 'plot-error',
-  });
-  const elevation = field(PLOT.elevation, String(site.elevation ?? ''), {
+  const coordinates = createField(
+    PLOT.coordinates,
+    `${site.lat}, ${site.lon}`,
+    {
+      'name': 'coordinates',
+      'placeholder': '1.85, -76.05',
+      'aria-describedby': 'plot-error',
+    },
+  );
+  const elevation = createField(PLOT.elevation, String(site.elevation ?? ''), {
     'name': 'elevation',
     'inputmode': 'numeric',
     'aria-describedby': 'plot-error',
   });
   if (!site.isPlot) {
-    // The elevation of the seat is not the one of another point.
+    // Clear the elevation of the seat, which is not the one of another point.
     coordinates.input.addEventListener(
       'input',
       () => {
@@ -88,7 +92,7 @@ export function plotForm({site, municipality, onPoint, onReset}) {
   );
 
   /**
-   * Explains what must be corrected.
+   * Explain what must be corrected.
    * @param {string} text Explanation.
    * @param {HTMLInputElement} input Field to correct.
    * @return {void}
@@ -100,9 +104,9 @@ export function plotForm({site, municipality, onPoint, onReset}) {
   };
 
   /**
-   * Asks whether the plot is in the municipality of a nearer seat.
-   * @param {Exclude<PointAnswer, null|{error: string}>} question Municipality
-     and what to do with each answer.
+   * Ask whether the plot is in the municipality of a nearer seat.
+   * @param {Exclude<PointAnswer, null|{error: string}>} question
+   *     Municipality and what to do with each answer.
    * @return {void}
    */
   const ask = ({nearer, onChange, onStay}) => {
@@ -117,7 +121,7 @@ export function plotForm({site, municipality, onPoint, onReset}) {
   };
 
   /**
-   * Checks the fields and sends the point.
+   * Check the fields and send the point.
    * @param {Event} event Submission of the form.
    * @return {Promise<void>} Resolves when there is an answer.
    */
@@ -144,7 +148,8 @@ export function plotForm({site, municipality, onPoint, onReset}) {
     else ask(result);
   };
 
-  // A question is about the point that was sent: another one starts again.
+  // Start again with another point: the question is about the one that was
+  // sent.
   for (const {input} of [coordinates, elevation]) {
     input.addEventListener('input', () => {
       actions.hidden = false;

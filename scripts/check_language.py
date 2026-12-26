@@ -1,4 +1,4 @@
-"""Checks that the repository is written in English.
+"""Check that the repository is written in English.
 
 It looks for frequent Spanish words in the names and the content of the files
 that Git tracks. The names that the Colombian sources use for their columns and
@@ -20,8 +20,8 @@ _SPANISH = re.compile(
     r"sobre|suelos?|tambi[eé]n|todos?|ubicaci[oó]n|una|vecinos?)\b",
     re.IGNORECASE,
 )
-# Modules that query or read sources published in Spanish, their tests, and the
-# Spanish texts of the page and of the research article.
+# Allow the modules that query or read sources published in Spanish, their
+# tests, and the Spanish texts of the page and of the research article.
 _ALLOWED = (
     "data/src/clients/sources/",
     "data/src/io/readers/",
@@ -34,12 +34,12 @@ _ALLOWED = (
     "scripts/check_language.py",
 )
 _SKIPPED_SUFFIXES = {".parquet", ".svg", ".woff2"}
-# Names that are not Spanish text: a portal and the sine function.
+# Ignore names that are not Spanish text: a portal and the sine function.
 _NAMES = re.compile(r"datos\.gov\.co|\b(np|math)\.sin\b")
 
 
-def _tracked_files() -> list[pathlib.Path]:
-    """Lists the files that Git tracks or would track.
+def _list_tracked_files() -> list[pathlib.Path]:
+    """List the files that Git tracks or would track.
 
     Returns:
         Paths relative to the root.
@@ -51,7 +51,7 @@ def _tracked_files() -> list[pathlib.Path]:
 
 
 def _find_spanish(path: pathlib.Path) -> list[str]:
-    """Finds Spanish words in a file.
+    """Find Spanish words in a file.
 
     Args:
         path: File to check.
@@ -74,8 +74,10 @@ def _find_spanish(path: pathlib.Path) -> list[str]:
 
 
 def main() -> None:
-    """Prints every finding and fails when there is any."""
-    messages = [m for path in _tracked_files() for m in _find_spanish(path)]
+    """Print every finding and fail when there is any."""
+    messages = [
+        m for path in _list_tracked_files() for m in _find_spanish(path)
+    ]
     if messages:
         print("\n".join(messages))
         sys.exit(f"{len(messages)} lines or names in Spanish")

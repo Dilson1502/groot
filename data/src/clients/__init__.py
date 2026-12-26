@@ -1,1 +1,1 @@
-"""Access to external services."""
+"""Give access to external services."""

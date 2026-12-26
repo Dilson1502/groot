@@ -1,4 +1,4 @@
-"""Common interface of the models."""
+"""Define the common interface of the models."""
 
 from collections.abc import Callable
 import dataclasses
@@ -10,10 +10,10 @@ import pandas as pd
 
 
 class Model(Protocol):
-    """Every model is fitted with a table and predicts yields in t/ha."""
+    """Learn from a table and predict yields in t/ha."""
 
     def fit(self, x: pd.DataFrame, y: np.ndarray) -> None:
-        """Estimates the parameters.
+        """Estimate the parameters.
 
         Args:
             x: Features of the training rows.
@@ -21,7 +21,7 @@ class Model(Protocol):
         """
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
-        """Predicts yields.
+        """Predict yields.
 
         Args:
             x: Features, with the columns used in training.
@@ -33,10 +33,10 @@ class Model(Protocol):
 
 @runtime_checkable
 class Repeatable(Model, Protocol):
-    """A slow model that always gives the same predictions for the same data."""
+    """Mark a slow model that always predicts the same with the same data."""
 
-    def description(self) -> str:
-        """Describes every setting that can change its predictions.
+    def describe(self) -> str:
+        """Describe every setting that can change its predictions.
 
         Returns:
             Equal texts only for models with equal settings.
@@ -45,7 +45,7 @@ class Repeatable(Model, Protocol):
 
 @dataclasses.dataclass(frozen=True)
 class ModelSpec:
-    """A named model.
+    """Name a model and its columns.
 
     Attributes:
         name: Name in the result tables.

@@ -1,4 +1,4 @@
-"""Tells whether the research article fell behind the code or its translation.
+"""Tell whether the research article fell behind the code or its translation.
 
 `article_sections.json` lists each section of the article, the folders that it
 describes and two digests: the folders when the section was last reviewed, and
@@ -23,6 +23,7 @@ import sys
 from typing import TypedDict
 
 _SECTIONS = pathlib.Path("scripts/article_sections.json")
+_DIGITS = 16
 _TEXTS = pathlib.Path("data/src/services/publishing/report")
 _ENGLISH = _TEXTS / "research.md"
 _SPANISH = _TEXTS / "research.es.md"
@@ -30,7 +31,7 @@ _SKILL = "Follow .claude/skills/update-article/SKILL.md"
 
 
 class Section(TypedDict):
-    """What is known about a section of the article.
+    """Hold what is known about a section of the article.
 
     Attributes:
         spanish: Its title in the Spanish version.
@@ -45,8 +46,8 @@ class Section(TypedDict):
     translated: str
 
 
-def _digest(parts: Iterable[bytes]) -> str:
-    """Summarizes some contents, whatever their line endings.
+def _compute_digest(parts: Iterable[bytes]) -> str:
+    """Summarize some contents, whatever their line endings.
 
     Args:
         parts: Contents, in order.
@@ -57,11 +58,11 @@ def _digest(parts: Iterable[bytes]) -> str:
     digest = hashlib.sha256()
     for part in parts:
         digest.update(hashlib.sha256(part.replace(b"\r\n", b"\n")).digest())
-    return digest.hexdigest()[:16]
+    return digest.hexdigest()[:_DIGITS]
 
 
 def _split(path: pathlib.Path) -> dict[str, str]:
-    """Splits a version of the article by its second level titles.
+    """Split a version of the article by its second level titles.
 
     Args:
         path: Text of the article.
@@ -75,8 +76,8 @@ def _split(path: pathlib.Path) -> dict[str, str]:
     return {title.strip(): body.strip() for title, body in pairs}
 
 
-def _files(path: str) -> list[pathlib.Path]:
-    """Lists the files that Git tracks or would track in a path.
+def _list_files(path: str) -> list[pathlib.Path]:
+    """List the files that Git tracks or would track in a path.
 
     Args:
         path: File or folder, relative to the root.
@@ -92,8 +93,8 @@ def _files(path: str) -> list[pathlib.Path]:
     return sorted({file for file in files if file.is_file()})
 
 
-def _described(section: Section) -> str:
-    """Summarizes the files that a section describes.
+def _summarize_files(section: Section) -> str:
+    """Summarize the files that a section describes.
 
     Args:
         section: Section of the article.
@@ -101,8 +102,8 @@ def _described(section: Section) -> str:
     Returns:
         Their digest.
     """
-    files = [file for path in section["paths"] for file in _files(path)]
-    return _digest(
+    files = [file for path in section["paths"] for file in _list_files(path)]
+    return _compute_digest(
         part
         for file in files
         for part in (file.as_posix().encode(), file.read_bytes())
@@ -112,7 +113,7 @@ def _described(section: Section) -> str:
 def _find_problems(
     sections: dict[str, Section], english: dict[str, str], spanish: list[str]
 ) -> list[str]:
-    """Finds what makes the list useless or the translation old.
+    """Find what makes the list useless or the translation old.
 
     Args:
         sections: Known sections, by English title.
@@ -130,18 +131,18 @@ def _find_problems(
         f"{title}: {path} does not exist"
         for title, section in sections.items()
         for path in section["paths"]
-        if not _files(path)
+        if not _list_files(path)
     ]
     behind = [
         f"{title}: changed in English after its translation"
         for title, section in sections.items()
-        if section["translated"] != _digest([english[title].encode()])
+        if section["translated"] != _compute_digest([english[title].encode()])
     ]
     return missing + behind
 
 
 def _list_pending(sections: dict[str, Section]) -> list[str]:
-    """Lists the sections whose folders changed since their last review.
+    """List the sections whose folders changed since their last review.
 
     Args:
         sections: Known sections, by English title.
@@ -152,26 +153,26 @@ def _list_pending(sections: dict[str, Section]) -> list[str]:
     return [
         f"{title}: {', '.join(section['paths'])}"
         for title, section in sections.items()
-        if section["reviewed"] != _described(section)
+        if section["reviewed"] != _summarize_files(section)
     ]
 
 
 def _accept(sections: dict[str, Section], english: dict[str, str]) -> None:
-    """Records the current digests of every section.
+    """Record the current digests of every section.
 
     Args:
         sections: Known sections, by English title.
         english: Text of each English section.
     """
     for title, section in sections.items():
-        section["reviewed"] = _described(section)
-        section["translated"] = _digest([english[title].encode()])
+        section["reviewed"] = _summarize_files(section)
+        section["translated"] = _compute_digest([english[title].encode()])
     text = json.dumps(sections, indent=2, ensure_ascii=False)
     _SECTIONS.write_text(text + "\n", encoding="utf-8", newline="\n")
 
 
 def main() -> None:
-    """Runs the action of the command line."""
+    """Run the action of the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",

@@ -1,20 +1,22 @@
-"""Audits the yield records: copied values, uniform adjustments and outliers."""
+"""Audit the yield records: copied values, uniform adjustments and outliers."""
 
 import numpy as np
 import pandas as pd
 
+from src.config import units
+
 _FACTOR_TOLERANCE = 0.01
 _PUBLISHED_DECIMALS = 2
-# From this percentage of municipalities with the same factor, the year counts
-# as adjusted.
+# Count a year as adjusted from this percentage of municipalities with the same
+# factor.
 ADJUSTMENT_THRESHOLD_PCT = 30.0
-# A record is an outlier when it is below this share of the lower of its two
+# Mark a record as an outlier below this share of the lower of its two
 # neighbors.
 _OUTLIER_RATIO = 0.3
 
 
-def yearly_changes(records: pd.DataFrame) -> pd.DataFrame:
-    """Pairs each record with the one of the immediately preceding year.
+def pair_years(records: pd.DataFrame) -> pd.DataFrame:
+    """Pair each record with the one of the immediately preceding year.
 
     Args:
         records: Valid records.
@@ -48,10 +50,10 @@ def yearly_changes(records: pd.DataFrame) -> pd.DataFrame:
     return pairs
 
 
-def flags(
+def find_flags(
     records: pd.DataFrame, adjusted_years: tuple[int, ...]
 ) -> dict[tuple[str, int], str]:
-    """Finds the yields that are not an own figure of their year.
+    """Find the yields that are not an own figure of their year.
 
     Args:
         records: Valid records of one crop.
@@ -60,7 +62,7 @@ def flags(
     Returns:
         "copied" or "adjusted", by code and year of those records.
     """
-    changes = yearly_changes(records).set_index(["code", "year"])
+    changes = pair_years(records).set_index(["code", "year"])
     is_adjusted = changes["same_factor"] & changes.index.isin(
         adjusted_years, level="year"
     )
@@ -70,8 +72,8 @@ def flags(
     }
 
 
-def by_year(records: pd.DataFrame) -> pd.DataFrame:
-    """Summarizes the changes of each year against the previous one.
+def summarize_by_year(records: pd.DataFrame) -> pd.DataFrame:
+    """Summarize the changes of each year against the previous one.
 
     Args:
         records: Valid records.
@@ -80,30 +82,30 @@ def by_year(records: pd.DataFrame) -> pd.DataFrame:
         One row per crop and year.
     """
     rows = []
-    for (crop, year), g in yearly_changes(records).groupby(["crop", "year"]):
+    for (crop, year), g in pair_years(records).groupby(["crop", "year"]):
         rows.append({
             "crop": crop,
             "year": year,
             "n_pairs": len(g),
-            "pct_repeats_yield": 100 * g["repeats_yield"].mean(),
-            "pct_repeats_all": 100 * g["repeats_all"].mean(),
+            "pct_repeats_yield": units.PERCENT * g["repeats_yield"].mean(),
+            "pct_repeats_all": units.PERCENT * g["repeats_all"].mean(),
             "median_factor": g["factor"].median(),
-            "pct_same_factor": 100 * g["same_factor"].mean(),
+            "pct_same_factor": units.PERCENT * g["same_factor"].mean(),
             "previous_year_correlation": np.corrcoef(
                 g["yield_t_ha"], g["yield_t_ha_prev"]
             )[0, 1],
         })
     table = pd.DataFrame(rows)
-    # Repeating the value is also "the same factor" (1): it is an adjustment
-    # only when the factor is not 1.
+    # Require a factor other than 1: repeating the value is also "the same
+    # factor", but not an adjustment.
     table["uniform_adjustment"] = (
         table["pct_same_factor"] >= ADJUSTMENT_THRESHOLD_PCT
     ) & ((table["median_factor"] - 1).abs() > _FACTOR_TOLERANCE)
     return table
 
 
-def outliers(records: pd.DataFrame) -> pd.DataFrame:
-    """Finds records far below both the previous and the next year.
+def find_outliers(records: pd.DataFrame) -> pd.DataFrame:
+    """Find records far below both the previous and the next year.
 
     They may be typing errors or bad harvests: they are listed, not discarded.
 

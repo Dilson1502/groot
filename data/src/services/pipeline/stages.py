@@ -1,4 +1,4 @@
-"""Pipeline stages, which are skipped when they are already done."""
+"""Run the pipeline stages, skipping the ones that are already done."""
 
 from collections.abc import Callable
 from collections.abc import Sequence
@@ -14,14 +14,14 @@ _LOG = logging.getLogger(__name__)
 
 
 class Output(Protocol):
-    """Something that a stage produces. Any `pathlib.Path` is one."""
+    """Represent something that a stage produces, such as a `pathlib.Path`."""
 
     @property
     def name(self) -> str:
-        """Name for the messages."""
+        """Give the name for the messages."""
 
     def exists(self) -> bool:
-        """Tells whether it has been produced.
+        """Tell whether it has been produced.
 
         Returns:
             True when it can be used.
@@ -30,7 +30,7 @@ class Output(Protocol):
 
 @dataclasses.dataclass(frozen=True)
 class Stage:
-    """One step of the pipeline.
+    """Describe one step of the pipeline.
 
     Attributes:
         name: Name shown in the log.
@@ -50,10 +50,10 @@ class Stage:
 
 
 class StageRunner:
-    """Runs stages in order and remembers which ones finished."""
+    """Run stages in order and remember which ones finished."""
 
     def __init__(self, stamps: pathlib.Path, force: bool = False) -> None:
-        """Creates the runner.
+        """Create the runner.
 
         Args:
             stamps: Folder with one file per finished stage.
@@ -63,7 +63,7 @@ class StageRunner:
         self._force = force
 
     def run(self, stages: Sequence[Stage]) -> None:
-        """Runs the stages whose code, data or outputs are not the known ones.
+        """Run the stages whose code, data or outputs are not the known ones.
 
         Args:
             stages: Stages in order.
@@ -78,19 +78,19 @@ class StageRunner:
                 continue
             _LOG.info("%s: starting", stage.name)
             start = time.monotonic()
-            self._stamp(stage).unlink(missing_ok=True)
+            self._locate_stamp(stage).unlink(missing_ok=True)
             # Read before the work, in case something changes meanwhile.
-            fingerprint = self._fingerprint(stage)
+            fingerprint = self._compute_fingerprint(stage)
             stage.action()
             missing = [o.name for o in stage.outputs if not o.exists()]
             if missing:
                 raise RuntimeError(
                     f"{stage.name} finished without writing {missing}"
                 )
-            self._stamp(stage).write_text(
+            self._locate_stamp(stage).write_text(
                 json.dumps({
                     "fingerprint": fingerprint,
-                    "outputs": self._written(stage),
+                    "outputs": self._summarize_outputs(stage),
                 }),
                 encoding="utf-8",
             )
@@ -98,8 +98,8 @@ class StageRunner:
                 "%s: done in %.0f s", stage.name, time.monotonic() - start
             )
 
-    def _stamp(self, stage: Stage) -> pathlib.Path:
-        """Locates the file that marks a stage as finished.
+    def _locate_stamp(self, stage: Stage) -> pathlib.Path:
+        """Locate the file that marks a stage as finished.
 
         Args:
             stage: Stage.
@@ -110,7 +110,7 @@ class StageRunner:
         return self._stamps / f"{stage.name.replace(' ', '_')}.json"
 
     def _is_done(self, stage: Stage) -> bool:
-        """Tells whether a stage finished with the same code and data.
+        """Tell whether a stage finished with the same code and data.
 
         Its files must also be the ones that it wrote: Git replaces the
         delivered tables when the branch changes.
@@ -121,17 +121,17 @@ class StageRunner:
         Returns:
             Whether it can be skipped.
         """
-        stamp = self._stamp(stage)
+        stamp = self._locate_stamp(stage)
         if not stamp.exists() or not all(o.exists() for o in stage.outputs):
             return False
         known = json.loads(stamp.read_text(encoding="utf-8"))
         return known == {
-            "fingerprint": self._fingerprint(stage),
-            "outputs": self._written(stage),
+            "fingerprint": self._compute_fingerprint(stage),
+            "outputs": self._summarize_outputs(stage),
         }
 
-    def _fingerprint(self, stage: Stage) -> str:
-        """Summarizes everything that decides the outputs of a stage.
+    def _compute_fingerprint(self, stage: Stage) -> str:
+        """Summarize everything that decides the outputs of a stage.
 
         Args:
             stage: Stage, whose inputs are already written.
@@ -141,12 +141,12 @@ class StageRunner:
         """
         parts = [
             stage.version,
-            *(f"{p.name}:{_digest(p)}" for p in stage.inputs),
+            *(f"{p.name}:{_compute_digest(p)}" for p in stage.inputs),
         ]
         return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
-    def _written(self, stage: Stage) -> dict[str, str]:
-        """Summarizes the files that a stage produced.
+    def _summarize_outputs(self, stage: Stage) -> dict[str, str]:
+        """Summarize the files that a stage produced.
 
         Args:
             stage: Finished stage.
@@ -155,14 +155,14 @@ class StageRunner:
             Digest of each file, by name.
         """
         return {
-            o.name: _digest(o)
+            o.name: _compute_digest(o)
             for o in stage.outputs
             if isinstance(o, pathlib.Path)
         }
 
 
-def _digest(file: pathlib.Path) -> str:
-    """Summarizes the content of a file.
+def _compute_digest(file: pathlib.Path) -> str:
+    """Summarize the content of a file.
 
     Args:
         file: File.

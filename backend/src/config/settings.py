@@ -1,12 +1,14 @@
-"""Backend settings, read from the environment."""
+"""Read the backend settings from the environment."""
 
 import dataclasses
 import os
 
+_DATABASE_URL = "DATABASE_URL"
+
 
 @dataclasses.dataclass(frozen=True)
 class Settings:
-    """Backend settings.
+    """Hold the backend settings.
 
     Attributes:
         database_url: Address of Postgres, with the credentials.
@@ -15,8 +17,8 @@ class Settings:
     database_url: str = dataclasses.field(repr=False)
 
 
-def from_environment() -> Settings:
-    """Reads DATABASE_URL. There is no default on purpose.
+def read_from_environment() -> Settings:
+    """Read DATABASE_URL. There is no default on purpose.
 
     Returns:
         The settings.
@@ -24,4 +26,4 @@ def from_environment() -> Settings:
     Raises:
         KeyError: If the variable is not set.
     """
-    return Settings(database_url=os.environ["DATABASE_URL"])
+    return Settings(database_url=os.environ[_DATABASE_URL])

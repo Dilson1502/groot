@@ -1,4 +1,4 @@
-"""Assesses a site from what was reported around it."""
+"""Assess a site from what was reported around it."""
 
 from collections.abc import Sequence
 
@@ -11,11 +11,13 @@ from src.transforms import zones
 
 _Ranked = Sequence[tuple[float, dataset.Municipality]]
 
+_DISTANCE_DECIMALS = 2
 
-def _choose(
+
+def _choose_municipality(
     ranked: _Ranked, code: str | None
 ) -> tuple[float, dataset.Municipality] | None:
-    """Finds the municipality that the assessment describes.
+    """Find the municipality that the assessment describes.
 
     Args:
         ranked: Distances and municipalities, from nearest to farthest.
@@ -29,10 +31,10 @@ def _choose(
     return next((item for item in ranked if item[1].code == code), None)
 
 
-def _describe(
+def _describe_municipality(
     item: tuple[float, dataset.Municipality],
 ) -> responses.NearbyMunicipality:
-    """Describes a municipality and its distance.
+    """Describe a municipality and its distance.
 
     Args:
         item: Distance in km and municipality.
@@ -42,14 +44,14 @@ def _describe(
     """
     km, m = item
     return responses.NearbyMunicipality(
-        m.code, m.name, m.department, round(km, 2)
+        m.code, m.name, m.department, round(km, _DISTANCE_DECIMALS)
     )
 
 
-def _status(
+def _decide_status(
     nearest_km: float, crop: dataset.Crop, metadata: dataset.Metadata
 ) -> responses.Status:
-    """Decides whether the zone can be classified.
+    """Decide whether the zone can be classified.
 
     Args:
         nearest_km: Distance to the nearest municipality with the crop.
@@ -66,10 +68,10 @@ def _status(
     return responses.Status.CLASSIFIED
 
 
-def _neighbor_elevation(
+def _find_elevation_range(
     neighbors: _Ranked,
 ) -> responses.NeighborElevation | None:
-    """Finds the range of elevations of the neighbors.
+    """Find the range of elevations of the neighbors.
 
     Args:
         neighbors: Distances and municipalities.
@@ -91,7 +93,7 @@ def assess(
     data: dataset.Dataset,
     municipality_code: str | None = None,
 ) -> responses.SiteAssessment | responses.InvalidSite:
-    """Summarizes what happened around a site.
+    """Summarize what happened around a site.
 
     The zone is that of the site. The history, the forecast and the climate are
     those of the chosen municipality, even if another seat is nearer.
@@ -110,13 +112,13 @@ def assess(
     if problem:
         return problem
     metadata = data.metadata
-    ranked = geography.by_distance(site, data.municipalities)
-    chosen = _choose(ranked, municipality_code)
+    ranked = geography.sort_by_distance(site, data.municipalities)
+    chosen = _choose_municipality(ranked, municipality_code)
     if chosen is None:
         return responses.InvalidSite(site_validation.UNKNOWN_MUNICIPALITY, None)
-    with_crop = [item for item in ranked if item[1].grows(crop)]
+    with_crop = [item for item in ranked if item[1].has_yields_of(crop)]
     municipality = chosen[1]
-    status = _status(with_crop[0][0], crop, metadata)
+    status = _decide_status(with_crop[0][0], crop, metadata)
     zone: dict[str, responses.PeriodZone | None] | None = None
     if status is responses.Status.CLASSIFIED:
         candidates = [m for _, m in with_crop]
@@ -129,18 +131,18 @@ def assess(
         crop=crop,
         site=site,
         status=status,
-        municipality=_describe(chosen),
-        nearest_with_crop=_describe(with_crop[0]),
+        municipality=_describe_municipality(chosen),
+        nearest_with_crop=_describe_municipality(with_crop[0]),
         zone=zone,
         neighbor_elevation=(
             None
             if status is responses.Status.TOO_FAR
-            else _neighbor_elevation(with_crop[: metadata.neighbors])
+            else _find_elevation_range(with_crop[: metadata.neighbors])
         ),
         monthly_rainfall_mm=municipality.monthly_rainfall_mm,
         warming=None
         if trend is None
-        else warming.equivalent_elevation(trend, metadata),
+        else warming.convert_to_elevation(trend, metadata),
         crop_record=municipality.crops.get(crop),
         forecast=municipality.forecasts.get(crop, ()),
     )

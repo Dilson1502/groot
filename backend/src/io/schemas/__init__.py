@@ -1,1 +1,1 @@
-"""Dataclasses of the inputs and outputs."""
+"""Define the dataclasses of the inputs and outputs."""

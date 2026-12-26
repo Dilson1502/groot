@@ -1,4 +1,4 @@
-"""Reads the municipal agricultural evaluations (EVA), the source of yields."""
+"""Read the municipal agricultural evaluations (EVA), the source of yields."""
 
 import json
 import pathlib
@@ -6,6 +6,7 @@ import pathlib
 import pandas as pd
 
 from src.config import settings
+from src.config import units
 from src.io import raw_files
 from src.io.readers import raw_table
 
@@ -31,12 +32,13 @@ _CROPS = {
     "CACAO": settings.COCOA,
     "Cacao": settings.COCOA,
 }
-# Share of the previous year's records that a year needs to count as published.
+# Require this share of the previous year's records to count a year as
+# published.
 _MIN_PUBLISHED_SHARE = 0.8
 
 
 def normalize_code(codes: pd.Series) -> pd.Series:
-    """Completes municipality codes; the old series drops the leading zero.
+    """Complete municipality codes; the old series drops the leading zero.
 
     Args:
         codes: Codes as text or numbers.
@@ -44,11 +46,11 @@ def normalize_code(codes: pd.Series) -> pd.Series:
     Returns:
         Codes with five digits.
     """
-    return codes.astype(str).str.strip().str.zfill(5)
+    return codes.astype(str).str.strip().str.zfill(units.MUNICIPALITY_DIGITS)
 
 
-def last_complete_year(raw: pathlib.Path) -> int:
-    """Finds the last fully published year, which bounds the whole analysis.
+def find_last_complete_year(raw: pathlib.Path) -> int:
+    """Find the last fully published year, which bounds the whole analysis.
 
     A year that has just been opened, with far fewer records than the previous
     one, does not count yet.
@@ -72,7 +74,7 @@ def last_complete_year(raw: pathlib.Path) -> int:
 
 
 def read(raw: pathlib.Path) -> pd.DataFrame:
-    """Joins both series with common names, up to the last complete year.
+    """Join both series with common names, up to the last complete year.
 
     Args:
         raw: Raw data folder.
@@ -94,9 +96,9 @@ def read(raw: pathlib.Path) -> pd.DataFrame:
     records["code"] = normalize_code(records["code"])
     records["crop"] = records["crop"].map(_CROPS)
     records["year"] = records["year"].astype(int)
-    records = records[records["year"] <= last_complete_year(raw)].reset_index(
-        drop=True
-    )
+    records = records[
+        records["year"] <= find_last_complete_year(raw)
+    ].reset_index(drop=True)
     for column in ("planted_ha", "harvested_ha", "production_t"):
         records[column] = pd.to_numeric(records[column], errors="coerce")
     if records.duplicated(["crop", "code", "year"]).any():

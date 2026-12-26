@@ -1,4 +1,4 @@
-"""Placebo: the same model with the climate of shuffled years."""
+"""Run a placebo: the same model with the climate of shuffled years."""
 
 import numpy as np
 import pandas as pd
@@ -15,8 +15,10 @@ from src.transforms.features import modeling_table as blocks
 _REPETITIONS = 30
 
 
-def _future_years_r2(table: modeling.ModelingTable, seed: int | None) -> float:
-    """Evaluates LightGBM in future years.
+def _measure_future_r2(
+    table: modeling.ModelingTable, seed: int | None
+) -> float:
+    """Evaluate LightGBM in future years.
 
     Args:
         table: Modeling table.
@@ -28,11 +30,11 @@ def _future_years_r2(table: modeling.ModelingTable, seed: int | None) -> float:
     """
     rows = table.rows if seed is None else shuffling.shuffle_years(table, seed)
     features = rows[
-        list(table.columns(blocks.HISTORY, blocks.CLIMATE, blocks.ENSO))
+        list(table.join_columns(blocks.HISTORY, blocks.CLIMATE, blocks.ENSO))
     ]
     y = rows["yield_t_ha"].to_numpy()
     actual, predicted = [], []
-    for train, test in schemes.FutureYears().splits(rows):
+    for train, test in schemes.FutureYears().generate_splits(rows):
         predicted.append(
             training.fit_and_predict(
                 learners.Lgbm,
@@ -42,17 +44,17 @@ def _future_years_r2(table: modeling.ModelingTable, seed: int | None) -> float:
             )
         )
         actual.append(y[test])
-    return metrics.r2(np.concatenate(actual), np.concatenate(predicted))
+    return metrics.compute_r2(np.concatenate(actual), np.concatenate(predicted))
 
 
 class Placebo:
-    """Compares the real climate with the climate of shuffled years."""
+    """Compare the real climate with the climate of shuffled years."""
 
     name = "placebo"
     tables = ("placebo",)
 
     def __init__(self, repetitions: int = _REPETITIONS) -> None:
-        """Creates the experiment.
+        """Create the experiment.
 
         Args:
             repetitions: Number of shuffles.
@@ -62,7 +64,7 @@ class Placebo:
     def run(
         self, context: modeling.ExperimentContext
     ) -> dict[str, pd.DataFrame]:
-        """Evaluates the real climate and each shuffle.
+        """Evaluate the real climate and each shuffle.
 
         Args:
             context: Prepared data.
@@ -75,8 +77,8 @@ class Placebo:
             for crop in context.tables
             for seed in (None, *range(self._repetitions))
         ]
-        values = parallel.starmap(
-            _future_years_r2,
+        values = parallel.run_calls(
+            _measure_future_r2,
             ((context.tables[crop], seed) for crop, seed in cases),
         )
         crops, seeds = zip(*cases, strict=True)

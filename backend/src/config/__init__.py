@@ -1,1 +1,1 @@
-"""Settings."""
+"""Define the settings."""

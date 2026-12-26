@@ -1,4 +1,4 @@
-"""Great-circle distances."""
+"""Compute great-circle distances."""
 
 import numpy as np
 import numpy.typing as npt
@@ -6,13 +6,13 @@ import numpy.typing as npt
 EARTH_RADIUS_KM = 6371.0
 
 
-def distances_km(
+def compute_distances_km(
     lat_a: npt.ArrayLike,
     lon_a: npt.ArrayLike,
     lat_b: npt.ArrayLike,
     lon_b: npt.ArrayLike,
 ) -> np.ndarray:
-    """Computes the great-circle distance between two groups of points.
+    """Compute the great-circle distance between two groups of points.
 
     Args:
         lat_a: Latitudes of the first group.

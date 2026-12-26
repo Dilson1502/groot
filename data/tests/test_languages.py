@@ -1,4 +1,4 @@
-"""Tests of the Spanish version of the research."""
+"""Test the Spanish version of the research."""
 
 import ast
 import collections
@@ -22,38 +22,69 @@ from src.services.publishing.report import sections
 from src.services.publishing.report import spanish
 from src.services.publishing.report import training
 
-_RESULTS = settings.default_paths().results
+_RESULTS = settings.find_paths().results
 _REPORT = pathlib.Path(languages.__file__).parent
 
 
-def _options(node: ast.expr) -> Iterator[str]:
+def _list_options(node: ast.expr) -> Iterator[str]:
+    """List the texts that an argument can have, whatever its branch.
+
+    Args:
+        node: Argument of a call.
+
+    Yields:
+        Each text.
+    """
     if isinstance(node, ast.IfExp):
-        yield from _options(node.body)
-        yield from _options(node.orelse)
+        yield from _list_options(node.body)
+        yield from _list_options(node.orelse)
     else:
-        # A text that is not written there would escape this check.
+        # Refuse other expressions: their texts would escape this check.
         assert isinstance(node, ast.Constant), ast.unparse(node)
         yield str(node.value)
 
 
-def _said(tree: ast.AST) -> set[str]:
-    """Texts that the code gives to `Language.say`, whatever their branch."""
+def _find_said(tree: ast.AST) -> set[str]:
+    """Find the texts that the code gives to `Language.say`.
+
+    Args:
+        tree: Parsed module.
+
+    Returns:
+        Every text, whatever its branch.
+    """
     return {
         text
         for call in ast.walk(tree)
         if isinstance(call, ast.Call)
         and isinstance(call.func, ast.Attribute)
         and call.func.attr == "say"
-        for text in _options(call.args[0])
+        for text in _list_options(call.args[0])
     }
 
 
-def _fields(text: str) -> collections.Counter[str]:
+def _count_fields(text: str) -> collections.Counter[str]:
+    """Count the values that a text names in braces.
+
+    Args:
+        text: Text with fields.
+
+    Returns:
+        Times that each name appears.
+    """
     parts = string.Formatter().parse(text)
     return collections.Counter(name for _, name, _, _ in parts if name)
 
 
 def _split(language: languages.Language) -> list[str]:
+    """Split a version of the research by its titles.
+
+    Args:
+        language: Language of the version.
+
+    Returns:
+        Text of each part, in order.
+    """
     text = language.template.read_text(encoding="utf-8")
     return re.split(r"^##+ ", text, flags=re.MULTILINE)
 
@@ -61,20 +92,20 @@ def _split(language: languages.Language) -> list[str]:
 def test_every_text_of_the_code_has_a_spanish_version() -> None:
     texts: set[str] = set()
     for file in _REPORT.glob("*.py"):
-        texts |= _said(ast.parse(file.read_text(encoding="utf-8")))
+        texts |= _find_said(ast.parse(file.read_text(encoding="utf-8")))
     assert texts == set(spanish.TEXTS)
 
 
 @pytest.mark.parametrize("text", spanish.TEXTS)
 def test_a_spanish_text_gives_the_same_values(text: str) -> None:
-    assert _fields(spanish.TEXTS[text]) == _fields(text)
+    assert _count_fields(spanish.TEXTS[text]) == _count_fields(text)
 
 
 def test_each_part_gives_the_same_values_in_both_versions() -> None:
     english, translated = map(_split, (languages.ENGLISH, languages.SPANISH))
     assert len(english) == len(translated)
     for one, other in zip(english, translated, strict=True):
-        assert _fields(one) == _fields(other), one.splitlines()[0]
+        assert _count_fields(one) == _count_fields(other), one.splitlines()[0]
 
 
 def test_every_name_of_the_tables_has_a_spanish_version() -> None:
@@ -86,7 +117,7 @@ def test_every_name_of_the_tables_has_a_spanish_version() -> None:
         ("metrics", "model"),
     ):
         names |= set(pd.read_csv(_RESULTS / f"{table}.csv")[column])
-    # The simple rules of the climate and the neighbors are never named.
+    # Leave out the simple rules and the neighbors, which are never named.
     names = {
         name for name in names if not name.startswith(("baseline", "neighbors"))
     }
@@ -94,13 +125,13 @@ def test_every_name_of_the_tables_has_a_spanish_version() -> None:
 
 
 def test_every_source_has_a_spanish_name(tmp_path: pathlib.Path) -> None:
-    sources = catalog.all_sources(tmp_path, http.HttpClient())
+    sources = catalog.list_sources(tmp_path, http.HttpClient())
     assert {source.name for source in sources} <= set(spanish.NAMES)
 
 
 def test_numbers_use_the_marks_of_colombia() -> None:
-    assert languages.SPANISH.figure("21,279.5") == "21.279,5"
-    assert languages.ENGLISH.figure("21,279.5") == "21,279.5"
+    assert languages.SPANISH.format_figure("21,279.5") == "21.279,5"
+    assert languages.ENGLISH.format_figure("21,279.5") == "21,279.5"
 
 
 def test_a_missing_text_stays_in_english_and_is_logged(

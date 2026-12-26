@@ -1,4 +1,4 @@
-"""Input data: what the pipeline publishes for the backend."""
+"""Define the input data: what the pipeline publishes for the backend."""
 
 from collections.abc import Mapping
 import dataclasses
@@ -6,18 +6,18 @@ import enum
 
 
 class DatasetUnavailableError(Exception):
-    """The database does not answer or the pipeline has not published yet."""
+    """Report that the database does not answer or has no publication yet."""
 
 
 class Crop(enum.StrEnum):
-    """Crops covered by the project."""
+    """List the crops covered by the project."""
 
     COFFEE = "coffee"
     COCOA = "cocoa"
 
 
 class Period(enum.StrEnum):
-    """Groups of years, split when the reporting system changed."""
+    """List the groups of years, split when the reporting system changed."""
 
     OLD = "old"
     NEW = "new"
@@ -26,7 +26,7 @@ class Period(enum.StrEnum):
 
 @dataclasses.dataclass(frozen=True)
 class Point:
-    """Coordinates in decimal degrees.
+    """Hold coordinates in decimal degrees.
 
     Attributes:
         lat: Latitude.
@@ -39,7 +39,7 @@ class Point:
 
 @dataclasses.dataclass(frozen=True)
 class YearRecord:
-    """Yield of one year.
+    """Hold the yield of one year.
 
     Attributes:
         year: Year.
@@ -56,7 +56,7 @@ class YearRecord:
 
 @dataclasses.dataclass(frozen=True)
 class CropRecord:
-    """What is known about one crop in a municipality.
+    """Hold what is known about one crop in a municipality.
 
     Attributes:
         history: One record per reported year.
@@ -72,13 +72,13 @@ class CropRecord:
 
     @property
     def has_yields(self) -> bool:
-        """Whether any year has a yield."""
+        """Tell whether any year has a yield."""
         return any(r.yield_t_ha is not None for r in self.history)
 
 
 @dataclasses.dataclass(frozen=True)
 class YieldForecast:
-    """Yield predicted for a year without data.
+    """Hold the yield predicted for a year without data.
 
     Attributes:
         year: Predicted year.
@@ -99,7 +99,7 @@ class YieldForecast:
 
 @dataclasses.dataclass(frozen=True)
 class Municipality:
-    """Fixed attributes, climate summary and crops of a municipality.
+    """Hold the attributes, the climate summary and the crops of a municipality.
 
     Attributes:
         code: Official five-digit code.
@@ -124,8 +124,8 @@ class Municipality:
     crops: Mapping[str, CropRecord]
     forecasts: Mapping[str, tuple[YieldForecast, ...]]
 
-    def grows(self, crop: Crop) -> bool:
-        """Tells whether there is any yield record of a crop.
+    def has_yields_of(self, crop: Crop) -> bool:
+        """Tell whether there is any yield record of a crop.
 
         Args:
             crop: Crop.
@@ -138,7 +138,7 @@ class Municipality:
 
 @dataclasses.dataclass(frozen=True)
 class SourceInfo:
-    """External source.
+    """Hold the details of an external source.
 
     Attributes:
         id: Identifier, which the frontend turns into a name.
@@ -153,7 +153,7 @@ class SourceInfo:
 
 @dataclasses.dataclass(frozen=True)
 class ComparisonOdds:
-    """How often the higher central value won, by size of the difference.
+    """Hold how often the higher central value won, by size of the difference.
 
     Attributes:
         min_gap_pct: Lower end of the group: difference between two central
@@ -172,7 +172,7 @@ class ComparisonOdds:
 
 @dataclasses.dataclass(frozen=True)
 class ComparisonTest:
-    """What a predicted year can tell about two municipalities.
+    """Hold what a predicted year can tell about two municipalities.
 
     Attributes:
         favorite_supported: Whether the higher central value tells which one
@@ -201,7 +201,7 @@ class ComparisonTest:
 
 @dataclasses.dataclass(frozen=True)
 class ForecastYear:
-    """How the ranges of a predicted year did in past years.
+    """Hold how the ranges of a predicted year did in past years.
 
     Attributes:
         year: Predicted year. The test was made as many years ahead.
@@ -225,7 +225,7 @@ class ForecastYear:
 
 @dataclasses.dataclass(frozen=True)
 class ForecastValidation:
-    """How the forecast of a crop did in past years.
+    """Hold how the forecast of a crop did in past years.
 
     The figures of the central value are those of the next year.
 
@@ -246,7 +246,7 @@ class ForecastValidation:
 
 @dataclasses.dataclass(frozen=True)
 class CropValidation:
-    """Results of the validation of one crop.
+    """Hold the results of the validation of one crop.
 
     Attributes:
         zone_supported: Whether the validation supports classifying zones.
@@ -271,7 +271,7 @@ class CropValidation:
 
 @dataclasses.dataclass(frozen=True)
 class Metadata:
-    """Parameters and validation results shared by every query.
+    """Hold the parameters and validation results shared by every query.
 
     Attributes:
         crops: Validation of each crop.
@@ -302,7 +302,7 @@ class Metadata:
 
 @dataclasses.dataclass(frozen=True)
 class Dataset:
-    """Everything the backend needs, in memory.
+    """Hold everything the backend needs, in memory.
 
     Attributes:
         municipalities: Every municipality.

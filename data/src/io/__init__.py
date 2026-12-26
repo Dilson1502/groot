@@ -1,1 +1,1 @@
-"""Data inputs and outputs."""
+"""Read and write data."""

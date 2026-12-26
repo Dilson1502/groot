@@ -1,4 +1,4 @@
-"""Fixed attributes of each municipality: name, coordinates and elevation."""
+"""Read the name, the coordinates and the elevation of each municipality."""
 
 import json
 import pathlib
@@ -6,11 +6,12 @@ from typing import Any
 
 import pandas as pd
 
+from src.config import units
 from src.io import raw_files
 
 
 def read_catalog(raw: pathlib.Path) -> list[dict[str, Any]]:
-    """Reads the municipalities with a 5-digit code and numeric coordinates.
+    """Read the municipalities with a 5-digit code and numeric coordinates.
 
     Args:
         raw: Raw data folder.
@@ -23,7 +24,7 @@ def read_catalog(raw: pathlib.Path) -> list[dict[str, Any]]:
     )
     return [
         {
-            "code": r["cod_mpio"].zfill(5),
+            "code": r["cod_mpio"].zfill(units.MUNICIPALITY_DIGITS),
             "name": r["nom_mpio"],
             "department": r["dpto"],
             "lat": float(r["latitud"].replace(",", ".")),
@@ -34,7 +35,7 @@ def read_catalog(raw: pathlib.Path) -> list[dict[str, Any]]:
 
 
 def read(raw: pathlib.Path) -> pd.DataFrame:
-    """Reads the municipality catalog with the SRTM elevation in meters.
+    """Read the municipality catalog with the SRTM elevation in meters.
 
     Args:
         raw: Raw data folder.

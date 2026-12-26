@@ -1,1 +1,1 @@
-"""Outputs for the backend and the reader."""
+"""Publish outputs for the backend and the reader."""

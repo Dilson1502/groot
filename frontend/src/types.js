@@ -1,5 +1,6 @@
 /**
- * @fileoverview Types of the data that the API returns and the page handles.
+ * @fileoverview Define the types of the data that the API returns and the page
+ * handles.
  *
  * There is no code here: `tsc` reads these comments to check every other file.
  */
@@ -144,7 +145,7 @@
  */
 
 /**
- * How often the higher central value won, by size of the difference.
+ * Tell how often the higher central value won, by size of the difference.
  * @typedef {object} ComparisonOdds
  * @property {number} min_gap_pct Lower end of the group: difference between two
  *     central values, as a percentage of their mean.
@@ -154,7 +155,7 @@
  */
 
 /**
- * What a predicted year can tell about two municipalities.
+ * Tell what a predicted year can say about two municipalities.
  * @typedef {object} ComparisonTest
  * @property {boolean} favorite_supported Whether a favorite can be named.
  * @property {boolean} floor_supported Whether the higher lower limit tells
@@ -169,12 +170,12 @@
  */
 
 /**
- * Municipality with the best limit of the compared ones.
+ * Name the municipality with the best limit of the compared ones.
  * @typedef {{name: string, value: number}} BestLimit
  */
 
 /**
- * What can be said about the compared municipalities in a year.
+ * Tell what can be said about the compared municipalities in a year.
  * @typedef {object} Outlook
  * @property {{first: string, second: string, isTied: boolean, times: number}|
  *     null} favorite The two with the highest central values, and the times out
@@ -235,25 +236,25 @@
  */
 
 /**
- * Place in use. The default is the seat of the municipality.
+ * Describe the place in use. The default is the seat of the municipality.
  * @typedef {Point & {elevation: number|null, isPlot: boolean}} Site
  */
 
 /**
- * Municipality of the comparison. The slot is its color, which it keeps when
- * others are removed.
+ * Identify a municipality of the comparison. The slot is its color, which it
+ * keeps when others are removed.
  * @typedef {{code: string, slot: number}} ComparedMunicipality
  */
 
 /** @typedef {'explore'|'compare'|'guide'} Tab */
 
 /**
- * Content of the panel with the details.
+ * Hold the content of the panel with the details.
  * @typedef {{title: string, content: Node[]}} SheetContent
  */
 
 /**
- * Writes a message in the current language. What is on screen is kept like
+ * Write a message in the current language. What is on screen is kept like
  * this, to write it again when the language changes.
  * @typedef {() => string} Message
  */

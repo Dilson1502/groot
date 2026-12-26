@@ -1,4 +1,4 @@
-"""Reads the code of the project itself, to know what a result depends on.
+"""Read the code of the project, to know what a result depends on.
 
 The dependencies of a module are found in its imports, so nobody has to keep a
 list of them.
@@ -12,7 +12,7 @@ import pathlib
 import platform
 
 _PACKAGE = pathlib.Path(__file__).resolve().parents[2]
-# Imports that cannot be followed by reading the code.
+# Refuse the imports that cannot be followed by reading the code.
 _DYNAMIC = ("importlib", "importlib.import_module")
 _WITH_DOCSTRING = (
     ast.Module,
@@ -23,8 +23,8 @@ _WITH_DOCSTRING = (
 
 
 @functools.cache
-def libraries() -> str:
-    """Summarizes the version of Python and of every installed library.
+def summarize_libraries() -> str:
+    """Summarize the version of Python and of every installed library.
 
     Returns:
         Hexadecimal digest.
@@ -35,8 +35,8 @@ def libraries() -> str:
 
 
 @functools.cache
-def fingerprint(*modules: str, package: pathlib.Path = _PACKAGE) -> str:
-    """Summarizes the code of some modules and of everything they import.
+def compute_fingerprint(*modules: str, package: pathlib.Path = _PACKAGE) -> str:
+    """Summarize the code of some modules and of everything they import.
 
     Comments, docstrings and format do not count, because they cannot change a
     result. The files that are not code count when a module of their folder
@@ -51,8 +51,12 @@ def fingerprint(*modules: str, package: pathlib.Path = _PACKAGE) -> str:
     """
     digest = hashlib.sha256()
     folders = set()
-    for name, file in sorted(dependencies(*modules, package=package).items()):
-        digest.update(f"{name}\n{_meaning(_text(file))}\n".encode())
+    for name, file in sorted(
+        find_dependencies(*modules, package=package).items()
+    ):
+        digest.update(
+            f"{name}\n{_describe_meaning(_read_text(file))}\n".encode()
+        )
         folders.add(file.parent)
     for folder in sorted(folders):
         for file in sorted(folder.iterdir()):
@@ -62,10 +66,10 @@ def fingerprint(*modules: str, package: pathlib.Path = _PACKAGE) -> str:
     return digest.hexdigest()
 
 
-def dependencies(
+def find_dependencies(
     *modules: str, package: pathlib.Path = _PACKAGE
 ) -> dict[str, pathlib.Path]:
-    """Follows the imports of some modules inside the package.
+    """Follow the imports of some modules inside the package.
 
     Args:
         *modules: Full names of the modules.
@@ -84,23 +88,23 @@ def dependencies(
         name = pending.pop()
         if name in found:
             continue
-        file = _file(name, package)
+        file = _find_file(name, package)
         if file is None:
             raise ValueError(f"There is no module {name}")
         found[name] = file
-        # Importing a module also runs the packages that contain it.
+        # Add the package too: importing a module also runs it.
         if "." in name:
             pending.append(name.rpartition(".")[0])
-        for imported in _imports(_text(file)):
+        for imported in _list_imports(_read_text(file)):
             if imported in _DYNAMIC:
                 raise ValueError(f"{name} has imports that cannot be followed")
-            if _file(imported, package):
+            if _find_file(imported, package):
                 pending.append(imported)
     return found
 
 
-def _file(name: str, package: pathlib.Path) -> pathlib.Path | None:
-    """Locates the file of a module.
+def _find_file(name: str, package: pathlib.Path) -> pathlib.Path | None:
+    """Locate the file of a module.
 
     Args:
         name: Full name.
@@ -119,8 +123,8 @@ def _file(name: str, package: pathlib.Path) -> pathlib.Path | None:
     return None
 
 
-def _text(file: pathlib.Path) -> str:
-    """Reads a module.
+def _read_text(file: pathlib.Path) -> str:
+    """Read a module.
 
     Args:
         file: File of the module.
@@ -131,10 +135,11 @@ def _text(file: pathlib.Path) -> str:
     return file.read_text(encoding="utf-8")
 
 
-# Most stages share the same modules, and parsing is what takes long.
+# Remember the answers: most stages share the same modules, and parsing is what
+# takes long.
 @functools.cache
-def _imports(code: str) -> tuple[str, ...]:
-    """Lists what a module imports, also inside its functions.
+def _list_imports(code: str) -> tuple[str, ...]:
+    """List what a module imports, also inside its functions.
 
     Args:
         code: Code of the module.
@@ -159,8 +164,8 @@ def _imports(code: str) -> tuple[str, ...]:
 
 
 @functools.cache
-def _meaning(code: str) -> str:
-    """Describes a module without what cannot change a result.
+def _describe_meaning(code: str) -> str:
+    """Describe a module without what cannot change a result.
 
     Args:
         code: Code of the module.

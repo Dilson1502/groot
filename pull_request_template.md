@@ -20,6 +20,8 @@ The rules are explained in CLAUDE.md, and past choices in docs/DECISIONS.md.
 - [ ] Everything is in English, except the names that the sources use
       and the Spanish texts of the page and of the research article.
 - [ ] Every function has types and documentation, private ones too.
+- [ ] Docstrings, comments and functions start with a verb in the imperative.
+- [ ] Values with a meaning are constants with a name.
 - [ ] Each layer keeps its one job, and imports only go down the layers.
 - [ ] New behavior has tests that would fail if the code were wrong.
 - [ ] The documents and skills that the change affects are up to date.

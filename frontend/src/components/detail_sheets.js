@@ -1,18 +1,19 @@
 /**
- * @fileoverview Details of each figure of the result. They open in a panel, so
- * that the page only shows the essential.
+ * @fileoverview Show the details of each figure of the result. They open in a
+ * panel, so that the page only shows the essential.
  */
 
-import {titleCase} from '../i18n/format.js';
+import {convertToTitleCase} from '../i18n/format.js';
 import {messages} from '../i18n/index.js';
 import {
+  computePercentage,
   countOwnYears,
-  periodLabels,
+  formatPeriods,
   PERIODS,
-  yearlyRainfall,
+  sumYearlyRainfall,
 } from '../services/summaries.js';
-import {h, table} from './dom.js';
-import {shareBar} from './marks.js';
+import {h, createTable} from './dom.js';
+import {drawShareBar} from './marks.js';
 
 /**
  * @import {
@@ -24,36 +25,36 @@ import {shareBar} from './marks.js';
 const UPRA_URL = 'https://sipra.upra.gov.co/nacional';
 
 /**
- * Creates a paragraph.
+ * Create a paragraph.
  * @param {string} text Text.
  * @param {string|null} [style] Class.
  * @return {HTMLElement} The paragraph.
  */
-function paragraph(text, style = null) {
+function createParagraph(text, style = null) {
   return h('p', {class: style}, text);
 }
 
 /**
- * Creates a table that can be scrolled sideways.
+ * Create a table that can be scrolled sideways.
  * @param {string[]} headers Titles of the columns.
  * @param {string[][]} rows Cells.
  * @param {string} [style] Extra class.
  * @return {HTMLElement} The table.
  */
-function scrollingTable(headers, rows, style = '') {
+function createScrollingTable(headers, rows, style = '') {
   const box = {class: `table-scroll ${style}`, tabindex: '0'};
-  return h('div', box, table(headers, rows));
+  return h('div', box, createTable(headers, rows));
 }
 
 /**
- * Explains the class of a zone, with its figures by period.
+ * Explain the class of a zone, with its figures by period.
  * @param {ClassifiedAssessment} assessment Answer of the API.
  * @param {Metadata} metadata Validation results and years.
  * @return {Node[]} The explanation.
  */
-function classifiedLevel({zone, crop}, metadata) {
+function explainClassifiedLevel({zone, crop}, metadata) {
   const {LEVEL} = messages;
-  const labels = periodLabels(metadata);
+  const labels = formatPeriods(metadata);
   const rows = PERIODS.flatMap((period) => {
     const values = zone[period];
     return values ? [LEVEL.periodRow(labels[period], values)] : [];
@@ -61,42 +62,47 @@ function classifiedLevel({zone, crop}, metadata) {
   const [before, after] = PERIODS.map((period) => zone[period]?.yield_class);
   const year = metadata.last_year_old_series + 1;
   return [
-    paragraph(LEVEL.usualRange(metadata.neighbors, crop, zone.all)),
-    scrollingTable(LEVEL.periodHeaders, rows),
+    createParagraph(LEVEL.usualRange(metadata.neighbors, crop, zone.all)),
+    createScrollingTable(LEVEL.periodHeaders, rows),
     ...(before && after && before !== after
-      ? [paragraph(LEVEL.classChanged(before, after, labels, year), 'soft')]
+      ? [
+          createParagraph(
+            LEVEL.classChanged(before, after, labels, year),
+            'soft',
+          ),
+        ]
       : []),
-    paragraph(LEVEL.moderate, 'soft'),
+    createParagraph(LEVEL.moderate, 'soft'),
   ];
 }
 
 /**
- * Explains the level of the zone, or why there is none.
+ * Explain the level of the zone, or why there is none.
  * @param {Assessment} assessment Answer of the API.
  * @param {Metadata} metadata Validation results and years.
  * @return {SheetContent} The details.
  */
-export function levelSheet(assessment, metadata) {
+export function createLevelSheet(assessment, metadata) {
   const {LEVEL} = messages;
   const {status, crop, nearest_with_crop: nearest} = assessment;
   let content;
   if (status === 'classified') {
-    content = classifiedLevel(assessment, metadata);
+    content = explainClassifiedLevel(assessment, metadata);
   } else if (status === 'too_far') {
     const {max_distance_km: limit} = metadata;
-    content = [paragraph(LEVEL.tooFarDetail(crop, nearest, limit))];
+    content = [createParagraph(LEVEL.tooFarDetail(crop, nearest, limit))];
   } else {
-    content = [paragraph(LEVEL.notSupportedDetail(crop))];
+    content = [createParagraph(LEVEL.notSupportedDetail(crop))];
   }
   return {title: LEVEL.title, content};
 }
 
 /**
- * Tells how often the forecast of each year was right in past years.
+ * Tell how often the forecast of each year was right in past years.
  * @param {ForecastValidation} validation Test of the forecast.
  * @return {SheetContent} The details.
  */
-export function reliabilitySheet(validation) {
+export function createReliabilitySheet(validation) {
   const {RELIABILITY} = messages;
   const years = validation.years.map((test) =>
     h(
@@ -104,30 +110,30 @@ export function reliabilitySheet(validation) {
       {class: 'reliability'},
       h('h3', {}, String(test.year)),
       h('span', {}, RELIABILITY.all(test.tested_years)),
-      shareBar(test.coverage_pct),
+      drawShareBar(test.coverage_pct),
       h('strong', {}, messages.formatPercent(test.coverage_pct)),
       h('span', {}, RELIABILITY.worst(test.worst_year)),
-      shareBar(test.worst_coverage_pct, 'track-soft'),
+      drawShareBar(test.worst_coverage_pct, 'track-soft'),
       h('strong', {}, messages.formatPercent(test.worst_coverage_pct)),
     ),
   );
   return {
     title: RELIABILITY.title,
     content: [
-      paragraph(RELIABILITY.intro, 'soft'),
+      createParagraph(RELIABILITY.intro, 'soft'),
       ...years,
       h('p', {}, h('strong', {}, RELIABILITY.center(validation))),
-      paragraph(RELIABILITY.yearsAhead, 'soft'),
+      createParagraph(RELIABILITY.yearsAhead, 'soft'),
     ],
   };
 }
 
 /**
- * Shows the official suitability of the municipality.
+ * Show the official suitability of the municipality.
  * @param {Assessment} assessment Answer of the API.
  * @return {SheetContent} The details.
  */
-export function suitabilitySheet({crop_record: record}) {
+export function createSuitabilitySheet({crop_record: record}) {
   const {SUITABILITY, SUITABILITY_SHEET} = messages;
   const shares = record?.suitability_pct;
   const classes = /** @type {SuitabilityClass[]} */ (Object.keys(SUITABILITY));
@@ -138,7 +144,7 @@ export function suitabilitySheet({crop_record: record}) {
           'li',
           {},
           h('span', {}, SUITABILITY[key]),
-          shareBar(shares[key]),
+          drawShareBar(shares[key]),
           h('strong', {}, messages.formatPercent(shares[key])),
         ),
       )
@@ -147,7 +153,7 @@ export function suitabilitySheet({crop_record: record}) {
     title: SUITABILITY_SHEET.title,
     content: [
       ...(shares ? [h('ul', {class: 'shares'}, items)] : []),
-      paragraph(
+      createParagraph(
         shares ? SUITABILITY_SHEET.intro : SUITABILITY_SHEET.missing,
         'soft',
       ),
@@ -157,15 +163,15 @@ export function suitabilitySheet({crop_record: record}) {
 }
 
 /**
- * Shows the mean rainfall of each month.
+ * Show the mean rainfall of each month.
  * @param {number[]} rainfall Twelve values in millimeters.
  * @return {SheetContent} The details.
  */
-export function rainfallSheet(rainfall) {
+export function createRainfallSheet(rainfall) {
   const {RAINFALL} = messages;
   const highest = Math.max(...rainfall, 1);
   const months = rainfall.map((value, i) => {
-    const height = `height:${(value / highest) * 100}%`;
+    const height = `height:${computePercentage(value, highest)}%`;
     return h(
       'li',
       {},
@@ -184,59 +190,59 @@ export function rainfallSheet(rainfall) {
       h(
         'p',
         {class: 'big'},
-        RAINFALL.amount(yearlyRainfall(rainfall)),
+        RAINFALL.amount(sumYearlyRainfall(rainfall)),
         ' ',
         h('small', {}, RAINFALL.yearly),
       ),
       h('ol', {class: 'months'}, months),
-      paragraph(RAINFALL.source, 'soft'),
+      createParagraph(RAINFALL.source, 'soft'),
     ],
   };
 }
 
 /**
- * Compares the elevation in use with the neighbors and tells the trend of the
+ * Compare the elevation in use with the neighbors and tell the trend of the
  * temperature.
  * @param {Assessment} assessment Answer of the API.
  * @param {Site} site Place in use.
  * @param {Metadata} metadata Years covered by the climate.
  * @return {SheetContent} The details.
  */
-export function elevationSheet(assessment, site, metadata) {
+export function createElevationSheet(assessment, site, metadata) {
   const {ELEVATION} = messages;
   const {neighbor_elevation: range, warming} = assessment;
   const {elevation, isPlot} = site;
   const content = [];
   if (elevation !== null) {
     content.push(
-      paragraph(ELEVATION.meters(elevation), 'big'),
-      paragraph(isPlot ? ELEVATION.ofPlot : ELEVATION.ofSeat, 'soft'),
+      createParagraph(ELEVATION.meters(elevation), 'big'),
+      createParagraph(isPlot ? ELEVATION.ofPlot : ELEVATION.ofSeat, 'soft'),
     );
   } else {
-    content.push(paragraph(isPlot ? ELEVATION.noPlot : ELEVATION.noSeat));
+    content.push(createParagraph(isPlot ? ELEVATION.noPlot : ELEVATION.noSeat));
   }
   if (range) {
-    content.push(paragraph(ELEVATION.neighbors(range)));
+    content.push(createParagraph(ELEVATION.neighbors(range)));
     if (isPlot && elevation !== null) {
-      content.push(paragraph(ELEVATION.comparison(elevation, range)));
+      content.push(createParagraph(ELEVATION.comparison(elevation, range)));
     }
   }
   if (warming) {
     content.push(
-      paragraph(ELEVATION.warming(warming, metadata)),
-      paragraph(ELEVATION.notAProjection, 'soft'),
+      createParagraph(ELEVATION.warming(warming, metadata)),
+      createParagraph(ELEVATION.notAProjection, 'soft'),
     );
   }
   return {title: ELEVATION.title, content};
 }
 
 /**
- * Explains the quality of the history.
+ * Explain the quality of the history.
  * @param {Assessment} assessment Answer of the API.
  * @param {Metadata} metadata Years covered by the data.
  * @return {SheetContent} The details.
  */
-export function dataSheet({crop_record: record}, metadata) {
+export function createDataSheet({crop_record: record}, metadata) {
   const {DATA} = messages;
   const history = record?.history ?? [];
   const own = countOwnYears(history);
@@ -249,20 +255,23 @@ export function dataSheet({crop_record: record}, metadata) {
         `${own}/${history.length} `,
         h('small', {}, DATA.ownYears),
       ),
-      ...(record ? [paragraph(DATA.quality(record.quality))] : []),
-      paragraph(DATA.flags, 'soft'),
-      paragraph(DATA.seriesBreak(metadata.last_year_old_series + 1), 'soft'),
+      ...(record ? [createParagraph(DATA.quality(record.quality))] : []),
+      createParagraph(DATA.flags, 'soft'),
+      createParagraph(
+        DATA.seriesBreak(metadata.last_year_old_series + 1),
+        'soft',
+      ),
     ],
   };
 }
 
 /**
- * Lists the yields and the limits of the compared municipalities by year, from
+ * List the yields and the limits of the compared municipalities by year, from
  * the last one to the first.
  * @param {Assessment[]} assessments Answers of the API.
  * @return {SheetContent} The table.
  */
-export function comparisonSheet(assessments) {
+export function createComparisonSheet(assessments) {
   const {NO_DATA, TABLE} = messages;
   const columns = assessments.map(({crop_record: record, forecast}) => {
     /** @type {Map<number, string>} */
@@ -282,20 +291,22 @@ export function comparisonSheet(assessments) {
       String(year),
       ...columns.map((cells) => cells.get(year) ?? NO_DATA),
     ]);
-  const names = assessments.map((a) => titleCase(a.municipality.name));
+  const names = assessments.map((a) => convertToTitleCase(a.municipality.name));
   return {
     title: TABLE.title,
-    content: [scrollingTable([TABLE.headers[0], ...names], rows, 'ranges')],
+    content: [
+      createScrollingTable([TABLE.headers[0], ...names], rows, 'ranges'),
+    ],
   };
 }
 
 /**
- * Tells how often the forecast knew which municipality would yield more.
+ * Tell how often the forecast knew which municipality would yield more.
  * @param {ComparisonTest} test Test of the comparison.
  * @param {number} testedYears Past years of the test.
  * @return {SheetContent} The details.
  */
-export function oddsSheet(test, testedYears) {
+export function createOddsSheet(test, testedYears) {
   const {ODDS} = messages;
   const rows = test.odds.map((group, i) => [
     ODDS.gap(group.min_gap_pct, test.odds[i + 1]?.min_gap_pct ?? null),
@@ -305,22 +316,24 @@ export function oddsSheet(test, testedYears) {
   return {
     title: ODDS.title,
     content: [
-      paragraph(ODDS.intro(testedYears)),
-      scrollingTable(ODDS.headers, rows),
-      paragraph(ODDS.simpleRule(test)),
-      ...(test.favorite_supported ? [] : [paragraph(ODDS.notSupported)]),
-      ...(test.floor_supported ? [paragraph(ODDS.floor, 'soft')] : []),
-      ...(test.ceiling_supported ? [paragraph(ODDS.ceiling, 'soft')] : []),
+      createParagraph(ODDS.intro(testedYears)),
+      createScrollingTable(ODDS.headers, rows),
+      createParagraph(ODDS.simpleRule(test)),
+      ...(test.favorite_supported ? [] : [createParagraph(ODDS.notSupported)]),
+      ...(test.floor_supported ? [createParagraph(ODDS.floor, 'soft')] : []),
+      ...(test.ceiling_supported
+        ? [createParagraph(ODDS.ceiling, 'soft')]
+        : []),
     ],
   };
 }
 
 /**
- * Lists the forecast and the history, from the last year to the first.
+ * List the forecast and the history, from the last year to the first.
  * @param {Assessment} assessment Answer of the API.
  * @return {SheetContent} The table.
  */
-export function tableSheet({crop_record: record, forecast}) {
+export function createTableSheet({crop_record: record, forecast}) {
   const {TABLE} = messages;
   const rows = [
     ...forecast.map((year) => [
@@ -341,6 +354,6 @@ export function tableSheet({crop_record: record, forecast}) {
   rows.sort(([a], [b]) => Number(b) - Number(a));
   return {
     title: TABLE.title,
-    content: [scrollingTable(TABLE.headers, rows, 'yearly')],
+    content: [createScrollingTable(TABLE.headers, rows, 'yearly')],
   };
 }

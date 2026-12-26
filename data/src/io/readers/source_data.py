@@ -1,4 +1,4 @@
-"""Reads every raw source at once. Optional sources may be missing."""
+"""Read every raw source at once. Optional sources may be missing."""
 
 from collections.abc import Callable
 import logging
@@ -15,8 +15,8 @@ from src.io.schemas import sources
 _LOG = logging.getLogger(__name__)
 
 
-def _optional[T](name: str, read: Callable[[], T]) -> T | None:
-    """Reads an optional source.
+def _read_optional[T](name: str, read: Callable[[], T]) -> T | None:
+    """Read an optional source.
 
     Args:
         name: Name for the log.
@@ -33,7 +33,7 @@ def _optional[T](name: str, read: Callable[[], T]) -> T | None:
 
 
 def read(raw: pathlib.Path) -> sources.SourceData:
-    """Reads the raw folder, with climate up to the last complete yield year.
+    """Read the raw folder, with climate up to the last complete yield year.
 
     Args:
         raw: Raw data folder.
@@ -41,7 +41,7 @@ def read(raw: pathlib.Path) -> sources.SourceData:
     Returns:
         Every source, already parsed.
     """
-    last_year = eva.last_complete_year(raw)
+    last_year = eva.find_last_complete_year(raw)
     municipalities = municipalities_reader.read(raw)
     return sources.SourceData(
         records=eva.read(raw),
@@ -55,16 +55,16 @@ def read(raw: pathlib.Path) -> sources.SourceData:
         federation_monthly_t=markets.read_monthly_production_t(raw),
         domestic_price=markets.read_domestic_price(raw),
         plantation_technology=markets.read_plantation_technology(raw),
-        chirps=_optional(
+        chirps=_read_optional(
             "CHIRPS",
             lambda: climate.read_chirps(raw, municipalities, last_year),
         ),
-        soils=_optional("soils", lambda: territory.read_soils(raw)),
-        credit=_optional(
+        soils=_read_optional("soils", lambda: territory.read_soils(raw)),
+        credit=_read_optional(
             "credit",
             lambda: {c: territory.read_credit(raw, c) for c in settings.CROPS},
         ),
-        world_prices=_optional(
+        world_prices=_read_optional(
             "world prices", lambda: markets.read_world_prices(raw)
         ),
     )

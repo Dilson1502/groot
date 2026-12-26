@@ -1,4 +1,4 @@
-"""Data structures shared by the modeling steps."""
+"""Define the data structures shared by the modeling steps."""
 
 from collections.abc import Mapping
 import dataclasses
@@ -10,7 +10,7 @@ from src.io.schemas import climate
 
 @dataclasses.dataclass(frozen=True)
 class ModelingTable:
-    """Rows of one crop and column names grouped by feature block.
+    """Hold the rows of one crop and its columns grouped by feature block.
 
     Attributes:
         crop: Crop identifier.
@@ -26,8 +26,8 @@ class ModelingTable:
     blocks: dict[str, tuple[str, ...]]
     yearly_climate: pd.DataFrame
 
-    def columns(self, *names: str) -> tuple[str, ...]:
-        """Joins the columns of several blocks.
+    def join_columns(self, *names: str) -> tuple[str, ...]:
+        """Join the columns of several blocks.
 
         Args:
             *names: Names of the blocks.
@@ -37,8 +37,8 @@ class ModelingTable:
         """
         return tuple(dict.fromkeys(c for n in names for c in self.blocks[n]))
 
-    def with_rows(self, rows: pd.DataFrame) -> "ModelingTable":
-        """Copies the table with other rows.
+    def replace_rows(self, rows: pd.DataFrame) -> "ModelingTable":
+        """Copy the table with other rows.
 
         Args:
             rows: Rows of the copy.
@@ -51,7 +51,7 @@ class ModelingTable:
 
 @dataclasses.dataclass(frozen=True)
 class ExperimentContext:
-    """Prepared data received by every experiment.
+    """Hold the prepared data that every experiment receives.
 
     Attributes:
         valid: Cleaned yield records.
@@ -74,13 +74,13 @@ class ExperimentContext:
 
     @property
     def last_year(self) -> int:
-        """Last year with yield data."""
+        """Give the last year with yield data."""
         return int(self.valid["year"].max())
 
 
 @dataclasses.dataclass(frozen=True)
 class PreparedData:
-    """Everything that the later stages need.
+    """Hold everything that the later stages need.
 
     Attributes:
         context: Data for the experiments.
@@ -97,7 +97,7 @@ class PreparedData:
 
 @dataclasses.dataclass(frozen=True)
 class Contribution:
-    """Change in R² when a feature block is added.
+    """Measure the change in R² when a feature block is added.
 
     Attributes:
         r2_without: R² without the block.

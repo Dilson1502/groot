@@ -1,6 +1,6 @@
 /**
- * @fileoverview Municipalities to compare, stored in the browser: one list per
- * crop, because the yields of different crops cannot be compared. No DOM
+ * @fileoverview Store the municipalities to compare in the browser: one list
+ * per crop, because the yields of different crops cannot be compared. No DOM
  * access.
  */
 
@@ -8,7 +8,7 @@ import {CROPS} from './summaries.js';
 
 /** @import {ComparedMunicipality, Crop} from '../types.js' */
 
-/** Highest number of municipalities of a crop. */
+/** Accept at most this number of municipalities of a crop. */
 export const LIMIT = 4;
 
 const STORAGE_KEY = 'compared-municipalities';
@@ -17,7 +17,7 @@ const SLOTS = Array.from({length: LIMIT}, (_, i) => i);
 /** @typedef {'added'|'duplicate'|'full'} AddOutcome */
 
 /**
- * Outcomes of adding a municipality.
+ * List the outcomes of adding a municipality.
  * @type {{ADDED: AddOutcome, DUPLICATE: AddOutcome, FULL: AddOutcome}}
  */
 export const AddResult = {
@@ -26,10 +26,10 @@ export const AddResult = {
   FULL: 'full',
 };
 
-/** Stores the compared municipalities of each crop. */
+/** Store the compared municipalities of each crop. */
 export class ComparisonList {
   /**
-   * Loads the lists of earlier visits.
+   * Load the lists of earlier visits.
    * @param {Pick<Storage, 'getItem'|'setItem'>|null} storage Browser storage,
    *     or null when it is not available.
    * @param {(crop: Crop, code: string) => boolean} isValid Tells whether a
@@ -42,16 +42,16 @@ export class ComparisonList {
   }
 
   /**
-   * Copies the list of a crop.
+   * Copy the list of a crop.
    * @param {Crop} crop Crop.
    * @return {ComparedMunicipality[]} Its municipalities, in order of arrival.
    */
-  of(crop) {
+  get(crop) {
     return [...this.lists_[crop]];
   }
 
   /**
-   * Tells whether a municipality is in the list of a crop.
+   * Tell whether a municipality is in the list of a crop.
    * @param {Crop} crop Crop.
    * @param {string} code Code of the municipality.
    * @return {boolean} Whether it is.
@@ -61,7 +61,7 @@ export class ComparisonList {
   }
 
   /**
-   * Adds a municipality, with a color that no other one has.
+   * Add a municipality, with a color that no other one has.
    * @param {Crop} crop Crop.
    * @param {string} code Code of the municipality.
    * @return {AddOutcome} Whether it was added and, if not, why.
@@ -77,7 +77,7 @@ export class ComparisonList {
   }
 
   /**
-   * Removes a municipality. The others keep their colors.
+   * Remove a municipality. The others keep their colors.
    * @param {Crop} crop Crop.
    * @param {string} code Code of the municipality.
    * @return {void}
@@ -88,7 +88,7 @@ export class ComparisonList {
   }
 
   /**
-   * Reads the stored lists and leaves out what is damaged or out of date.
+   * Read the stored lists and leave out what is damaged or out of date.
    * @return {Record<Crop, ComparedMunicipality[]>} The lists.
    * @private
    */
@@ -98,7 +98,7 @@ export class ComparisonList {
     try {
       stored = JSON.parse(this.storage_?.getItem(STORAGE_KEY) ?? 'null');
     } catch {
-      // Damaged data must not prevent the page from loading.
+      // Ignore damaged data, which must not prevent the page from loading.
     }
     /** @type {Record<Crop, ComparedMunicipality[]>} */
     const lists = {coffee: [], cocoa: []};
@@ -117,7 +117,7 @@ export class ComparisonList {
   }
 
   /**
-   * Stores the lists.
+   * Store the lists.
    * @return {void}
    * @private
    */
@@ -125,7 +125,8 @@ export class ComparisonList {
     try {
       this.storage_?.setItem(STORAGE_KEY, JSON.stringify(this.lists_));
     } catch {
-      // Without space or in private mode, they last as long as the page.
+      // Keep them only while the page is open, without space or in private
+      // mode.
     }
   }
 }

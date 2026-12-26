@@ -1,1 +1,1 @@
-"""One experiment per question."""
+"""Define one experiment per question."""

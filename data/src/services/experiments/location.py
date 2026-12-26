@@ -1,4 +1,4 @@
-"""Question 3: does location help to choose where to sow?"""
+"""Answer question 3: does location help to choose where to sow?"""
 
 from collections.abc import Iterator
 import dataclasses
@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from src.config import units
 from src.io.schemas import modeling
 from src.modeling import parallel
 from src.modeling import training
@@ -19,24 +20,25 @@ from src.modeling.models import neighbors
 from src.transforms.features import modeling_table as blocks
 from src.transforms.location import relative_yield
 
-# "old -> new" is the decisive test: it decides with what was known and checks
-# what happened later.
+# Test "old -> new" too, which is decisive: it decides with what was known and
+# checks what happened later.
 _COMBINATIONS = (
     (relative_yield.ALL, relative_yield.ALL),
     (relative_yield.OLD, relative_yield.OLD),
     (relative_yield.NEW, relative_yield.NEW),
     (relative_yield.OLD, relative_yield.NEW),
 )
+_MUNICIPALITY_PARTS = 10
 _NATIONAL_MEAN = "baseline: national mean"
 HELD_OUT_MUNICIPALITY = "held-out municipality"
 HELD_OUT_DEPARTMENT = "held-out department"
 KNOWN_MUNICIPALITY = "known municipality"
-NEAREST = "neighbors (10 nearest)"
+NEAREST = f"neighbors ({neighbors.NEIGHBORS} nearest)"
 _ITSELF = "the municipality itself, earlier"
 
 
-def _models(site_columns: tuple[str, ...]) -> list[model_base.ModelSpec]:
-    """Lists the models that know where a municipality is.
+def _list_models(site_columns: tuple[str, ...]) -> list[model_base.ModelSpec]:
+    """List the models that know where a municipality is.
 
     Args:
         site_columns: Names of the optional attributes of the site.
@@ -60,7 +62,7 @@ def _models(site_columns: tuple[str, ...]) -> list[model_base.ModelSpec]:
 
 @dataclasses.dataclass(frozen=True)
 class _Combination:
-    """What is needed to evaluate a training and a test period.
+    """Hold what is needed to evaluate a training and a test period.
 
     Attributes:
         keys: Columns that identify the combination.
@@ -87,7 +89,7 @@ def _fit_and_predict(
     y: np.ndarray,
     split: schemes.Split,
 ) -> np.ndarray:
-    """Predicts some municipalities with a model that did not train with them.
+    """Predict some municipalities with a model that did not train with them.
 
     Args:
         spec: Model.
@@ -106,7 +108,7 @@ def _fit_and_predict(
 
 
 class LocationValidation:
-    """Predicts the long-term relative yield in unseen places."""
+    """Predict the long-term relative yield in unseen places."""
 
     name = "location"
     tables = ("location_validation",)
@@ -114,7 +116,7 @@ class LocationValidation:
     def run(
         self, context: modeling.ExperimentContext
     ) -> dict[str, pd.DataFrame]:
-        """Evaluates each combination of training and test periods.
+        """Evaluate each combination of training and test periods.
 
         Args:
             context: Prepared data.
@@ -122,15 +124,15 @@ class LocationValidation:
         Returns:
             Result tables, by name.
         """
-        relative = relative_yield.relative_yield(context.valid)
+        relative = relative_yield.compute_relative_yield(context.valid)
         combinations = []
         for crop in context.tables:
-            sites, columns = self._sites(context, crop)
+            sites, columns = self._gather_sites(context, crop)
             for trained_on, evaluated_on in _COMBINATIONS:
-                known = relative_yield.municipal_mean(
+                known = relative_yield.average_by_municipality(
                     relative, crop, trained_on
                 )
-                actual = relative_yield.municipal_mean(
+                actual = relative_yield.average_by_municipality(
                     relative, crop, evaluated_on
                 )
                 keys = {
@@ -142,7 +144,7 @@ class LocationValidation:
                     self._combine(keys, known, actual, sites, columns)
                 )
         parts = iter(
-            parallel.starmap(
+            parallel.run_calls(
                 _fit_and_predict,
                 (
                     (spec, c.x, c.known, split)
@@ -157,10 +159,10 @@ class LocationValidation:
         return {"location_validation": pd.DataFrame(rows)}
 
     @staticmethod
-    def _sites(
+    def _gather_sites(
         context: modeling.ExperimentContext, crop: str
     ) -> tuple[pd.DataFrame, tuple[str, ...]]:
-        """Gathers the fixed attributes of each municipality.
+        """Gather the fixed attributes of each municipality.
 
         Args:
             context: Prepared data.
@@ -189,7 +191,7 @@ class LocationValidation:
         sites: pd.DataFrame,
         columns: tuple[str, ...],
     ) -> _Combination:
-        """Gathers what is needed to evaluate a combination.
+        """Gather what is needed to evaluate a combination.
 
         Args:
             keys: Columns that identify the combination.
@@ -208,13 +210,21 @@ class LocationValidation:
             sites.reindex(codes).reset_index(drop=True),
             known.reindex(codes).to_numpy(),
             actual.reindex(codes).to_numpy(),
-            rows["code"].str[:2].to_numpy(),
-            _models(columns),
+            rows["code"].str[: units.DEPARTMENT_DIGITS].to_numpy(),
+            _list_models(columns),
             {
-                name: list(scheme.splits(rows))
+                name: list(scheme.generate_splits(rows))
                 for name, scheme in (
-                    (HELD_OUT_MUNICIPALITY, schemes.NewGroups(5, parts=10)),
-                    (HELD_OUT_DEPARTMENT, schemes.NewGroups(2, parts=None)),
+                    (
+                        HELD_OUT_MUNICIPALITY,
+                        schemes.NewGroups(
+                            units.MUNICIPALITY_DIGITS, parts=_MUNICIPALITY_PARTS
+                        ),
+                    ),
+                    (
+                        HELD_OUT_DEPARTMENT,
+                        schemes.NewGroups(units.DEPARTMENT_DIGITS, parts=None),
+                    ),
                 )
             },
         )
@@ -223,7 +233,7 @@ class LocationValidation:
     def _evaluate(
         combination: _Combination, parts: Iterator[np.ndarray]
     ) -> list[dict[str, Any]]:
-        """Measures every model with both ways of leaving places out.
+        """Measure every model with both ways of leaving places out.
 
         Args:
             combination: Combination to evaluate.
@@ -246,7 +256,7 @@ class LocationValidation:
                     **keys,
                     "scheme": name,
                     "model": spec.name,
-                    **metrics.ranking_summary(
+                    **metrics.summarize_ranking(
                         y_actual[observed],
                         predicted[observed],
                         department[observed],
@@ -254,13 +264,13 @@ class LocationValidation:
                     ),
                 })
         if keys["trained_on"] != keys["evaluated_on"]:
-            # Upper reference: how much the municipality's own past says.
+            # Add an upper reference: how much the municipality's own past says.
             both = np.isfinite(y_known) & observed
             output.append({
                 **keys,
                 "scheme": KNOWN_MUNICIPALITY,
                 "model": _ITSELF,
-                **metrics.ranking_summary(
+                **metrics.summarize_ranking(
                     y_actual[both], y_known[both], department[both]
                 ),
             })

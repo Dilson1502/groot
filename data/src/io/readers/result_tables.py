@@ -1,4 +1,4 @@
-"""Reads the delivered tables back."""
+"""Read the delivered tables back."""
 
 import pathlib
 
@@ -7,8 +7,8 @@ import pandas as pd
 from src.io.schemas import result_files
 
 
-def files(folder: pathlib.Path) -> tuple[pathlib.Path, ...]:
-    """Locates every delivered table.
+def list_files(folder: pathlib.Path) -> tuple[pathlib.Path, ...]:
+    """Locate every delivered table.
 
     Args:
         folder: Folder with the result tables.
@@ -20,7 +20,7 @@ def files(folder: pathlib.Path) -> tuple[pathlib.Path, ...]:
 
 
 def read_all(folder: pathlib.Path) -> dict[str, pd.DataFrame]:
-    """Reads every CSV table: the report and the app use the delivered figures.
+    """Read every CSV table: the report and the app use the delivered figures.
 
     Args:
         folder: Folder with the result tables.
@@ -38,7 +38,7 @@ def read_all(folder: pathlib.Path) -> dict[str, pd.DataFrame]:
 def read_predicted_rows(
     folder: pathlib.Path, scheme: str, model: str
 ) -> pd.DataFrame:
-    """Reads which rows a model predicted, without its predictions.
+    """Read which rows a model predicted, without its predictions.
 
     Args:
         folder: Folder with the result tables.

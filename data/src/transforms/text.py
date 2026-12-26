@@ -1,13 +1,13 @@
-"""Text normalization."""
+"""Normalize texts."""
 
 import functools
 import unicodedata
 
 
-# The sources repeat the same few names in many rows.
+# Remember the answers: the sources repeat a few names in many rows.
 @functools.cache
 def normalize_name(name: str) -> str:
-    """Simplifies a name to match it across sources.
+    """Simplify a name to match it across sources.
 
     Args:
         name: Name of a place.

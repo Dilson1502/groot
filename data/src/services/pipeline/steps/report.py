@@ -1,4 +1,4 @@
-"""Writes the report and the document of the research."""
+"""Write the report and the document of the research."""
 
 from src.config import settings
 from src.io.readers import result_tables
@@ -6,7 +6,7 @@ from src.services.publishing.report import writer
 
 
 def run(paths: settings.Paths) -> None:
-    """Writes both documents from the delivered tables.
+    """Write both documents from the delivered tables.
 
     Args:
         paths: Project folders.

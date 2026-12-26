@@ -1,4 +1,4 @@
-"""First section of the report: the answers to the questions."""
+"""Write the first section of the report: the answers to the questions."""
 
 import pandas as pd
 
@@ -12,7 +12,7 @@ from src.services.publishing.report import results as results_lib
 
 
 def render(results: results_lib.Results) -> str:
-    """Writes the answers and how to read the figures.
+    """Write the answers and how to read the figures.
 
     Args:
         results: Delivered results.
@@ -22,10 +22,10 @@ def render(results: results_lib.Results) -> str:
     """
     return "\n\n".join((
         "# Coffee and cocoa yields in Colombia: results",
-        "1. **How much does climate add?** " + climate_answer(results),
-        "2. **Which other data help?** " + other_data_answer(results),
+        "1. **How much does climate add?** " + answer_climate(results),
+        "2. **Which other data help?** " + answer_other_data(results),
         "3. **Does location help to choose where to sow?** "
-        + location_answer(results),
+        + answer_location(results),
         "4. **Can the next years be forecast?** " + forecast.answer(results),
         "R² measures how much of the yield differences is predicted: 1 is "
         "perfect and 0 is the same as always predicting the mean. 95% CI "
@@ -34,11 +34,11 @@ def render(results: results_lib.Results) -> str:
     ))
 
 
-def climate_answer(
+def answer_climate(
     results: results_lib.Results,
     language: languages.Language = languages.ENGLISH,
 ) -> str:
-    """Answers question 1.
+    """Answer question 1.
 
     Args:
         results: Delivered results.
@@ -48,7 +48,7 @@ def climate_answer(
         Markdown text.
     """
     rows = {
-        (crop, model): results.climate(crop, model)
+        (crop, model): results.find_climate(crop, model)
         for crop in settings.CROPS
         for model in results_lib.CLIMATE_MODELS
     }
@@ -64,10 +64,10 @@ def climate_answer(
         language.say(
             "{crop} {ridge} with ridge and {lightgbm} with LightGBM",
             crop=language.name(crop),
-            ridge=formatting.with_interval(
+            ridge=formatting.format_with_interval(
                 rows[crop, "ridge"], language=language
             ),
-            lightgbm=formatting.with_interval(
+            lightgbm=formatting.format_with_interval(
                 rows[crop, "LightGBM"], language=language
             ),
         )
@@ -81,11 +81,11 @@ def climate_answer(
     return f"{opening} {changes}"
 
 
-def other_data_answer(
+def answer_other_data(
     results: results_lib.Results,
     language: languages.Language = languages.ENGLISH,
 ) -> str:
-    """Answers question 2.
+    """Answer question 2.
 
     Args:
         results: Delivered results.
@@ -94,29 +94,29 @@ def other_data_answer(
     Returns:
         Markdown text.
     """
-    row = results.federation(other_data.RULE)
+    row = results.find_federation(other_data.RULE)
     correction = language.say(
         "In coffee, correcting the previous year's value with the national "
         "production published by the Federation changes R² from {without} to "
         "{with_block}: {change}. It corrects the level of the country in that "
         "year, it does not tell municipalities apart, and part of it may come "
         "from the EVA being adjusted to that figure.",
-        without=formatting.number(row["r2_without"], language=language),
-        with_block=formatting.number(row["r2_with"], language=language),
-        change=formatting.with_interval(row, language=language),
+        without=formatting.format_number(row["r2_without"], language=language),
+        with_block=formatting.format_number(row["r2_with"], language=language),
+        change=formatting.format_with_interval(row, language=language),
     )
     return " ".join((
-        helpful_blocks(results, language),
+        list_helpful_blocks(results, language),
         correction,
-        _federation_in_models(results, language),
+        _describe_federation_models(results, language),
     ))
 
 
-def _federation_in_models(
+def _describe_federation_models(
     results: results_lib.Results,
     language: languages.Language = languages.ENGLISH,
 ) -> str:
-    """Describes the models with history that also get national production.
+    """Describe the models with history that also get national production.
 
     Args:
         results: Delivered results.
@@ -126,11 +126,11 @@ def _federation_in_models(
         A sentence.
     """
     rows = {
-        "ridge": results.federation("ridge"),
-        "LightGBM": results.federation("lgbm"),
+        "ridge": results.find_federation("ridge"),
+        "LightGBM": results.find_federation("lgbm"),
     }
     parts = "; ".join(
-        f"{model} {formatting.with_interval(row, language=language)}"
+        f"{model} {formatting.format_with_interval(row, language=language)}"
         for model, row in rows.items()
     )
     proven = [model for model, row in rows.items() if row["ci_low"] > 0]
@@ -151,11 +151,11 @@ def _federation_in_models(
     )
 
 
-def helpful_blocks(
+def list_helpful_blocks(
     results: results_lib.Results,
     language: languages.Language = languages.ENGLISH,
 ) -> str:
-    """Lists the blocks whose interval is above zero with both models.
+    """List the blocks whose interval is above zero with both models.
 
     Args:
         results: Delivered results.
@@ -185,11 +185,11 @@ def helpful_blocks(
     )
 
 
-def location_answer(
+def answer_location(
     results: results_lib.Results,
     language: languages.Language = languages.ENGLISH,
 ) -> str:
-    """Answers question 3.
+    """Answer question 3.
 
     Args:
         results: Delivered results.
@@ -200,7 +200,7 @@ def location_answer(
     """
     phrases = []
     for crop in settings.CROPS:
-        row = results.neighbors(crop)
+        row = results.find_neighbors(crop)
         ranks = row["spearman_ci_low"] > 0
         if not ranks:
             verdict = language.say("the neighbors do not help to choose")
@@ -217,15 +217,19 @@ def location_answer(
                 "national mean and those marked as low, {low}.",
                 crop=language.name(crop),
                 verdict=verdict,
-                rank=formatting.rank_with_interval(row, language),
-                r2=formatting.number(row["r2"], language=language),
-                high=formatting.number(row["high_tercile"], language=language),
-                low=formatting.number(row["low_tercile"], language=language),
+                rank=formatting.format_rank(row, language),
+                r2=formatting.format_number(row["r2"], language=language),
+                high=formatting.format_number(
+                    row["high_tercile"], language=language
+                ),
+                low=formatting.format_number(
+                    row["low_tercile"], language=language
+                ),
             )
         )
         if not ranks:
-            tests = results.location_tests(crop)
-            phrases.append(_best_alternative(tests, language))
+            tests = results.find_location_tests(crop)
+            phrases.append(_describe_best_alternative(tests, language))
     test = language.say(
         "Test: decide with {old} from the ten neighboring municipalities and "
         "look at what happened in {new}.",
@@ -235,8 +239,10 @@ def location_answer(
     return " ".join((test, *phrases))
 
 
-def _best_alternative(tests: pd.DataFrame, language: languages.Language) -> str:
-    """Describes the best ranking among the models other than the neighbors.
+def _describe_best_alternative(
+    tests: pd.DataFrame, language: languages.Language
+) -> str:
+    """Describe the best ranking among the models other than the neighbors.
 
     Args:
         tests: Location tests of a crop.
@@ -253,7 +259,7 @@ def _best_alternative(tests: pd.DataFrame, language: languages.Language) -> str:
         "{high} against {low}. It is a weak signal, picked among several "
         "models, and is not enough to choose a site.",
         model=language.name(best["model"]),
-        rank=formatting.rank_with_interval(best, language),
-        high=formatting.number(best["high_tercile"], language=language),
-        low=formatting.number(best["low_tercile"], language=language),
+        rank=formatting.format_rank(best, language),
+        high=formatting.format_number(best["high_tercile"], language=language),
+        low=formatting.format_number(best["low_tercile"], language=language),
     )

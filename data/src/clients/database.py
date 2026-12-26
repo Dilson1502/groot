@@ -1,4 +1,4 @@
-"""Loads the processed data into Postgres."""
+"""Load the processed data into Postgres."""
 
 from collections.abc import Sequence
 import dataclasses
@@ -18,7 +18,7 @@ _CONNECT_TIMEOUT_S = 10
 
 
 class ServingDatabase:
-    """Database schema that the backend reads.
+    """Write the database schema that the backend reads.
 
     Its tables are defined by the migrations, in the `database` folder.
 
@@ -27,7 +27,7 @@ class ServingDatabase:
     """
 
     def __init__(self, url: str, schema: str = "serving") -> None:
-        """Prepares the access, without connecting yet.
+        """Prepare the access, without connecting yet.
 
         Args:
             url: Address of Postgres, with the credentials.
@@ -38,7 +38,7 @@ class ServingDatabase:
         self.name = f"database schema {schema}"
 
     def exists(self) -> bool:
-        """Tells whether a dataset has been published.
+        """Tell whether a dataset has been published.
 
         Returns:
             True when the publication has its row.
@@ -47,11 +47,13 @@ class ServingDatabase:
             psycopg.errors.UndefinedTable: If the migrations have not run.
         """
         with self._connect() as connection:
-            query = sql.SQL("SELECT FROM {}").format(self._table("publication"))
+            query = sql.SQL("SELECT FROM {}").format(
+                self._quote_table("publication")
+            )
             return connection.execute(query).fetchone() is not None
 
     def replace(self, dataset: serving.ServingDataset) -> None:
-        """Replaces the rows of every table in one transaction.
+        """Replace the rows of every table in one transaction.
 
         Readers see the old data or the new, never a mix.
 
@@ -62,13 +64,13 @@ class ServingDatabase:
             psycopg.errors.UndefinedTable: If the migrations have not run.
         """
         names = [table.name for table in dataclasses.fields(dataset)]
-        # Tables are locked in this order. Readers start with the publication,
-        # so locking it first makes them wait their turn.
+        # Lock the publication first: readers start with it, so they wait their
+        # turn. The tables are locked in this order.
         names.sort(key=lambda name: name != "publication")
         with self._connect() as connection:
             connection.execute(
                 sql.SQL("TRUNCATE {}").format(
-                    sql.SQL(", ").join(map(self._table, names))
+                    sql.SQL(", ").join(map(self._quote_table, names))
                 )
             )
             for table in dataclasses.fields(dataset):
@@ -77,15 +79,15 @@ class ServingDatabase:
                 _LOG.info("  %s: %d rows", table.name, len(rows))
 
     def _connect(self) -> psycopg.Connection:
-        """Opens a connection.
+        """Open a connection.
 
         Returns:
             The connection.
         """
         return psycopg.connect(self._url, connect_timeout=_CONNECT_TIMEOUT_S)
 
-    def _table(self, name: str) -> sql.Composed:
-        """Quotes the full name of a table.
+    def _quote_table(self, name: str) -> sql.Composed:
+        """Quote the full name of a table.
 
         Args:
             name: Name of the table.
@@ -101,7 +103,7 @@ class ServingDatabase:
         name: str,
         rows: "Sequence[DataclassInstance]",
     ) -> None:
-        """Loads the rows of a table.
+        """Load the rows of a table.
 
         Args:
             connection: Open connection.
@@ -112,7 +114,8 @@ class ServingDatabase:
             return
         columns = [f.name for f in dataclasses.fields(rows[0])]
         statement = sql.SQL("COPY {} ({}) FROM STDIN").format(
-            self._table(name), sql.SQL(", ").join(map(sql.Identifier, columns))
+            self._quote_table(name),
+            sql.SQL(", ").join(map(sql.Identifier, columns)),
         )
         with connection.cursor() as cursor, cursor.copy(statement) as copy:
             for row in rows:

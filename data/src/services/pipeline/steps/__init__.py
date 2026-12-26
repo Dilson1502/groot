@@ -1,1 +1,1 @@
-"""Work of each stage, one module per kind, so that each depends on its own."""
+"""Do the work of each stage. Each kind has a module, to depend on its own."""

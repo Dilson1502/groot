@@ -1,4 +1,4 @@
-"""Geographic sources: elevation and country outline."""
+"""Describe the geographic sources: elevation and country outline."""
 
 from collections.abc import Iterable
 import pathlib
@@ -13,7 +13,7 @@ _OUTLINE = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json"
 
 
 class Elevation:
-    """SRTM elevation: 100 points per request and one request per second."""
+    """Provide the SRTM elevation, with one request per second."""
 
     name = "SRTM elevation"
     essential = True
@@ -22,15 +22,15 @@ class Elevation:
     _BATCH = 100
 
     def __init__(self, raw: pathlib.Path) -> None:
-        """Creates the source.
+        """Create the source.
 
         Args:
             raw: Raw data folder, already with the municipalities.
         """
         self._raw = raw
 
-    def tasks(self) -> Iterable[downloads.DownloadTask]:
-        """Lists one file per group of municipalities.
+    def list_tasks(self) -> Iterable[downloads.DownloadTask]:
+        """List one file per group of municipalities.
 
         Yields:
             The files to download.
@@ -50,15 +50,15 @@ class Elevation:
 
 
 class CountryOutline:
-    """Outline of Colombia for the map (Natural Earth)."""
+    """Provide the outline of Colombia for the map (Natural Earth)."""
 
     name = "Natural Earth outline"
     essential = True
     threads = 1
     pause_s = 0.0
 
-    def tasks(self) -> Iterable[downloads.DownloadTask]:
-        """Lists the only file of the source.
+    def list_tasks(self) -> Iterable[downloads.DownloadTask]:
+        """List the only file of the source.
 
         Yields:
             The files to download.

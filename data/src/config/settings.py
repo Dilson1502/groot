@@ -1,4 +1,4 @@
-"""Project paths and constants. No other module defines paths of its own."""
+"""Define the paths and the constants. No other module has paths of its own."""
 
 import dataclasses
 import os
@@ -8,25 +8,25 @@ COFFEE = "coffee"
 COCOA = "cocoa"
 CROPS = (COFFEE, COCOA)
 
-# The last year is not fixed here: it comes from the data
-# (`io.readers.eva.last_complete_year`).
+# Find the last year in the data, not here: see
+# `io.readers.eva.find_last_complete_year`.
 FIRST_CLIMATE_YEAR = 1991
-# Anomaly baseline: earlier than the whole yield series.
+# Compare the anomalies with years earlier than the whole yield series.
 CLIMATE_BASELINE = (1991, 2006)
 FIRST_TEST_YEAR = 2013
-# The reporting system changed in 2019, which splits the yield series in two.
+# Split the yield series in two: the reporting system changed in 2019.
 LAST_YEAR_OLD_SERIES = 2018
 
 MAX_YIELD_T_HA = 3.0
 KG_PER_BAG = 60
 SEED = 20240501
-# One core stays free so the computer remains usable.
+# Leave one core free so the computer remains usable.
 WORKERS = max(1, (os.cpu_count() or 2) - 1)
 
 
 @dataclasses.dataclass(frozen=True)
 class Paths:
-    """Folders of the data project.
+    """Locate the folders of the data project.
 
     Attributes:
         storage: Raw and intermediate data. Not tracked by Git.
@@ -38,47 +38,47 @@ class Paths:
 
     @property
     def raw(self) -> pathlib.Path:
-        """Folder of the downloaded files."""
+        """Locate the folder of the downloaded files."""
         return self.storage / "raw"
 
     @property
     def interim(self) -> pathlib.Path:
-        """Folder of the intermediate files."""
+        """Locate the folder of the intermediate files."""
         return self.storage / "interim"
 
     @property
     def prepared(self) -> pathlib.Path:
-        """File of the data that the preparation leaves."""
+        """Locate the data that the preparation leaves."""
         return self.interim / "prepared.pkl"
 
     @property
     def predictions(self) -> pathlib.Path:
-        """Folder of the predictions that are kept between runs."""
+        """Locate the predictions that are kept between runs."""
         return self.interim / "predictions"
 
     @property
     def results(self) -> pathlib.Path:
-        """Folder of the result tables."""
+        """Locate the folder of the result tables."""
         return self.delivery / "results"
 
     @property
     def report(self) -> pathlib.Path:
-        """File of the results report."""
+        """Locate the results report."""
         return self.delivery / "RESULTS.md"
 
     @property
     def research(self) -> pathlib.Path:
-        """File of the document of the research."""
+        """Locate the document of the research."""
         return self.delivery / "RESEARCH.md"
 
     def create(self) -> None:
-        """Creates the output folders that are missing."""
+        """Create the output folders that are missing."""
         for folder in (self.raw, self.interim, self.results):
             folder.mkdir(parents=True, exist_ok=True)
 
 
-def default_paths() -> Paths:
-    """Finds the folders of the project.
+def find_paths() -> Paths:
+    """Find the folders of the project.
 
     Reads STORAGE_DIR and DELIVERY_DIR; by default, uses the repository folders.
 
@@ -96,8 +96,8 @@ def default_paths() -> Paths:
     )
 
 
-def database_url() -> str:
-    """Reads the address of Postgres. There is no default on purpose.
+def read_database_url() -> str:
+    """Read the address of Postgres. There is no default on purpose.
 
     Returns:
         Address with the credentials.
@@ -108,8 +108,8 @@ def database_url() -> str:
     return os.environ["DATABASE_URL"]
 
 
-def flag(name: str) -> bool:
-    """Reads an on/off environment variable, such as FORCE=1.
+def read_flag(name: str) -> bool:
+    """Read an on/off environment variable, such as FORCE=1.
 
     Args:
         name: Name of the variable.

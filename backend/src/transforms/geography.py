@@ -1,4 +1,4 @@
-"""Distances and position of a point within the country."""
+"""Compute distances and locate a point within the country."""
 
 from collections.abc import Iterable
 from collections.abc import Sequence
@@ -9,8 +9,8 @@ from src.io.schemas import dataset
 _EARTH_RADIUS_KM = 6371.0
 
 
-def distance_km(a: dataset.Point, b: dataset.Point) -> float:
-    """Computes the great-circle distance between two points.
+def compute_distance_km(a: dataset.Point, b: dataset.Point) -> float:
+    """Compute the great-circle distance between two points.
 
     Args:
         a: First point.
@@ -27,10 +27,10 @@ def distance_km(a: dataset.Point, b: dataset.Point) -> float:
     return 2 * _EARTH_RADIUS_KM * math.asin(math.sqrt(h))
 
 
-def by_distance(
+def sort_by_distance(
     site: dataset.Point, municipalities: Iterable[dataset.Municipality]
 ) -> list[tuple[float, dataset.Municipality]]:
-    """Sorts municipalities by the distance from their seats to a site.
+    """Sort municipalities by the distance from their seats to a site.
 
     Args:
         site: Site.
@@ -40,7 +40,7 @@ def by_distance(
         Kilometers and municipality, from nearest to farthest.
     """
     return sorted(
-        ((distance_km(site, m.location), m) for m in municipalities),
+        ((compute_distance_km(site, m.location), m) for m in municipalities),
         key=lambda item: (item[0], item[1].code),
     )
 
@@ -48,7 +48,7 @@ def by_distance(
 def is_inside(
     point: dataset.Point, rings: Iterable[Sequence[Sequence[float]]]
 ) -> bool:
-    """Tells whether a point is inside a polygon (even-odd rule).
+    """Tell whether a point is inside a polygon (even-odd rule).
 
     Args:
         point: Point to check.

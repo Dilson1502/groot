@@ -1,14 +1,14 @@
 /**
- * @fileoverview What the person chose: crop, municipality and, if they want,
- * the point of their plot. The municipality rules: a point never changes it. No
- * DOM access.
+ * @fileoverview Hold what the person chose: crop, municipality and, if they
+ * want, the point of their plot. The municipality rules: a point never changes
+ * it. No DOM access.
  */
 
 /** @import {Crop, Municipality, Point, Site} from '../types.js' */
 
-/** Keeps the choices of the person. */
+/** Keep the choices of the person. */
 export class Selection {
-  /** Starts without a municipality. */
+  /** Start without a municipality. */
   constructor() {
     /** @type {Crop} */
     this.crop = 'coffee';
@@ -21,7 +21,7 @@ export class Selection {
   }
 
   /**
-   * Chooses a municipality. The point of another one is forgotten.
+   * Choose a municipality. The point of another one is forgotten.
    * @param {Municipality} municipality Chosen municipality.
    * @return {void}
    */
@@ -32,7 +32,7 @@ export class Selection {
   }
 
   /**
-   * Uses the point of a plot instead of the seat.
+   * Use the point of a plot instead of the seat.
    * @param {Point} point Coordinates of the plot.
    * @param {number|null} elevation Its elevation, or null when it is unknown.
    * @return {void}
@@ -42,7 +42,7 @@ export class Selection {
   }
 
   /**
-   * Goes back to the seat of the municipality.
+   * Go back to the seat of the municipality.
    * @return {void}
    */
   useSeat() {
@@ -50,7 +50,7 @@ export class Selection {
   }
 
   /**
-   * Tells whether the municipality has records of the crop.
+   * Tell whether the municipality has records of the crop.
    * @return {boolean} False too when there is no municipality.
    */
   get hasCrop() {
@@ -58,7 +58,7 @@ export class Selection {
   }
 
   /**
-   * Gives the place in use: the plot or, without it, the seat.
+   * Give the place in use: the plot or, without it, the seat.
    * @return {Site|null} The place, or null when there is no municipality.
    */
   get site() {

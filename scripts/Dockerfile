@@ -1,4 +1,4 @@
-# Tools that check the whole repository. The context is the root.
+# Install the tools that check the whole repository. The context is the root.
 FROM node:24-slim AS node
 WORKDIR /node
 COPY frontend/package.json frontend/package-lock.json ./

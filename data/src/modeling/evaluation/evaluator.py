@@ -1,4 +1,4 @@
-"""Fits and evaluates models over the splits of a scheme."""
+"""Fit and evaluate models over the splits of a scheme."""
 
 from collections.abc import Sequence
 import dataclasses
@@ -15,7 +15,7 @@ from src.modeling.models import base
 
 @dataclasses.dataclass(frozen=True)
 class Evaluation:
-    """Models to evaluate on the same rows.
+    """Describe the models to evaluate on the same rows.
 
     Attributes:
         rows: Rows of the modeling table.
@@ -31,7 +31,7 @@ class Evaluation:
 def _fit_and_predict(
     spec: base.ModelSpec, rows: pd.DataFrame, split: schemes.Split
 ) -> pd.DataFrame:
-    """Fits one model and predicts one split.
+    """Fit one model and predict one split.
 
     Args:
         spec: Model.
@@ -58,7 +58,7 @@ def _fit_and_predict(
 
 
 def predict(evaluations: Sequence[Evaluation]) -> list[pd.DataFrame]:
-    """Predicts out of sample with each model.
+    """Predict out of sample with each model.
 
     Args:
         evaluations: What to evaluate. Together they take less time than one by
@@ -74,12 +74,14 @@ def predict(evaluations: Sequence[Evaluation]) -> list[pd.DataFrame]:
         [
             (spec, evaluation.rows, split)
             for spec in evaluation.specs
-            for split in evaluation.scheme.splits(evaluation.rows)
+            for split in evaluation.scheme.generate_splits(evaluation.rows)
         ]
         for evaluation in evaluations
     ]
     parts = iter(
-        parallel.starmap(_fit_and_predict, itertools.chain.from_iterable(calls))
+        parallel.run_calls(
+            _fit_and_predict, itertools.chain.from_iterable(calls)
+        )
     )
     outputs = [
         pd.concat(itertools.islice(parts, len(group)), ignore_index=True)
@@ -90,8 +92,8 @@ def predict(evaluations: Sequence[Evaluation]) -> list[pd.DataFrame]:
     return outputs
 
 
-def by_model(predictions: pd.DataFrame) -> pd.DataFrame:
-    """Turns predictions into one column per model.
+def pivot_by_model(predictions: pd.DataFrame) -> pd.DataFrame:
+    """Turn predictions into one column per model.
 
     Args:
         predictions: Result of `predict`.
