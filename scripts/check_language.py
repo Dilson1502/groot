@@ -2,8 +2,9 @@
 
 It looks for frequent Spanish words in the names and the content of the files
 that Git tracks. The names that the Colombian sources use for their columns and
-values are only allowed in the modules that query and read those sources, and
-the Spanish texts of the page, only in their own file.
+values are only allowed in the modules that query and read those sources. The
+Spanish texts of the page and of the research article are only allowed in their
+own files.
 """
 
 import pathlib
@@ -20,12 +21,16 @@ _SPANISH = re.compile(
     re.IGNORECASE,
 )
 # Modules that query or read sources published in Spanish, their tests, and the
-# Spanish texts of the page.
+# Spanish texts of the page and of the research article.
 _ALLOWED = (
     "data/src/clients/sources/",
     "data/src/io/readers/",
+    "data/src/services/publishing/report/research.es.md",
+    "data/src/services/publishing/report/spanish.py",
     "data/tests/test_downloader.py",
+    "docs/RESEARCH.es.md",
     "frontend/src/i18n/es.js",
+    "scripts/article_sections.json",
     "scripts/check_language.py",
 )
 _SKIPPED_SUFFIXES = {".parquet", ".svg", ".woff2"}

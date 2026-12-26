@@ -18,11 +18,12 @@ The rules are explained in CLAUDE.md, and past choices in docs/DECISIONS.md.
 - [ ] `docker compose run --rm checks` ends with "Everything is right".
 - [ ] No check was disabled, or a comment next to it says why.
 - [ ] Everything is in English, except the names that the sources use
-      and `frontend/src/i18n/es.js`.
+      and the Spanish texts of the page and of the research article.
 - [ ] Every function has types and documentation, private ones too.
 - [ ] Each layer keeps its one job, and imports only go down the layers.
 - [ ] New behavior has tests that would fail if the code were wrong.
 - [ ] The documents and skills that the change affects are up to date.
+- [ ] The checks list no section of the research article to review.
 - [ ] New choices of method, rule or limit are in `docs/DECISIONS.md`.
 - [ ] No secrets, and no coordinates in the logs.
 
@@ -30,7 +31,7 @@ The rules are explained in CLAUDE.md, and past choices in docs/DECISIONS.md.
 
 - [ ] The pipeline ran again after the last change that can affect results.
 - [ ] `scripts/compare_results.py` was run against `main`.
-- [ ] `docs/results/`, `docs/RESULTS.md` and `docs/RESEARCH.md` are in the same commit as their cause.
+- [ ] `docs/results/`, `docs/RESULTS.md` and both versions of `docs/RESEARCH.md` are in the same commit as their cause.
 - [ ] No figure in the report or the page was written by hand.
 - [ ] Effects are only claimed when their interval does not include zero.
 - [ ] Nothing was tuned after seeing test results, or `docs/DECISIONS.md` says so.

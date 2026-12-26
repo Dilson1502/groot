@@ -295,7 +295,7 @@ def test_the_documents_match_the_tables() -> None:
 
 
 def test_the_research_document_counts_every_record() -> None:
-    _, path = writer.outputs(_PATHS)
+    path = _PATHS.research
     text = path.read_text(encoding="utf-8")
     assert "nan" not in text.split()
     excluded = len(_read("excluded_records.csv"))

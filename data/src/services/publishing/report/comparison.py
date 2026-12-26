@@ -5,6 +5,7 @@ import pandas as pd
 from src.config import settings
 from src.services.experiments import comparisons
 from src.services.publishing.report import formatting
+from src.services.publishing.report import languages
 from src.services.publishing.report import results as results_lib
 
 
@@ -23,11 +24,15 @@ def shown(results: results_lib.Results, name: str) -> pd.DataFrame:
     return results[name].merge(horizons.loc[horizons["shown"], keys], on=keys)
 
 
-def answer(results: results_lib.Results) -> str:
+def answer(
+    results: results_lib.Results,
+    language: languages.Language = languages.ENGLISH,
+) -> str:
     """Tells how often the higher central value won in the next year.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         One or two sentences.
@@ -40,15 +45,20 @@ def answer(results: results_lib.Results) -> str:
     parts = []
     for crop in settings.CROPS:
         row = formatting.select(table, crop=crop).iloc[0]
-        can = "can" if row["favorite_supported"] else "cannot"
         parts.append(
-            f"{formatting.number(row['score'], 0)} in {crop} (it {can} be used "
-            "to name a favorite)"
+            language.say(
+                "{score} in {crop} (it can be used to name a favorite)"
+                if row["favorite_supported"]
+                else "{score} in {crop} (it cannot be used to name a favorite)",
+                score=formatting.number(row["score"], 0, language),
+                crop=language.name(crop),
+            )
         )
-    return (
+    return language.say(
         "Between two municipalities, choosing the one with the higher central "
         "value for the next year scores, where guessing gives 50 and always "
-        f"being right gives 100: {'; '.join(parts)}."
+        "being right gives 100: {parts}.",
+        parts="; ".join(parts),
     )
 
 

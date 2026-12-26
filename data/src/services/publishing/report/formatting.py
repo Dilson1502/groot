@@ -4,23 +4,47 @@ from collections.abc import Iterable
 
 import pandas as pd
 
+from src.services.publishing.report import languages
 
-def number(value: float, decimals: int = 2) -> str:
-    """Formats a number with a decimal point and without "-0.00".
+
+def number(
+    value: float,
+    decimals: int = 2,
+    language: languages.Language = languages.ENGLISH,
+) -> str:
+    """Formats a number, without "-0.00".
 
     Args:
         value: Number to format.
-        decimals: Digits after the decimal point.
+        decimals: Digits after the decimal mark.
+        language: Language of the text.
 
     Returns:
         The formatted number.
     """
     text = f"{value:.{decimals}f}"
-    return text.lstrip("-") if float(text) == 0 else text
+    return language.figure(text.lstrip("-") if float(text) == 0 else text)
+
+
+def count(value: int, language: languages.Language = languages.ENGLISH) -> str:
+    """Formats a count with a mark for the thousands.
+
+    Args:
+        value: Count.
+        language: Language of the text.
+
+    Returns:
+        The formatted count.
+    """
+    return language.figure(f"{value:,}")
 
 
 def with_interval(
-    row: pd.Series, value: str = "delta_r2", prefix: str = "", decimals: int = 3
+    row: pd.Series,
+    value: str = "delta_r2",
+    prefix: str = "",
+    decimals: int = 3,
+    language: languages.Language = languages.ENGLISH,
 ) -> str:
     """Formats a value followed by its 95% interval.
 
@@ -28,26 +52,35 @@ def with_interval(
         row: Row with the value and the ends of its interval.
         value: Column of the value.
         prefix: Prefix of the `ci_low` and `ci_high` columns.
-        decimals: Digits after the decimal point.
+        decimals: Digits after the decimal mark.
+        language: Language of the text.
 
     Returns:
         Text such as "0.080 (95% CI: 0.014 to 0.172)".
     """
-    low = number(row[f"{prefix}ci_low"], decimals)
-    high = number(row[f"{prefix}ci_high"], decimals)
-    return f"{number(row[value], decimals)} (95% CI: {low} to {high})"
+    return language.say(
+        "{value} (95% CI: {low} to {high})",
+        value=number(row[value], decimals, language),
+        low=number(row[f"{prefix}ci_low"], decimals, language),
+        high=number(row[f"{prefix}ci_high"], decimals, language),
+    )
 
 
-def rank_with_interval(row: pd.Series) -> str:
+def rank_with_interval(
+    row: pd.Series, language: languages.Language = languages.ENGLISH
+) -> str:
     """Formats the Spearman correlation of a row with its interval.
 
     Args:
         row: Row of the location validation table.
+        language: Language of the text.
 
     Returns:
         The correlation and its 95% interval.
     """
-    return with_interval(row, "spearman", "spearman_", decimals=2)
+    return with_interval(
+        row, "spearman", "spearman_", decimals=2, language=language
+    )
 
 
 def reading(row: pd.Series) -> str:
