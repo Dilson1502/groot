@@ -8,6 +8,7 @@ import pandas as pd
 from src.config import settings
 from src.io import raw_files
 from src.services.publishing.report import answers
+from src.services.publishing.report import forecast
 from src.services.publishing.report import results as results_lib
 from src.services.publishing.report import sections
 
@@ -17,6 +18,7 @@ _SECTIONS = (
     sections.climate,
     sections.other_data,
     sections.location,
+    forecast.render,
     sections.limits,
     sections.unverified,
 )

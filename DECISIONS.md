@@ -77,6 +77,10 @@ not proven. Two things changed because of it, on 2026-12-25:
   crops relative to the first candidate, is used for both. This was written
   before training the new ones. Choosing among three with the same years makes
   the chosen one look slightly better than it is.
+- **Result:** the corrected LightGBM has the lowest loss of the three and
+  contains about 80% of the yields in both crops. Its central value still does
+  not provably improve on repeating the previous year, so the original rule is
+  not met.
 
 ## App
 
@@ -85,8 +89,9 @@ not proven. Two things changed because of it, on 2026-12-25:
   level (R² above zero) when training with 2007-2018 and evaluating in
   2019-2025. Coffee meets the first and not the second. Since the app only
   classifies as low, medium or high, it now requires only the order, and warns
-  that the tons describe what was observed and do not predict a harvest. With
-  the original rule no class would be shown, for coffee or for cocoa.
+  that the tons of the zone describe what was observed. The
+  forecast is apart. With the original rule no class would be shown, for coffee
+  or for cocoa.
 - **Municipality of some coordinates:** the one with the nearest seat, because
   the app does not include municipal borders. Near a border it may be another
   one, and the app says so.
@@ -121,9 +126,11 @@ not proven. Two things changed because of it, on 2026-12-25:
   the structure of Postgres. The first migration accepts the tables that the
   pipeline created before the migrations existed, so no data are lost.
 - **Postgres holds what the app needs:** municipalities, rainfall, yields,
-  suitability, validation results and sources. The predictions of every model
-  (more than 700,000 rows) stay only in `results/`, because no query of the app
-  uses them.
+  suitability, forecasts, validation results and sources. The predictions of
+  every model in past years (more than 700,000 rows) stay only in `results/`,
+  because no query of the app uses them. The forecast of the next year is
+  computed by the pipeline and stored: it only changes when the data change, so
+  the backend has no model.
 - **Full replacement in one transaction.** The dataset is small (about 41,000
   rows) and a new version of the EVA may correct any year, so every load replaces
   all the rows. Readers see the old data or the new, never a mix, and a

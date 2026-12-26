@@ -6,6 +6,8 @@
 
 3. **Does location help to choose where to sow?** Test: decide with 2007-2018 from the ten neighboring municipalities and look at what happened in 2019-2025. In coffee, only as rough guidance: it ranks zones but misses the level. Rank correlation 0.36 (95% CI: 0.19 to 0.48), R² -0.09; the municipalities marked as high yielded 1.04 times the national mean and those marked as low, 0.89. In cocoa, the neighbors do not help to choose. Rank correlation 0.11 (95% CI: -0.02 to 0.21), R² -0.41; the municipalities marked as high yielded 1.03 times the national mean and those marked as low, 0.97. The best of the other models (ridge: coordinates and elevation) barely ranks: 0.18 (95% CI: 0.09 to 0.24), with 1.03 against 0.94. It is a weak signal, picked among several models, and is not enough to choose a site.
 
+4. **Can the next year be forecast?** Only as a range. Test: predict each year with the earlier ones and give a range that should contain 80% of the yields. In coffee, it contained 80% of the yields, and 39% in the worst year (2017); the central value does not provably improve on repeating the previous year (change in R² -0.041 (95% CI: -0.174 to 0.158)). In cocoa, it contained 79% of the yields, and 47% in the worst year (2019); the central value does not provably improve on repeating the previous year (change in R² 0.045 (95% CI: -0.016 to 0.123)).
+
 R² measures how much of the yield differences is predicted: 1 is perfect and 0 is the same as always predicting the mean. 95% CI is the confidence interval. A contribution only counts as proven when its interval does not include zero.
 
 ## Data quality
@@ -323,6 +325,72 @@ Yield relative to the national mean of each year, averaged by municipality. "old
 Of the municipalities marked as high by the neighbors, old → new, these ended in the high tercile: 55% in coffee and 41% in cocoa; by chance it would be 33%.
 
 The app shows a zone class only when the Spearman interval of that test is above zero. The original rule also required an R² above zero and was changed after seeing the results; the reason is in DECISIONS.md.
+
+## 4. Forecast of the next year
+
+LightGBM is trained for five quantiles of the yield with the history of the municipalities, and its limits are moved by the errors of earlier test years. It was chosen among three methods by its pinball loss, which grows when a range is wrong or too wide; choosing with the same years makes it look slightly better than it is. The wide range should contain 80% of the yields and the narrow one, 50%:
+
+| Crop | Method | Years | Pinball loss | % in wide range | % in narrow range | Mean width, t/ha |
+| --- | --- | --- | --- | --- | --- | --- |
+| coffee | ridge + past errors | all | 0.0744 | 73 | 39 | 0.53 |
+| coffee | ridge + past errors | 2016-2018 | 0.0619 | 72 | 47 | 0.46 |
+| coffee | ridge + past errors | 2019-2025 | 0.0795 | 73 | 35 | 0.55 |
+| coffee | lgbm quantiles | all | 0.0792 | 61 | 27 | 0.41 |
+| coffee | lgbm quantiles | 2016-2018 | 0.0629 | 59 | 40 | 0.33 |
+| coffee | lgbm quantiles | 2019-2025 | 0.0859 | 62 | 22 | 0.44 |
+| coffee | lgbm quantiles + past errors | all | 0.0761 | 80 | 41 | 0.68 |
+| coffee | lgbm quantiles + past errors | 2016-2018 | 0.0625 | 78 | 53 | 0.56 |
+| coffee | lgbm quantiles + past errors | 2019-2025 | 0.0817 | 81 | 36 | 0.72 |
+| cocoa | ridge + past errors | all | 0.0355 | 79 | 48 | 0.26 |
+| cocoa | ridge + past errors | 2016-2018 | 0.0266 | 84 | 55 | 0.25 |
+| cocoa | ridge + past errors | 2019-2025 | 0.0390 | 77 | 46 | 0.27 |
+| cocoa | lgbm quantiles | all | 0.0326 | 76 | 51 | 0.25 |
+| cocoa | lgbm quantiles | 2016-2018 | 0.0231 | 79 | 53 | 0.21 |
+| cocoa | lgbm quantiles | 2019-2025 | 0.0364 | 75 | 50 | 0.27 |
+| cocoa | lgbm quantiles + past errors | all | 0.0326 | 79 | 50 | 0.27 |
+| cocoa | lgbm quantiles + past errors | 2016-2018 | 0.0231 | 81 | 50 | 0.21 |
+| cocoa | lgbm quantiles + past errors | 2019-2025 | 0.0364 | 79 | 50 | 0.29 |
+
+Test of the chosen method (lgbm quantiles + past errors). R² and MAE without the model are those of repeating the previous year:
+
+| Crop | Years | n | % in wide range | R² without | R² with | Change | Reading | MAE without | MAE with |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| coffee | all | 6159 | 80 | 0.26 | 0.22 | -0.041 (95% CI: -0.174 to 0.158) | not distinguishable from zero | 0.178 | 0.205 |
+| coffee | without 2019 | 5559 | 84 | 0.36 | 0.29 | -0.062 (95% CI: -0.199 to 0.140) | not distinguishable from zero | 0.162 | 0.195 |
+| coffee | 2016-2018 | 1792 | 78 | 0.59 | 0.42 | -0.169 (95% CI: -0.435 to 0.039) | not distinguishable from zero | 0.102 | 0.146 |
+| coffee | 2019-2025 | 4367 | 81 | 0.15 | 0.15 | -0.001 (95% CI: -0.155 to 0.251) | not distinguishable from zero | 0.209 | 0.230 |
+| coffee | without uniform-adjustment years | 3718 | 73 | 0.15 | 0.21 | 0.054 (95% CI: -0.130 to 0.355) | not distinguishable from zero | 0.208 | 0.220 |
+| cocoa | all | 5407 | 79 | 0.36 | 0.40 | 0.045 (95% CI: -0.016 to 0.123) | not distinguishable from zero | 0.073 | 0.080 |
+| cocoa | without 2019 | 4892 | 83 | 0.47 | 0.50 | 0.029 (95% CI: -0.031 to 0.102) | not distinguishable from zero | 0.063 | 0.072 |
+| cocoa | 2016-2018 | 1537 | 81 | 0.69 | 0.68 | -0.010 (95% CI: -0.047 to 0.039) | not distinguishable from zero | 0.046 | 0.054 |
+| cocoa | 2019-2025 | 3870 | 79 | 0.24 | 0.30 | 0.063 (95% CI: -0.016 to 0.172) | not distinguishable from zero | 0.084 | 0.090 |
+
+Percentage of yields inside, below and above the wide range. A whole year can go wrong at once, because many municipalities change together:
+
+| Crop | Year | % in range | % below | % above |
+| --- | --- | --- | --- | --- |
+| coffee | 2016 | 98 | 0 | 2 |
+| coffee | 2017 | 39 | 31 | 30 |
+| coffee | 2018 | 96 | 0 | 3 |
+| coffee | 2019 | 45 | 8 | 48 |
+| coffee | 2020 | 86 | 13 | 1 |
+| coffee | 2021 | 91 | 0 | 8 |
+| coffee | 2022 | 85 | 12 | 3 |
+| coffee | 2023 | 88 | 5 | 7 |
+| coffee | 2024 | 79 | 1 | 20 |
+| coffee | 2025 | 89 | 6 | 4 |
+| cocoa | 2016 | 76 | 14 | 9 |
+| cocoa | 2017 | 79 | 9 | 11 |
+| cocoa | 2018 | 86 | 3 | 11 |
+| cocoa | 2019 | 47 | 33 | 20 |
+| cocoa | 2020 | 81 | 11 | 8 |
+| cocoa | 2021 | 75 | 6 | 19 |
+| cocoa | 2022 | 86 | 6 | 8 |
+| cocoa | 2023 | 89 | 4 | 7 |
+| cocoa | 2024 | 90 | 5 | 4 |
+| cocoa | 2025 | 82 | 5 | 13 |
+
+The rule that was set before the first test only showed the forecast of a crop when the wide range contained at least 75% of the yields, in all the years and in the recent ones, and the central value provably improved on repeating the previous year. Would it be met now? Coffee, no; cocoa, no. The app shows the forecast anyway, with these figures next to it; the reason is in DECISIONS.md.
 
 ## Limits
 

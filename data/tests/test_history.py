@@ -35,3 +35,17 @@ def test_the_future_does_not_change_the_history() -> None:
     after = history.history(records)
     up_to_2012 = records["year"] <= 2012
     pd.testing.assert_frame_equal(before[up_to_2012], after[up_to_2012])
+
+
+def test_the_next_year_has_the_features_of_a_tested_year() -> None:
+    """The forecast must see what the tested predictions saw."""
+    records = _records()
+    past = records[records["year"] < 2012]
+    upcoming = history.next_year(past, 2012)
+    assert upcoming["code"].tolist() == ["05001", "05002"]
+    tested = history.history(records)[records["year"] == 2012]
+    pd.testing.assert_frame_equal(
+        upcoming.loc[upcoming["code"] == "05001", tested.columns],
+        tested.reset_index(drop=True),
+        check_dtype=False,
+    )

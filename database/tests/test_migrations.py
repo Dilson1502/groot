@@ -18,6 +18,7 @@ _TABLES = {
     "crop_periods",
     "crop_records",
     "crop_validation",
+    "forecast_validation",
     "location_accuracy",
     "monthly_rainfall",
     "municipalities",
@@ -25,6 +26,7 @@ _TABLES = {
     "relative_yields",
     "sources",
     "yearly_yields",
+    "yield_forecasts",
 }
 _INSERT_SOURCE = (
     "INSERT INTO serving.sources VALUES (0, 'eva', 'https://x', '2026-01-01')"
@@ -83,7 +85,7 @@ def test_every_migration_can_be_applied_undone_and_repeated(
 def test_tables_older_than_the_migrations_keep_their_data(
     alembic_config: config.Config, connection: psycopg.Connection
 ) -> None:
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "0001")
     connection.execute("DROP TABLE alembic_version")
     connection.execute(_INSERT_SOURCE)
     command.upgrade(alembic_config, "head")
