@@ -24,20 +24,21 @@ _VERBS = frozenset(
         choose classify clean clear close combine compare complete compute
         configure confirm connect control convert coordinate copy correct count
         cover create cut decide decode define delete deliver deploy describe
-        divide do download draw drop edit encrypt end estimate evaluate expect
-        explain express extend extract fail fetch fill find fit fix flag follow
-        forecast forget format gather generate get give go group hide hold
-        identify ignore imitate import include insert install invite join keep
-        know label learn leave let list load locate lock look make mark measure
-        mix move name never normalize note offer open order pair parse pick
-        pivot place plan predict prepare press prevent print produce project
-        provide publish put query quote rank read recognize refuse reject
-        remember remind remove repeat replace report represent request require
-        restore return reuse round run save score search select send separate
-        serve set share shift shorten show shrink shuffle simplify skip solve
-        sort split spread standardize start stop store style submit subtract sum
-        summarize take tell test title train transform translate treat turn use
-        validate wait warn weight write
+        detail divide do download draw drop edit encrypt end estimate evaluate
+        expect explain express extend extract fail fetch fill find fit fix flag
+        follow forecast forget format gather generate get give go group hide
+        hold identify ignore imitate import include insert install interpret
+        invite join keep know label learn leave let list load locate lock look
+        make mark measure mix move name need never normalize note offer open
+        order pair parse pick pivot place plan predict prepare press prevent
+        print produce project provide publish put query quote rank read
+        recognize record refuse reject remember remind remove render repeat
+        replace report represent request require restore return reuse round run
+        save say score search select send separate serve set share shift shorten
+        show shrink shuffle simplify skip solve sort split spread standardize
+        start stop store style submit subtract sum summarize swap take tell test
+        title train transform translate treat turn use validate wait warn weight
+        write
         """,
     )
 )

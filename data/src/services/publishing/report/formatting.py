@@ -1,57 +1,94 @@
-"""Numbers, tables and selections shared by the report sections."""
+"""Format the numbers and tables that the report sections share."""
 
 from collections.abc import Iterable
 
 import pandas as pd
 
+from src.services.publishing.report import languages
 
-def number(value: float, decimals: int = 2) -> str:
-    """Formats a number with a decimal point and without "-0.00".
+
+def format_number(
+    value: float,
+    decimals: int = 2,
+    language: languages.Language = languages.ENGLISH,
+) -> str:
+    """Format a number, without "-0.00".
 
     Args:
         value: Number to format.
-        decimals: Digits after the decimal point.
+        decimals: Digits after the decimal mark.
+        language: Language of the text.
 
     Returns:
         The formatted number.
     """
     text = f"{value:.{decimals}f}"
-    return text.lstrip("-") if float(text) == 0 else text
+    return language.format_figure(
+        text.lstrip("-") if float(text) == 0 else text
+    )
 
 
-def with_interval(
-    row: pd.Series, value: str = "delta_r2", prefix: str = "", decimals: int = 3
+def format_count(
+    value: int, language: languages.Language = languages.ENGLISH
 ) -> str:
-    """Formats a value followed by its 95% interval.
+    """Format a count with a mark for the thousands.
+
+    Args:
+        value: Count.
+        language: Language of the text.
+
+    Returns:
+        The formatted count.
+    """
+    return language.format_figure(f"{value:,}")
+
+
+def format_with_interval(
+    row: pd.Series,
+    value: str = "delta_r2",
+    prefix: str = "",
+    decimals: int = 3,
+    language: languages.Language = languages.ENGLISH,
+) -> str:
+    """Format a value followed by its 95% interval.
 
     Args:
         row: Row with the value and the ends of its interval.
         value: Column of the value.
         prefix: Prefix of the `ci_low` and `ci_high` columns.
-        decimals: Digits after the decimal point.
+        decimals: Digits after the decimal mark.
+        language: Language of the text.
 
     Returns:
         Text such as "0.080 (95% CI: 0.014 to 0.172)".
     """
-    low = number(row[f"{prefix}ci_low"], decimals)
-    high = number(row[f"{prefix}ci_high"], decimals)
-    return f"{number(row[value], decimals)} (95% CI: {low} to {high})"
+    return language.say(
+        "{value} (95% CI: {low} to {high})",
+        value=format_number(row[value], decimals, language),
+        low=format_number(row[f"{prefix}ci_low"], decimals, language),
+        high=format_number(row[f"{prefix}ci_high"], decimals, language),
+    )
 
 
-def rank_with_interval(row: pd.Series) -> str:
-    """Formats the Spearman correlation of a row with its interval.
+def format_rank(
+    row: pd.Series, language: languages.Language = languages.ENGLISH
+) -> str:
+    """Format the Spearman correlation of a row with its interval.
 
     Args:
         row: Row of the location validation table.
+        language: Language of the text.
 
     Returns:
         The correlation and its 95% interval.
     """
-    return with_interval(row, "spearman", "spearman_", decimals=2)
+    return format_with_interval(
+        row, "spearman", "spearman_", decimals=2, language=language
+    )
 
 
-def reading(row: pd.Series) -> str:
-    """Draws the conclusion that the interval allows, without going further.
+def interpret_change(row: pd.Series) -> str:
+    """Draw the conclusion that the interval allows, without going further.
 
     Args:
         row: Row with the ends of the interval of a change.
@@ -66,10 +103,10 @@ def reading(row: pd.Series) -> str:
     return "not distinguishable from zero"
 
 
-def markdown_table(
+def build_markdown_table(
     headers: Iterable[str], rows: Iterable[Iterable[object]]
 ) -> str:
-    """Builds a Markdown table.
+    """Build a Markdown table.
 
     Args:
         headers: Titles of the columns.
@@ -86,7 +123,7 @@ def markdown_table(
 
 
 def select(table: pd.DataFrame, **conditions: object) -> pd.DataFrame:
-    """Keeps the rows whose columns equal the given values.
+    """Keep the rows whose columns equal the given values.
 
     Args:
         table: Table to filter.

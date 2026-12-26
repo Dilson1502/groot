@@ -4,8 +4,9 @@ Reproducible project that studies the municipal yield of coffee and cocoa with
 open data: how much climate adds, which other data help, whether location helps
 to choose where to sow, and between which limits the next years may fall. The
 answers are in [RESULTS.md](docs/RESULTS.md); the whole process, from the
-sources to the tests, in [RESEARCH.md](docs/RESEARCH.md), and the choices made,
-in [DECISIONS.md](docs/DECISIONS.md).
+sources to the tests, in [RESEARCH.md](docs/RESEARCH.md), also
+[in Spanish](docs/RESEARCH.es.md), and the choices made, in
+[DECISIONS.md](docs/DECISIONS.md).
 
 ## Usage
 
@@ -69,8 +70,9 @@ With `REFRESH=1` the pipeline does the following, without code changes:
    models whose data are different and rebuilds the tables. If nothing changed,
    skips the analysis and only updates the dates.
 4. Loads the processed data into Postgres and rewrites `docs/RESULTS.md` and
-   `docs/RESEARCH.md`. The text of the second one is in
-   `data/src/services/publishing/report/research.md`.
+   `docs/RESEARCH.md`, this one also in Spanish. The text of the research is in
+   `research.md` and `research.es.md`, in
+   `data/src/services/publishing/report`.
 
 The EVA are published once a year, so in most months only the national data
 change and the results are equal or very similar. The seed and the
@@ -131,6 +133,14 @@ To fix the format automatically before checking:
 
 ```sh
 docker compose run --rm checks fix
+```
+
+It ends with a notice when the code changed under a section of the research
+article. The `update-article` skill has the steps to review it, and this command
+records that it was reviewed:
+
+```sh
+docker compose run --rm --entrypoint python checks scripts/check_article.py accept
 ```
 
 To see whether a change altered the delivered tables, compared with the last

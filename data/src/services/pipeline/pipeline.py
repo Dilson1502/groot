@@ -116,7 +116,7 @@ class Pipeline:
             ),
             self._describe_stage(
                 "report",
-                report_writer.outputs(paths),
+                report_writer.list_outputs(paths),
                 report_step.run,
                 inputs=(
                     *delivered,

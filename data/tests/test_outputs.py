@@ -1,4 +1,4 @@
-"""Checks the generated files. Skipped when the analysis has not been run yet.
+"""Check the generated files. Skip it when the analysis has not been run.
 
 The names are written out here on purpose: they are the delivery contract, and
 these tests must fail if the code changes any of them.
@@ -159,6 +159,14 @@ pytestmark = pytest.mark.skipif(
 
 
 def _read(name: str) -> pd.DataFrame:
+    """Read a delivered table.
+
+    Args:
+        name: Name of the file.
+
+    Returns:
+        The table, with the codes as text.
+    """
     return pd.read_csv(_PATHS.results / name, dtype={"code": str})
 
 
@@ -279,8 +287,8 @@ def test_the_forecast_uses_the_method_with_the_lowest_loss() -> None:
     assert relative.idxmin() == "lgbm quantiles + past errors"
 
 
-# The report also names the downloads that failed. That list is in the raw data,
-# which Git does not track.
+# Need the raw data too, which Git does not track: the report names the
+# downloads that failed.
 @pytest.mark.skipif(
     not all(
         (_PATHS.raw / name).exists()
@@ -289,13 +297,13 @@ def test_the_forecast_uses_the_method_with_the_lowest_loss() -> None:
     reason="the sources have not been downloaded",
 )
 def test_the_documents_match_the_tables() -> None:
-    texts = [p.read_text(encoding="utf-8") for p in writer.outputs(_PATHS)]
+    texts = [p.read_text(encoding="utf-8") for p in writer.list_outputs(_PATHS)]
     tables = result_tables.read_all(_PATHS.results)
     assert texts == list(writer.render(_PATHS, tables))
 
 
 def test_the_research_document_counts_every_record() -> None:
-    _, path = writer.outputs(_PATHS)
+    path = _PATHS.research
     text = path.read_text(encoding="utf-8")
     assert "nan" not in text.split()
     excluded = len(_read("excluded_records.csv"))
@@ -306,7 +314,7 @@ def test_the_research_document_counts_every_record() -> None:
 def test_the_report_has_the_figures_of_the_tables() -> None:
     text = _PATHS.report.read_text(encoding="utf-8")
     assert "nan" not in text.split()
-    # A figure computed separately, so as not to depend only on the generator.
+    # Compute a figure separately, so as not to depend only on the generator.
     ratio = _read("eva_vs_federation.csv").set_index("year")[
         "eva_federation_ratio"
     ]

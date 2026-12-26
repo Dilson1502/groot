@@ -273,6 +273,14 @@ help to decide.
   columns and values of the tables. Only the names that the Colombian sources
   use for their columns and values stay in Spanish, inside the modules that
   query and read those sources.
+- **The research is also in Spanish,** by request of the owner, because its
+  readers are organizations in Colombia. The pipeline fills both versions with
+  the same tables, so their figures cannot differ. The English sentences of the
+  code are the keys of the Spanish ones, and a test fails when one is missing.
+- **A program cannot tell whether the text is still true.** The checks fail when
+  the English text changed and its translation was not reviewed. When only the
+  code under a section changed, they list the section without failing, because
+  most changes of the code do not alter what the article says.
 - **The page is in Spanish and in English.** Its readers are mostly in Colombia,
   so it starts in Spanish, whatever the language of the browser. The person can
   change it, the browser remembers it, and `?lang=en` in the address shares the

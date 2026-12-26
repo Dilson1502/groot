@@ -1,15 +1,16 @@
-"""Part of question 4: which of two municipalities would yield more?"""
+"""Write which of two municipalities would yield more, in question 4."""
 
 import pandas as pd
 
 from src.config import settings
 from src.services.experiments import comparisons
 from src.services.publishing.report import formatting
+from src.services.publishing.report import languages
 from src.services.publishing.report import results as results_lib
 
 
-def shown(results: results_lib.Results, name: str) -> pd.DataFrame:
-    """Keeps the years ahead that the app shows.
+def select_shown(results: results_lib.Results, name: str) -> pd.DataFrame:
+    """Keep the years ahead that the app shows.
 
     Args:
         results: Delivered results.
@@ -23,11 +24,15 @@ def shown(results: results_lib.Results, name: str) -> pd.DataFrame:
     return results[name].merge(horizons.loc[horizons["shown"], keys], on=keys)
 
 
-def answer(results: results_lib.Results) -> str:
-    """Tells how often the higher central value won in the next year.
+def answer(
+    results: results_lib.Results,
+    language: languages.Language = languages.ENGLISH,
+) -> str:
+    """Tell how often the higher central value won in the next year.
 
     Args:
         results: Delivered results.
+        language: Language of the text.
 
     Returns:
         One or two sentences.
@@ -40,20 +45,25 @@ def answer(results: results_lib.Results) -> str:
     parts = []
     for crop in settings.CROPS:
         row = formatting.select(table, crop=crop).iloc[0]
-        can = "can" if row["favorite_supported"] else "cannot"
         parts.append(
-            f"{formatting.number(row['score'], 0)} in {crop} (it {can} be used "
-            "to name a favorite)"
+            language.say(
+                "{score} in {crop} (it can be used to name a favorite)"
+                if row["favorite_supported"]
+                else "{score} in {crop} (it cannot be used to name a favorite)",
+                score=formatting.format_number(row["score"], 0, language),
+                crop=language.name(crop),
+            )
         )
-    return (
+    return language.say(
         "Between two municipalities, choosing the one with the higher central "
         "value for the next year scores, where guessing gives 50 and always "
-        f"being right gives 100: {'; '.join(parts)}."
+        "being right gives 100: {parts}.",
+        parts="; ".join(parts),
     )
 
 
 def render(results: results_lib.Results) -> str:
-    """Details the comparison of municipalities.
+    """Detail the comparison of municipalities.
 
     Args:
         results: Delivered results.
@@ -69,7 +79,7 @@ def render(results: results_lib.Results) -> str:
         f'"{comparisons.OWN_FIGURES}" leaves out the pairs with a yield copied '
         "from the previous year or adjusted like the rest of the country. The "
         "simple rule chooses the one with the higher last known yield:",
-        _validation(results),
+        _list_scores(results),
         "A favorite is named when its score is provably above 50 in both "
         "counts and the simple rule is not provably better. The next table "
         "tests the limits. Lower risk: how much more often the municipality "
@@ -78,21 +88,21 @@ def render(results: results_lib.Results) -> str:
         "limit ended above the lower one of the two. Both are in percentage "
         "points, and each is named when it is provably above zero in both "
         "counts:",
-        _limits(results),
+        _list_limits(results),
         f"Pairs by difference between their central values, with "
         f'"{comparisons.OWN_FIGURES}". The favorite is '
         f"{comparisons.CLEAR} from {comparisons.MIN_CLEAR_PCT}% of wins and "
         f"{comparisons.SLIGHT} from {comparisons.MIN_SLIGHT_PCT}%, if its "
         "score is provably above 50:",
-        _odds(results),
+        _list_odds(results),
         "The pairs share years and municipalities, so there is much less "
         "evidence than their number suggests. With few tested years the "
         "intervals are too narrow.",
     ))
 
 
-def _validation(results: results_lib.Results) -> str:
-    """Lists the points of the favorite.
+def _list_scores(results: results_lib.Results) -> str:
+    """List the points of the favorite.
 
     Args:
         results: Delivered results.
@@ -100,7 +110,7 @@ def _validation(results: results_lib.Results) -> str:
     Returns:
         Markdown table.
     """
-    return formatting.markdown_table(
+    return formatting.build_markdown_table(
         (
             "Crop",
             "Years ahead",
@@ -119,18 +129,20 @@ def _validation(results: results_lib.Results) -> str:
                 row["figures"],
                 row["tested_years"],
                 row["n_pairs"],
-                formatting.with_interval(row, "score", "score_", 1),
-                formatting.number(row["last_yield_score"], 1),
-                formatting.with_interval(row, "change", "change_", 1),
+                formatting.format_with_interval(row, "score", "score_", 1),
+                formatting.format_number(row["last_yield_score"], 1),
+                formatting.format_with_interval(row, "change", "change_", 1),
                 "yes" if row["favorite_supported"] else "no",
             )
-            for _, row in shown(results, "comparison_validation").iterrows()
+            for _, row in select_shown(
+                results, "comparison_validation"
+            ).iterrows()
         ],
     )
 
 
-def _limits(results: results_lib.Results) -> str:
-    """Lists what the limits tell about risk and potential.
+def _list_limits(results: results_lib.Results) -> str:
+    """List what the limits tell about risk and potential.
 
     Args:
         results: Delivered results.
@@ -138,7 +150,7 @@ def _limits(results: results_lib.Results) -> str:
     Returns:
         Markdown table.
     """
-    return formatting.markdown_table(
+    return formatting.build_markdown_table(
         (
             "Crop",
             "Years ahead",
@@ -153,18 +165,20 @@ def _limits(results: results_lib.Results) -> str:
                 row["crop"],
                 row["years_ahead"],
                 row["figures"],
-                formatting.with_interval(row, "floor", "floor_", 1),
+                formatting.format_with_interval(row, "floor", "floor_", 1),
                 "yes" if row["floor_supported"] else "no",
-                formatting.with_interval(row, "ceiling", "ceiling_", 1),
+                formatting.format_with_interval(row, "ceiling", "ceiling_", 1),
                 "yes" if row["ceiling_supported"] else "no",
             )
-            for _, row in shown(results, "comparison_validation").iterrows()
+            for _, row in select_shown(
+                results, "comparison_validation"
+            ).iterrows()
         ],
     )
 
 
-def _odds(results: results_lib.Results) -> str:
-    """Lists the wins by size of the difference.
+def _list_odds(results: results_lib.Results) -> str:
+    """List the wins by size of the difference.
 
     Args:
         results: Delivered results.
@@ -173,9 +187,10 @@ def _odds(results: results_lib.Results) -> str:
         Markdown table.
     """
     table = formatting.select(
-        shown(results, "comparison_odds"), figures=comparisons.OWN_FIGURES
+        select_shown(results, "comparison_odds"),
+        figures=comparisons.OWN_FIGURES,
     )
-    return formatting.markdown_table(
+    return formatting.build_markdown_table(
         (
             "Crop",
             "Years ahead",
@@ -192,9 +207,9 @@ def _odds(results: results_lib.Results) -> str:
                 row["years_ahead"],
                 f"from {row['min_gap_pct']}%",
                 row["n_pairs"],
-                formatting.number(row["win_pct"], 1),
-                formatting.number(row["tie_pct"], 1),
-                formatting.with_interval(row, "score", "score_", 1),
+                formatting.format_number(row["win_pct"], 1),
+                formatting.format_number(row["tie_pct"], 1),
+                formatting.format_with_interval(row, "score", "score_", 1),
                 row["verdict"],
             )
             for _, row in table[table["n_pairs"] > 0].iterrows()

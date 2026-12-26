@@ -110,7 +110,7 @@ _CLIMATE = "+ climate"
 _LAST_MONTHS = {"full": units.MONTHS_PER_YEAR, "partial": 9}
 _FEDERATION_AND_CLIMATE = "+ full-year Federation production and climate"
 # Start in the first year in which the EVA total matches the Federation's.
-_FIRST_MATCHING_YEAR = 2013
+FIRST_MATCHING_YEAR = 2013
 
 
 class NationalProduction:
@@ -136,12 +136,12 @@ class NationalProduction:
             change = national.estimate_change(
                 context.eva_national_t,
                 context.federation_monthly_t,
-                _FIRST_MATCHING_YEAR,
+                FIRST_MATCHING_YEAR,
                 month,
             )
             rows[f"change_{suffix}"] = rows["year"].map(change)
             rows[f"lag1_{suffix}"] = rows["lag1"] * rows[f"change_{suffix}"]
-        scheme = schemes.FutureYears(first=_FIRST_MATCHING_YEAR + 1)
+        scheme = schemes.FutureYears(first=FIRST_MATCHING_YEAR + 1)
         models = self._list_models(table)
         predictions = evaluator.predict([
             evaluator.Evaluation(rows, scheme, specs)

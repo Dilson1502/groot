@@ -1,5 +1,7 @@
 # What open data can say about coffee and cocoa yields in Colombia
 
+*Also in [Spanish](RESEARCH.es.md).*
+
 ## Abstract
 
 Whoever plants coffee or cocoa in Colombia decides for many years, with public
@@ -22,9 +24,10 @@ algorithms were used, how they were tested, what they cannot say and what could
 come next. No knowledge of statistics or of the code is needed. The terms are
 explained at the end.
 
-The pipeline writes this document together with [RESULTS.md](RESULTS.md), so
-every result comes from the delivered tables. The full tables are in `results/`,
-and the short list of choices is in [DECISIONS.md](DECISIONS.md).
+The pipeline writes this document, its Spanish version and
+[RESULTS.md](RESULTS.md), so every result comes from the delivered tables. The
+full tables are in `results/`, and the short list of choices is in
+[DECISIONS.md](DECISIONS.md).
 
 The organizations named here published the data. They did not take part in this
 work and do not endorse its conclusions.
