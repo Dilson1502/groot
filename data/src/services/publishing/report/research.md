@@ -338,23 +338,30 @@ A test is only worth as much as the rules set before it. These changed later:
 
 ### What it does
 
-Someone chooses a crop and a municipality, touches the map or writes the
-coordinates of a plot. The application answers with:
+Someone chooses a crop and a municipality, by its name or its department. The
+application answers with a short page, and each figure opens its explanation:
 
-- **The history** of the yield of the municipality, with the copied, adjusted or
-  discarded years marked, and a label of the quality of its data.
-- **The forecast** of the next years: the wide range, the narrow one and the
-  center, always with how often such ranges were right and their worst year.
-- **The class of the zone,** low, medium or high, from the ten nearest
+- **The level of the zone,** low, medium or high, from the ten nearest
   municipalities with the crop. It is only shown for a crop when the test of
   location supports it. Otherwise the application says that it does not know.
+- **The forecast** of the next years as a range, always with how often such
+  ranges were right and their worst year.
+- **The history** of the yield of the municipality, in the same chart, and a
+  label of the quality of its data.
 - **The surroundings:** suitability of UPRA, monthly rainfall, and the warming
   observed, also given as the change of elevation that equals it.
-- **A comparison** of up to four sites, with their histories and forecasts in
-  one chart.
+- **A comparison** of up to four municipalities, with their histories and
+  forecasts in one chart. Each crop has its own, because the yields of coffee
+  and cocoa cannot be compared.
+
+The coordinates and the elevation of a plot are optional. They only change the
+level of the zone and the elevation that is shown. The history and the forecast
+are always those of the chosen municipality. If the seat of another one is
+nearer, the application asks whether to change, because it does not know the
+municipal borders.
 
 It works in Spanish and in English, on a phone, in light and dark mode and with
-the keyboard. Every chart can also be read as a table.
+the keyboard.
 
 ### How it is built
 
@@ -381,9 +388,8 @@ flowchart LR
   or the new one, never a mix.
 - **Mistakes are explained.** If a point is not in Colombia, the application
   suggests the usual cause: swapped coordinates or a missing minus sign.
-- **Privacy.** Coordinates may point to someone's land. The server
-  does not store or log them, and they never travel in an address. The compared
-  sites are only kept in the browser of the person.
+- **Privacy.** Coordinates may point to someone's land. They are not stored, in
+  the server or in the browser, nor logged, and they never travel in an address.
 - **No advice.** It does not recommend investing or promise a harvest.
 - **Checks.** Each change passes tests of the style, the types, the language,
   the calculations, the database and the whole application.
