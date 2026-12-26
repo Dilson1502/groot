@@ -1,7 +1,8 @@
-"""Checks that every Python function documents its arguments and its return.
+"""Check that every Python function documents its arguments and its return.
 
 Linters accept private functions without a docstring; this project does not.
-Tests are left out, as the Google style guide allows.
+The test functions are left out, because their names say what they check, but
+not the fixtures and the other helpers of the tests.
 """
 
 import argparse
@@ -12,25 +13,28 @@ import re
 import sys
 
 _NOTHING = ("None", "NoReturn")
+_TEST_PREFIX = "test_"
 _GENERATORS = ("Iterator", "Generator", "Iterable")
 
 
-def _functions(tree: ast.Module) -> Iterator[ast.FunctionDef]:
-    """Finds the functions of a module, at any depth.
+def _find_functions(tree: ast.Module) -> Iterator[ast.FunctionDef]:
+    """Find the functions of a module, at any depth.
 
     Args:
         tree: Parsed module.
 
     Yields:
-        Each function.
+        Each function, except the ones that are tests.
     """
     for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef):
+        if isinstance(node, ast.FunctionDef) and not node.name.startswith(
+            _TEST_PREFIX
+        ):
             yield node
 
 
-def _section(docstring: str, name: str) -> str:
-    """Extracts a section of a docstring.
+def _extract_section(docstring: str, name: str) -> str:
+    """Extract a section of a docstring.
 
     Args:
         docstring: Text without indentation.
@@ -45,8 +49,8 @@ def _section(docstring: str, name: str) -> str:
     return found.group(1) if found else ""
 
 
-def _arguments(function: ast.FunctionDef) -> list[str]:
-    """Lists the arguments that must be documented.
+def _list_arguments(function: ast.FunctionDef) -> list[str]:
+    """List the arguments that must be documented.
 
     Args:
         function: Function to check.
@@ -63,8 +67,8 @@ def _arguments(function: ast.FunctionDef) -> list[str]:
     return [name for name in names if name not in {"self", "cls"}]
 
 
-def _problems(function: ast.FunctionDef) -> Iterator[str]:
-    """Finds what the docstring of a function lacks.
+def _find_problems(function: ast.FunctionDef) -> Iterator[str]:
+    """Find what the docstring of a function lacks.
 
     Args:
         function: Function to check.
@@ -76,8 +80,8 @@ def _problems(function: ast.FunctionDef) -> Iterator[str]:
     if docstring is None:
         yield "has no docstring"
         return
-    documented = _section(docstring, "Args")
-    for name in _arguments(function):
+    documented = _extract_section(docstring, "Args")
+    for name in _list_arguments(function):
         if not re.search(
             rf"^    {re.escape(name)}: ", documented, re.MULTILINE
         ):
@@ -90,20 +94,20 @@ def _problems(function: ast.FunctionDef) -> Iterator[str]:
     titles = ["Returns"]
     if returned.startswith(_GENERATORS):
         titles.append("Yields")
-    if not any(_section(docstring, title) for title in titles):
+    if not any(_extract_section(docstring, title) for title in titles):
         yield "does not document what it returns"
 
 
 def main() -> None:
-    """Prints every problem and fails when there is any."""
+    """Print every problem and fail when there is any."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folders", nargs="+", type=pathlib.Path)
     count = 0
     for folder in parser.parse_args().folders:
         for path in sorted(folder.rglob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
-            for function in _functions(tree):
-                for problem in _problems(function):
+            for function in _find_functions(tree):
+                for problem in _find_problems(function):
                     count += 1
                     print(
                         f"{path}:{function.lineno}: {function.name} {problem}"

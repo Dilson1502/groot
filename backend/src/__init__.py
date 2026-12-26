@@ -1,1 +1,1 @@
-"""Backend: serves the published dataset and assesses sites."""
+"""Serve the published dataset and assess sites."""

@@ -1,9 +1,15 @@
 /**
- * @fileoverview Every text of the page, in Spanish, the language of most of its
+ * @fileoverview Write every text of the page in Spanish, the language of most
+ * of its
  * readers. It has the same exports as `en.js`.
  */
 
-import {formatDate, numberFormatter, placeName, titleCase} from './format.js';
+import {
+  formatDate,
+  createNumberFormatter,
+  formatPlaceName,
+  convertToTitleCase,
+} from './format.js';
 
 /**
  * @import {
@@ -13,10 +19,12 @@ import {formatDate, numberFormatter, placeName, titleCase} from './format.js';
  * } from '../types.js'
  */
 
+/** Name the score of choosing at random between two, in %. */
+const CHANCE_PCT = 50;
 const LOCALE = 'es-CO';
 
 /**
- * Texts of `index.html`, by the value of their `data-text` attribute.
+ * List the texts of `index.html` by the value of their `data-text` attribute.
  * @type {Record<string, string>}
  */
 export const STATIC_TEXT = {
@@ -38,11 +46,11 @@ export const STATIC_TEXT = {
   guideTitle: 'Cómo leer los resultados',
 };
 
-/** Writes a number, with the decimals that are asked for. */
-export const formatNumber = numberFormatter(LOCALE);
+/** Write a number, with the decimals that are asked for. */
+export const formatNumber = createNumberFormatter(LOCALE);
 
 /**
- * Writes a percentage without decimals.
+ * Write a percentage without decimals.
  * @param {number} value Percentage.
  * @return {string} Text such as "80 %".
  */
@@ -51,16 +59,16 @@ export function formatPercent(value) {
 }
 
 /**
- * Writes a yield with its unit.
+ * Write a yield with its unit.
  * @param {number} value Yield.
  * @return {string} Text such as "1,05 t/ha".
  */
-function tons(value) {
+function formatTons(value) {
   return `${formatNumber(value, 2)} t/ha`;
 }
 
 /**
- * Writes two yields without their unit.
+ * Write two yields without their unit.
  * @param {number} low Lower one.
  * @param {number} high Higher one.
  * @return {string} The range.
@@ -70,13 +78,13 @@ export function formatRange(low, high) {
 }
 
 /**
- * Writes a value with its interval.
+ * Write a value with its interval.
  * @param {number} value Value.
  * @param {number} low Lower end.
  * @param {number} high Upper end.
  * @return {string} The value and, in brackets, the interval.
  */
-function interval(value, low, high) {
+function formatInterval(value, low, high) {
   const [middle, start, end] = [value, low, high].map((v) =>
     formatNumber(v, 2),
   );
@@ -84,11 +92,11 @@ function interval(value, low, high) {
 }
 
 /**
- * Chooses the conjunction that sounds right before a name.
+ * Choose the conjunction that sounds right before a name.
  * @param {string} name Name that follows.
  * @return {string} "e" before the sound of an "i", and "y" otherwise.
  */
-function and(name) {
+function chooseConjunction(name) {
   return /^h?[ií](?!e)/i.test(name) ? 'e' : 'y';
 }
 
@@ -133,7 +141,7 @@ const QUALITY_DETAIL = {
 };
 
 /**
- * Meaning of the flags that keep a value; the empty one is the usual case.
+ * Explain the flags that keep a value; the empty one is the usual case.
  * @type {Record<string, string>}
  */
 export const RECORD_FLAG = {
@@ -143,7 +151,7 @@ export const RECORD_FLAG = {
 };
 
 /**
- * Reasons to discard a record.
+ * Explain the reasons to discard a record.
  * @type {Record<string, string>}
  */
 export const DISCARD_REASON = {
@@ -174,12 +182,12 @@ const UNAVAILABLE =
   'No se pudieron cargar los datos. Inténtalo de nuevo en un momento.';
 
 /**
- * Explains an error of the API.
+ * Explain an error of the API.
  * @param {string} code Code of the error.
  * @param {Point|null} suggestion Point the person may have meant.
  * @return {string} The message.
  */
-export function apiErrorMessage(code, suggestion) {
+export function explainApiError(code, suggestion) {
   if (code === 'outside_colombia') return OUTSIDE_COLOMBIA;
   if (!suggestion) return UNAVAILABLE;
   const point = `${suggestion.lat}, ${suggestion.lon}`;
@@ -203,26 +211,26 @@ export const PICKER = {
   choose: 'Elegir',
   none: 'Sin resultados',
   /**
-   * Tells that the municipality has no records of a crop.
+   * Tell that the municipality has no records of a crop.
    * @param {Crop} crop Crop.
    * @param {Place} municipality Municipality.
    * @return {string} A sentence.
    */
   missing(crop, municipality) {
-    const name = titleCase(municipality.name);
+    const name = convertToTitleCase(municipality.name);
     return `No hay registros de ${CROP[crop]} en ${name}.`;
   },
 };
 
 export const MAP = {
   /**
-   * Describes the map.
+   * Describe the map.
    * @param {Place|null} municipality Marked municipality, if there is one.
    * @return {string} The description.
    */
   label(municipality) {
     return municipality
-      ? `Mapa de Colombia con ${placeName(municipality)}`
+      ? `Mapa de Colombia con ${formatPlaceName(municipality)}`
       : 'Mapa de Colombia';
   },
 };
@@ -231,7 +239,7 @@ export const PLOT = {
   title: 'Tu lote (opcional)',
   seat: 'Centro urbano (DANE)',
   /**
-   * Tells that the point of the person is in use.
+   * Tell that the point of the person is in use.
    * @param {Point} point Coordinates.
    * @return {string} The label.
    */
@@ -248,7 +256,7 @@ export const PLOT = {
   reset: 'Volver al centro urbano',
   invalidCoordinates: 'Escribe latitud y longitud, por ejemplo 1.85, -76.05.',
   /**
-   * Explains the valid elevations.
+   * Explain the valid elevations.
    * @param {number} max Highest elevation.
    * @return {string} The message.
    */
@@ -256,28 +264,28 @@ export const PLOT = {
     return `La altitud va de 0 a ${formatNumber(max)} metros.`;
   },
   /**
-   * Tells that the point is nearer to another municipality.
+   * Tell that the point is nearer to another municipality.
    * @param {Place} municipality The other one.
    * @return {string} A sentence.
    */
   nearer(municipality) {
-    return `Ese punto queda más cerca de ${placeName(municipality)}.`;
+    return `Ese punto queda más cerca de ${formatPlaceName(municipality)}.`;
   },
   /**
-   * Offers to change to the other municipality.
+   * Offer to change to the other municipality.
    * @param {Place} municipality The other one.
    * @return {string} The label of the button.
    */
   changeTo(municipality) {
-    return `Cambiar a ${titleCase(municipality.name)}`;
+    return `Cambiar a ${convertToTitleCase(municipality.name)}`;
   },
   /**
-   * Offers to keep the municipality.
+   * Offer to keep the municipality.
    * @param {Place} municipality Chosen municipality.
    * @return {string} The label of the button.
    */
   stayIn(municipality) {
-    return `Seguir en ${titleCase(municipality.name)}`;
+    return `Seguir en ${convertToTitleCase(municipality.name)}`;
   },
 };
 
@@ -293,7 +301,7 @@ export const LEVEL = {
   none: 'Sin nivel de zona',
   tooFar: 'No hay datos cerca',
   /**
-   * Tells in a few words why a crop has no levels.
+   * Tell in a few words why a crop has no levels.
    * @param {Crop} crop Crop.
    * @return {string} The reason.
    */
@@ -301,7 +309,7 @@ export const LEVEL = {
     return `En ${CROP[crop]} no es confiable`;
   },
   /**
-   * Describes the yields around a site.
+   * Describe the yields around a site.
    * @param {number} count Number of neighbors.
    * @param {Crop} crop Crop.
    * @param {PeriodZone} zone Yields of the neighbors.
@@ -312,13 +320,13 @@ export const LEVEL = {
     return (
       `En los ${count} municipios con ${CROP[crop]} más cercanos, el ` +
       `rendimiento habitual ha estado entre ${low} y ` +
-      `${tons(zone.high_t_ha)}. El promedio nacional es ` +
-      `${tons(zone.national_t_ha)}.`
+      `${formatTons(zone.high_t_ha)}. El promedio nacional es ` +
+      `${formatTons(zone.national_t_ha)}.`
     );
   },
   periodHeaders: ['En t/ha', 'Nivel', 'Promedio', 'Rango', 'País'],
   /**
-   * Builds the row of a period.
+   * Build the row of a period.
    * @param {string} label Years.
    * @param {PeriodZone} zone Yields of the neighbors.
    * @return {string[]} Cells.
@@ -335,7 +343,7 @@ export const LEVEL = {
     ];
   },
   /**
-   * Warns about a change of class.
+   * Warn about a change of class.
    * @param {YieldClass} before Class in the old period.
    * @param {YieldClass} after Class in the new period.
    * @param {Record<Period, string>} labels Years of each period.
@@ -355,7 +363,7 @@ export const LEVEL = {
     'describen lo que reportaron los municipios vecinos; no predicen tu ' +
     'cosecha.',
   /**
-   * Explains why a remote site has no level.
+   * Explain why a remote site has no level.
    * @param {Crop} crop Crop.
    * @param {NearbyMunicipality} nearest Nearest municipality with the crop.
    * @param {number} maxKm Farthest distance that is classified.
@@ -365,12 +373,12 @@ export const LEVEL = {
     const distance = formatNumber(nearest.distance_km);
     return (
       `El municipio con ${CROP[crop]} más cercano es ` +
-      `${placeName(nearest)}, a ${distance} km. A más de ${maxKm} km no ` +
+      `${formatPlaceName(nearest)}, a ${distance} km. A más de ${maxKm} km no ` +
       'clasificamos la zona, porque nada de lo observado la representa.'
     );
   },
   /**
-   * Explains why a crop has no levels.
+   * Explain why a crop has no levels.
    * @param {Crop} crop Crop.
    * @return {string} A paragraph.
    */
@@ -386,7 +394,7 @@ export const LEVEL = {
 export const FORECAST = {
   years: 'Año de la predicción',
   /**
-   * Titles a predicted year.
+   * Title a predicted year.
    * @param {number} year Year.
    * @return {string} The title.
    */
@@ -394,7 +402,7 @@ export const FORECAST = {
     return `Predicción ${year}`;
   },
   /**
-   * Titles a year with data.
+   * Title a year with data.
    * @param {number} year Year.
    * @return {string} The title.
    */
@@ -402,7 +410,7 @@ export const FORECAST = {
     return `Reportado en ${year}`;
   },
   /**
-   * Writes the central value.
+   * Write the central value.
    * @param {number} value Yield.
    * @return {string} The value with its name.
    */
@@ -410,7 +418,7 @@ export const FORECAST = {
     return `Centro: ${formatNumber(value, 2)}`;
   },
   /**
-   * Tells how often the limits were right.
+   * Tell how often the limits were right.
    * @param {number} times Times out of ten, rounded.
    * @param {number} percentage Exact percentage.
    * @return {string} The accuracy.
@@ -420,7 +428,7 @@ export const FORECAST = {
     return `Acierta ${times} de cada 10 (${exact})`;
   },
   /**
-   * Tells how often the limits were right, in fewer words.
+   * Tell how often the limits were right, in fewer words.
    * @param {number} percentage Percentage.
    * @return {string} The accuracy.
    */
@@ -428,7 +436,7 @@ export const FORECAST = {
     return `Acierto: ${formatPercent(percentage)}`;
   },
   /**
-   * Tells how often they were right in the worst year.
+   * Tell how often they were right in the worst year.
    * @param {number} percentage Percentage.
    * @return {string} The accuracy of that year.
    */
@@ -436,13 +444,13 @@ export const FORECAST = {
     return `Peor año: ${formatPercent(percentage)}`;
   },
   /**
-   * Describes the chart.
+   * Describe the chart.
    * @param {Crop} crop Crop.
    * @param {Place} municipality Municipality.
    * @return {string} The description.
    */
   chart(crop, municipality) {
-    const name = placeName(municipality);
+    const name = formatPlaceName(municipality);
     return (
       `Historia y predicción del rendimiento de ${CROP[crop]} en ${name}. ` +
       'Los datos están en «Ver tabla».'
@@ -454,7 +462,7 @@ export const FORECAST = {
     'El último dato repite el del año anterior. Si los límites están muy ' +
     'juntos, puede ser por los datos copiados y no por más certeza.',
   /**
-   * Tells that the municipality has no forecast.
+   * Tell that the municipality has no forecast.
    * @param {number} year Predicted year.
    * @return {string} A sentence.
    */
@@ -470,7 +478,7 @@ export const TABLE = {
   title: 'Historia y predicción',
   headers: ['Año', 't/ha', 'Hectáreas', 'Dato'],
   /**
-   * Describes a predicted year.
+   * Describe a predicted year.
    * @param {YieldForecast} forecast Forecast of the year.
    * @return {string} Central value and inner band.
    */
@@ -487,7 +495,7 @@ export const RELIABILITY = {
     'Predijimos años pasados sin ver el dato real. Estas veces cayó dentro ' +
     'del rango:',
   /**
-   * Names the figure of all the years.
+   * Name the figure of all the years.
    * @param {number} count Past years of the test.
    * @return {string} The label.
    */
@@ -495,7 +503,7 @@ export const RELIABILITY = {
     return `${count} años probados`;
   },
   /**
-   * Names the figure of the worst year.
+   * Name the figure of the worst year.
    * @param {number} year The year.
    * @return {string} The label.
    */
@@ -503,7 +511,7 @@ export const RELIABILITY = {
     return `El peor, ${year}`;
   },
   /**
-   * Compares the central value with repeating the previous year.
+   * Compare the central value with repeating the previous year.
    * @param {ForecastValidation} validation Test of the forecast.
    * @return {string} A sentence.
    */
@@ -548,7 +556,7 @@ export const RAINFALL = {
     'Dic',
   ],
   /**
-   * Writes an amount of rainfall.
+   * Write an amount of rainfall.
    * @param {number} total Millimeters.
    * @return {string} The amount with its unit.
    */
@@ -561,7 +569,7 @@ export const ELEVATION = {
   title: 'Altitud',
   aboveSea: 'sobre el mar',
   /**
-   * Writes an elevation.
+   * Write an elevation.
    * @param {number} meters Elevation.
    * @return {string} The elevation with its unit.
    */
@@ -573,7 +581,7 @@ export const ELEVATION = {
   noSeat: 'No conocemos la altitud del centro urbano.',
   noPlot: 'Escribe la altitud de tu lote para compararla con la zona.',
   /**
-   * Describes the elevation of the neighbors.
+   * Describe the elevation of the neighbors.
    * @param {ElevationRange} range Lowest and highest elevation.
    * @return {string} A sentence.
    */
@@ -584,7 +592,7 @@ export const ELEVATION = {
     );
   },
   /**
-   * Compares the plot with the neighbors.
+   * Compare the plot with the neighbors.
    * @param {number} elevation Elevation of the plot.
    * @param {ElevationRange} range Lowest and highest elevation.
    * @return {string} One or two sentences.
@@ -597,7 +605,7 @@ export const ELEVATION = {
     return `${plot} dentro de ese rango.`;
   },
   /**
-   * Describes the observed warming.
+   * Describe the observed warming.
    * @param {Warming} warming Trend.
    * @param {Metadata} metadata Years and parameters.
    * @return {string} A paragraph.
@@ -622,7 +630,7 @@ export const DATA = {
   title: 'Datos',
   ownYears: 'años propios',
   /**
-   * Explains the quality label.
+   * Explain the quality label.
    * @param {Quality} quality Label.
    * @return {string} A sentence.
    */
@@ -633,7 +641,7 @@ export const DATA = {
     'Un año propio no está copiado, ajustado ni descartado. En la gráfica, ' +
     'los copiados y los ajustados son círculos vacíos.',
   /**
-   * Explains the vertical line of the chart.
+   * Explain the vertical line of the chart.
    * @param {number} year Year in which the reporting system changed.
    * @return {string} A sentence.
    */
@@ -656,7 +664,7 @@ export const COMPARISON = {
   start: 'Comparar con otro municipio',
   see: 'Ver comparación',
   /**
-   * Titles the comparison of a crop.
+   * Title the comparison of a crop.
    * @param {Crop} crop Crop.
    * @return {string} The title.
    */
@@ -664,7 +672,7 @@ export const COMPARISON = {
     return `Comparar ${CROP[crop]}`;
   },
   /**
-   * Titles the list to add a municipality.
+   * Title the list to add a municipality.
    * @param {Crop} crop Crop.
    * @return {string} The title.
    */
@@ -672,10 +680,24 @@ export const COMPARISON = {
     return `Agregar ${CROP[crop]}`;
   },
   add: 'Agregar municipio',
-  empty: 'Agrega hasta 4 municipios.',
-  full: 'Ya hay 4, que es el máximo. Quita uno para agregar otro.',
   /**
-   * Describes the chart.
+   * Invite to add municipalities.
+   * @param {number} limit Highest number of municipalities.
+   * @return {string} A sentence.
+   */
+  empty(limit) {
+    return `Agrega hasta ${limit} municipios.`;
+  },
+  /**
+   * Tell that there is no room for another municipality.
+   * @param {number} limit Highest number of municipalities.
+   * @return {string} Two sentences.
+   */
+  full(limit) {
+    return `Ya hay ${limit}, que es el máximo. Quita uno para agregar otro.`;
+  },
+  /**
+   * Describe the chart.
    * @param {Crop} crop Crop.
    * @return {string} The description.
    */
@@ -687,7 +709,7 @@ export const COMPARISON = {
     );
   },
   /**
-   * Tells which of two municipalities would yield more.
+   * Tell which of two municipalities would yield more.
    * @param {string} first The one with the higher central value.
    * @param {string} second The next one.
    * @param {number} times Times out of ten.
@@ -697,16 +719,16 @@ export const COMPARISON = {
     return `${first} rendiría más que ${second} en ${times} de cada 10 casos.`;
   },
   /**
-   * Tells that the test does not separate two municipalities.
+   * Tell that the test does not separate two municipalities.
    * @param {string} first The one with the higher central value.
    * @param {string} second The next one.
    * @return {string} A sentence.
    */
   tied(first, second) {
-    return `Entre ${first} ${and(second)} ${second} no hay un favorito claro.`;
+    return `Entre ${first} ${chooseConjunction(second)} ${second} no hay un favorito claro.`;
   },
   /**
-   * Names the municipality with less risk.
+   * Name the municipality with less risk.
    * @param {string} name Name of the municipality.
    * @param {number} low Its lower limit.
    * @return {string} One or two sentences.
@@ -714,11 +736,11 @@ export const COMPARISON = {
   safest(name, low) {
     return (
       `Arriesga menos: ${name}. Tiene el límite bajo más alto ` +
-      `(${tons(low)}).`
+      `(${formatTons(low)}).`
     );
   },
   /**
-   * Names the municipality with more potential.
+   * Name the municipality with more potential.
    * @param {string} name Name of the municipality.
    * @param {number} high Its upper limit.
    * @return {string} One or two sentences.
@@ -726,11 +748,11 @@ export const COMPARISON = {
   highest(name, high) {
     return (
       `Mayor potencial: ${name}. Tiene el límite alto más alto ` +
-      `(${tons(high)}).`
+      `(${formatTons(high)}).`
     );
   },
   /**
-   * Names the municipality with less risk and more potential.
+   * Name the municipality with less risk and more potential.
    * @param {string} name Name of the municipality.
    * @return {string} A sentence.
    */
@@ -742,7 +764,7 @@ export const COMPARISON = {
   },
   why: '¿De dónde sale?',
   /**
-   * Names the button that takes a municipality out.
+   * Name the button that takes a municipality out.
    * @param {string} name Name of the municipality.
    * @return {string} The label.
    */
@@ -752,19 +774,19 @@ export const COMPARISON = {
 };
 
 /**
- * Writes a percentage with one decimal.
+ * Write a percentage with one decimal.
  * @param {number} value Percentage.
  * @return {string} Text such as "66,1 %".
  */
-function exactPercent(value) {
+function formatExactPercent(value) {
   return `${formatNumber(value, 1)}\u00a0%`;
 }
 
-/** Test of the comparison, in past years. */
+/** Explain the test of the comparison in past years. */
 export const ODDS = {
   title: '¿Cuál rendiría más?',
   /**
-   * Describes the test.
+   * Describe the test.
    * @param {number} years Past years of the test.
    * @return {string} A paragraph.
    */
@@ -779,7 +801,7 @@ export const ODDS = {
   },
   headers: ['Diferencia', 'Rindió más', 'Empate'],
   /**
-   * Names a group of pairs by the difference between their central values.
+   * Name a group of pairs by the difference between their central values.
    * @param {number} low Lower end, in %.
    * @param {number|null} high Upper end, or null in the last group.
    * @return {string} The label.
@@ -789,15 +811,15 @@ export const ODDS = {
     return `${low} a ${high}\u00a0%`;
   },
   /**
-   * Compares the forecast with choosing by the last yield.
+   * Compare the forecast with choosing by the last yield.
    * @param {ComparisonTest} test Test of the year.
    * @return {string} A paragraph.
    */
   simpleRule({score, last_yield_score: last}) {
     return (
-      `En total acertó el ${exactPercent(score)}, contando cada empate como ` +
-      `medio acierto; al azar sería el ${formatPercent(50)}. Elegir al que ` +
-      `más rindió en el último dato acertó el ${exactPercent(last)}.`
+      `En total acertó el ${formatExactPercent(score)}, contando cada empate como ` +
+      `medio acierto; al azar sería el ${formatPercent(CHANCE_PCT)}. Elegir al que ` +
+      `más rindió en el último dato acertó el ${formatExactPercent(last)}.`
     );
   },
   notSupported:
@@ -841,7 +863,7 @@ export const METHOD = {
   shown: 'Mostramos el nivel de la zona.',
   notShown: 'No mostramos un nivel de la zona.',
   /**
-   * Tells how often the ranges were right.
+   * Tell how often the ranges were right.
    * @param {ForecastValidation} validation Test of the forecast.
    * @return {string} A paragraph.
    */
@@ -860,7 +882,7 @@ export const METHOD = {
     );
   },
   /**
-   * Describes how well the method ranks zones.
+   * Describe how well the method ranks zones.
    * @param {Accuracy} accuracy Accuracy in unseen municipalities.
    * @param {Record<Period, string>} labels Years of each period.
    * @return {string} A paragraph.
@@ -871,12 +893,12 @@ export const METHOD = {
       `Entrenamos con ${labels.old} y probamos con ${labels.new}, en ` +
       'municipios que el método no había visto. La correlación entre el ' +
       'orden previsto y el real fue ' +
-      `${interval(accuracy.spearman, low, high)}; 1 sería perfecto y 0, ` +
+      `${formatInterval(accuracy.spearman, low, high)}; 1 sería perfecto y 0, ` +
       'azar.'
     );
   },
   /**
-   * Describes the zones marked as high and as low.
+   * Describe the zones marked as high and as low.
    * @param {Accuracy} accuracy Accuracy in unseen municipalities.
    * @return {string} A paragraph.
    */
@@ -892,7 +914,7 @@ export const METHOD = {
     );
   },
   /**
-   * Describes what climate adds to the model.
+   * Describe what climate adds to the model.
    * @param {Contribution} contribution Change in R².
    * @return {string} A sentence.
    */
@@ -916,7 +938,7 @@ export const METHOD = {
 export const SOURCES = {
   title: 'Fuentes',
   /**
-   * Names a source.
+   * Name a source.
    * @param {string} id Identifier.
    * @return {string} The name, or the identifier when it is unknown.
    */
@@ -924,7 +946,7 @@ export const SOURCES = {
     return SOURCE[id] ?? id;
   },
   /**
-   * Tells when a source was downloaded.
+   * Tell when a source was downloaded.
    * @param {string} date Date as YYYY-MM-DD.
    * @return {string} End of the sentence that starts with the name.
    */

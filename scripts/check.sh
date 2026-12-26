@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Checks the style, the types, the language and the tests of the repository.
+# Check the style, the types, the language and the tests of the repository.
 # Runs in the container of scripts/Dockerfile:
 #   docker compose run --rm checks        reports every problem.
 #   docker compose run --rm checks fix    fixes the format first.
@@ -16,7 +16,7 @@ names=()
 pids=()
 
 #######################################
-# Starts one check without waiting for it.
+# Start one check without waiting for it.
 # Globals:
 #   logs, names, pids
 # Arguments:
@@ -33,7 +33,7 @@ check() {
 }
 
 #######################################
-# Waits for every check, so that one failure does not hide the others.
+# Wait for every check, so that one failure does not hide the others.
 # Globals:
 #   logs, names, pids
 # Outputs:
@@ -61,20 +61,20 @@ report() {
 }
 
 #######################################
-# Runs a command in a folder.
+# Run a command in a folder.
 # Arguments:
 #   Folder, and the command with its arguments.
 # Returns:
 #   The status of the command.
 #######################################
-in_folder() {
+run_in_folder() {
   local folder="$1"
   shift
   (cd "${folder}" && PYTHONPATH="${PWD}" "$@")
 }
 
 #######################################
-# Fixes what the tools can fix on their own.
+# Fix what the tools can fix on their own.
 # Globals:
 #   NODE_TOOLS, SHELL_FILES
 #######################################
@@ -82,13 +82,13 @@ fix() {
   ruff check --quiet --fix .
   ruff format .
   shfmt -i 2 -ci -w "${SHELL_FILES[@]}"
-  in_folder frontend node "${NODE_TOOLS}/eslint/bin/eslint.js" --fix .
-  in_folder frontend node "${NODE_TOOLS}/prettier/bin/prettier.cjs" \
+  run_in_folder frontend node "${NODE_TOOLS}/eslint/bin/eslint.js" --fix .
+  run_in_folder frontend node "${NODE_TOOLS}/prettier/bin/prettier.cjs" \
     --log-level warn --write .
 }
 
 #######################################
-# Runs every check at the same time.
+# Run every check at the same time.
 # Globals:
 #   CONFIG, NODE_TOOLS, SHELL_FILES
 # Arguments:
@@ -103,30 +103,31 @@ main() {
   check "language" python scripts/check_language.py
   check "Python format" ruff format --check .
   check "Python style" ruff check .
+  check "wording" python scripts/check_wording.py
   check "Python docstrings" \
-    python scripts/check_docstrings.py data/src backend/src database/migrations scripts
+    python scripts/check_docstrings.py data/src data/tests backend database scripts
   local part
   for part in data backend; do
-    check "Python types: ${part}" in_folder "${part}" \
+    check "Python types: ${part}" run_in_folder "${part}" \
       mypy --config-file "${CONFIG}" --cache-dir "/tmp/mypy/${part}" src tests
   done
-  check "Python types: database" in_folder database \
+  check "Python types: database" run_in_folder database \
     mypy --config-file "${CONFIG}" --cache-dir /tmp/mypy/database \
     migrations tests
   check "Python types: scripts" \
     mypy --cache-dir /tmp/mypy/scripts scripts/*.py
   check "shell format" shfmt -i 2 -ci -d "${SHELL_FILES[@]}"
   check "shell style" shellcheck "${SHELL_FILES[@]}"
-  check "JavaScript, HTML and CSS format" in_folder frontend \
+  check "JavaScript, HTML and CSS format" run_in_folder frontend \
     node "${NODE_TOOLS}/prettier/bin/prettier.cjs" --check .
-  check "JavaScript style" in_folder frontend \
+  check "JavaScript style" run_in_folder frontend \
     node "${NODE_TOOLS}/eslint/bin/eslint.js" --max-warnings 0 .
-  check "JavaScript types" in_folder frontend \
+  check "JavaScript types" run_in_folder frontend \
     node "${NODE_TOOLS}/typescript/bin/tsc"
-  check "tests: data" in_folder data pytest -q tests
-  check "tests: backend" in_folder backend pytest -q tests
-  check "tests: database" in_folder database pytest -q tests
-  check "tests: frontend" in_folder frontend node --test tests/app.test.mjs
+  check "tests: data" run_in_folder data pytest -q tests
+  check "tests: backend" run_in_folder backend pytest -q tests
+  check "tests: database" run_in_folder database pytest -q tests
+  check "tests: frontend" run_in_folder frontend node --test tests/app.test.mjs
 
   report
 }

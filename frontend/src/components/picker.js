@@ -1,16 +1,17 @@
 /**
- * @fileoverview List to choose a municipality: by name, or first the department
+ * @fileoverview Choose a municipality from a list: by name, or first the
+ * department
  * and then the municipality.
  */
 
-import {titleCase} from '../i18n/format.js';
+import {convertToTitleCase} from '../i18n/format.js';
 import {messages} from '../i18n/index.js';
 import {
   groupByDepartment,
   searchMunicipalities,
 } from '../services/municipality_list.js';
 import {h} from './dom.js';
-import {icon, levelBars} from './marks.js';
+import {drawIcon, drawLevelBars} from './marks.js';
 
 /** @import {Crop, Municipality} from '../types.js' */
 
@@ -26,13 +27,13 @@ import {icon, levelBars} from './marks.js';
  */
 
 /**
- * Creates an entry of the list.
+ * Create an entry of the list.
  * @param {string} name Name.
  * @param {Array<Node|string|null>} detail What goes at the end.
  * @param {() => void} onclick What to do when it is chosen.
  * @return {HTMLElement} The entry.
  */
-function entry(name, detail, onclick) {
+function createEntry(name, detail, onclick) {
   return h(
     'li',
     {},
@@ -46,11 +47,11 @@ function entry(name, detail, onclick) {
 }
 
 /**
- * Creates the content of the panel to choose a municipality.
+ * Create the content of the panel to choose a municipality.
  * @param {PickerOptions} options Municipalities and events.
  * @return {Node[]} The search field and the list.
  */
-export function picker(options) {
+export function createPicker(options) {
   const {municipalities, crop, onPick} = options;
   const groups = groupByDepartment(municipalities);
   let department = groups.has(options.department ?? '')
@@ -61,7 +62,7 @@ export function picker(options) {
   const back = h(
     'button',
     {type: 'button', class: 'link-button', onclick: () => open(null)},
-    icon('back'),
+    drawIcon('back'),
     messages.PICKER.departments,
   );
   const search = /** @type {HTMLInputElement} */ (
@@ -78,29 +79,29 @@ export function picker(options) {
   );
 
   /**
-   * Creates the entry of a municipality.
+   * Create the entry of a municipality.
    * @param {Municipality} municipality Municipality.
    * @param {boolean} withDepartment Whether to tell its department.
    * @return {HTMLElement} The entry.
    */
-  const municipalityEntry = (municipality, withDepartment) => {
+  const createMunicipalityEntry = (municipality, withDepartment) => {
     const level = municipality.zone_classes[crop];
     const detail = [
-      withDepartment ? titleCase(municipality.department) : null,
+      withDepartment ? convertToTitleCase(municipality.department) : null,
       ...(level
         ? [
-            levelBars(level),
+            drawLevelBars(level),
             h('span', {class: 'hidden-text'}, messages.LEVEL.name[level]),
           ]
         : []),
     ];
-    return entry(titleCase(municipality.name), detail, () =>
+    return createEntry(convertToTitleCase(municipality.name), detail, () =>
       onPick(municipality),
     );
   };
 
   /**
-   * Draws the entries that fit what is typed and the open department.
+   * Draw the entries that fit what is typed and the open department.
    * @return {void}
    */
   const draw = () => {
@@ -108,13 +109,15 @@ export function picker(options) {
     let entries;
     if (isSearch) {
       const found = searchMunicipalities(municipalities, search.value);
-      entries = found.map((m) => municipalityEntry(m, true));
+      entries = found.map((m) => createMunicipalityEntry(m, true));
     } else if (department) {
       const inside = groups.get(department) ?? [];
-      entries = inside.map((m) => municipalityEntry(m, false));
+      entries = inside.map((m) => createMunicipalityEntry(m, false));
     } else {
       entries = [...groups].map(([name, inside]) =>
-        entry(titleCase(name), [String(inside.length)], () => open(name)),
+        createEntry(convertToTitleCase(name), [String(inside.length)], () =>
+          open(name),
+        ),
       );
     }
     back.hidden = isSearch || !department;
@@ -123,19 +126,19 @@ export function picker(options) {
   };
 
   /**
-   * Opens a department, or the list of all of them.
+   * Open a department, or the list of all of them.
    * @param {string|null} name Department, or null.
    * @return {void}
    */
   const open = (name) => {
     department = name;
     draw();
-    // The button that was pressed is gone: the keyboard goes on from the list.
+    // Move the focus to the list, because the button that was pressed is gone.
     list.querySelector('button')?.focus();
   };
 
   /**
-   * Chooses the only result with Enter, or goes to the first of several.
+   * Choose the only result with Enter, or go to the first of several.
    * @param {KeyboardEvent} event Key pressed in the search field.
    * @return {void}
    */

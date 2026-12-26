@@ -1,5 +1,6 @@
 /**
- * @fileoverview Finds and creates elements. Text always enters as text, never as HTML.
+ * @fileoverview Find and create elements. Text always enters as text, never as
+ * HTML.
  */
 
 /** @typedef {Node|string|null|undefined} Child */
@@ -8,27 +9,27 @@
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 /**
- * Finds an element of the page.
+ * Find an element of the page.
  * @param {string} id Identifier.
  * @return {HTMLElement} The element.
  */
-export function byId(id) {
+export function findById(id) {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Missing element: ${id}`);
   return node;
 }
 
 /**
- * Finds a text field of the page.
+ * Find a text field of the page.
  * @param {string} id Identifier.
  * @return {HTMLInputElement} The field.
  */
-export function inputById(id) {
-  return /** @type {HTMLInputElement} */ (byId(id));
+export function findInputById(id) {
+  return /** @type {HTMLInputElement} */ (findById(id));
 }
 
 /**
- * Sets attributes and appends children.
+ * Set attributes and append children.
  * @template {Element} T
  * @param {T} node Element to complete.
  * @param {Attributes} attributes Keys such as "onclick" register events.
@@ -50,7 +51,7 @@ function complete(node, attributes, children) {
 }
 
 /**
- * Creates an HTML element.
+ * Create an HTML element.
  * @param {string} tag Name of the element.
  * @param {Attributes} attributes Keys such as "onclick" register events.
  * @param {...(Child|Child[])} children Content.
@@ -61,7 +62,7 @@ export function h(tag, attributes = {}, ...children) {
 }
 
 /**
- * Creates an SVG element.
+ * Create an SVG element.
  * @param {string} tag Name of the element.
  * @param {Attributes} attributes Attributes.
  * @param {...(Child|Child[])} children Content.
@@ -76,12 +77,12 @@ export function s(tag, attributes = {}, ...children) {
 }
 
 /**
- * Creates a table with headers.
+ * Create a table with headers.
  * @param {string[]} headers Titles of the columns.
  * @param {string[][]} rows The first cell is the header of its row.
  * @return {HTMLElement} The table.
  */
-export function table(headers, rows) {
+export function createTable(headers, rows) {
   const titles = headers.map((title) => h('th', {scope: 'col'}, title));
   const body = rows.map(([first, ...rest]) =>
     h(

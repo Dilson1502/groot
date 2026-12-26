@@ -43,12 +43,12 @@ _TABLES = (
 
 
 def upgrade() -> None:
-    """Creates the tables, empty until the next load."""
+    """Create the tables, empty until the next load."""
     for table in _TABLES:
         op.execute(table)
 
 
 def downgrade() -> None:
-    """Drops the tables, which the pipeline can load again."""
+    """Drop the tables, which the pipeline can load again."""
     op.execute("DROP TABLE serving.forecast_validation")
     op.execute("DROP TABLE serving.yield_forecasts")

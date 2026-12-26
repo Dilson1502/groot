@@ -1,11 +1,11 @@
 /**
- * @fileoverview Reads what the person types: coordinates and elevation. No DOM
+ * @fileoverview Read what the person types: coordinates and elevation. No DOM
  * access.
  */
 
 /** @import {Point} from '../types.js' */
 
-/** Highest point of the country, rounded up, in meters. */
+/** Round up the highest point of the country, in meters. */
 export const MAX_ELEVATION_M = 5800;
 
 const NUMBER = '[+-]?\\d{1,3}(?:[.,]\\d+)?';
@@ -14,7 +14,7 @@ const COORDINATES = new RegExp(
 );
 
 /**
- * Reads "latitude, longitude". Accepts a decimal point or comma.
+ * Read "latitude, longitude". Accepts a decimal point or comma.
  * @param {string} text What the person typed.
  * @return {Point|null} Null when the text is not two numbers.
  */
@@ -26,7 +26,7 @@ export function parseCoordinates(text) {
 }
 
 /**
- * Reads an elevation. "1,500", "1.500" and "1500" are the same: no elevation
+ * Read an elevation. "1,500", "1.500" and "1500" are the same: no elevation
  * needs three decimals, so the symbol separates thousands.
  * @param {string} text What the person typed.
  * @return {number} Meters, or NaN when it is not a possible elevation.

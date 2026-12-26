@@ -7,14 +7,14 @@ server {
     gzip on;
     gzip_types text/css application/javascript image/svg+xml;
 
-    # The policy prevents the page from requesting anything from other servers.
+    # Prevent the page from requesting anything from other servers.
     add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'" always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;
-    # After the analysis is repeated, the browser must see the new data.
+    # Make the browser see the new data after the analysis is repeated.
     add_header Cache-Control no-cache always;
 
-    # Looks up the backend again every few seconds: its address changes when it
+    # Look up the backend again every few seconds: its address changes when it
     # is deployed, and nginx would keep the old one until its own restart.
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
 
@@ -23,7 +23,7 @@ server {
         proxy_pass $backend;
         proxy_set_header Host $host;
         proxy_read_timeout 30s;
-        # Coordinates may point to someone's land: they are not written to the log.
+        # Never log the coordinates: they may point to someone's land.
         # nginx adds the whole request to its errors, so those are dropped too.
         access_log off;
         error_log /dev/null;

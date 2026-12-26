@@ -1,4 +1,4 @@
-# Checks every pull request and every merge. It never deploys and uses no
+# Check every pull request and every merge. It never deploys and uses no
 # secrets, so it is safe for pull requests from forks.
 name: CI
 

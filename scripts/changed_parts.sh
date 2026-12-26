@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Tells which parts of the app changed since a commit, to deploy only those.
+# Tell which parts of the app changed since a commit, to deploy only those.
 #   scripts/changed_parts.sh COMMIT
 
 set -euo pipefail
@@ -8,7 +8,7 @@ set -euo pipefail
 readonly PARTS=(database backend frontend)
 
 #######################################
-# Compares the folder of each part with the commit.
+# Compare the folder of each part with the commit.
 # Globals:
 #   PARTS
 # Arguments:

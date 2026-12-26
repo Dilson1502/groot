@@ -1,1 +1,1 @@
-"""Use cases."""
+"""Solve the use cases."""

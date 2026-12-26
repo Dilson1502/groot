@@ -1,4 +1,4 @@
-"""HTTP routes. They only translate between HTTP and the services."""
+"""Translate between HTTP and the services, without any other logic."""
 
 from typing import Annotated
 
@@ -10,17 +10,20 @@ from src.services import catalog
 from src.services import dataset_store
 from src.services import site_assessment
 
-router = fastapi.APIRouter(prefix="/api/v1")
+_PREFIX = "/api/v1"
+_HEALTHY = "ok"
 
-# Without limits on purpose: the validation explains what is wrong with each
+router = fastapi.APIRouter(prefix=_PREFIX)
+
+# Accept any number on purpose: the validation explains what is wrong with each
 # site.
 _Degrees = Annotated[float, fastapi.Body(allow_inf_nan=False)]
 _Crop = Annotated[dataset.Crop, fastapi.Body()]
 _Code = Annotated[str | None, fastapi.Body()]
 
 
-def _current_dataset(request: fastapi.Request) -> dataset.Dataset:
-    """Gives the current dataset to the routes.
+def _get_current_dataset(request: fastapi.Request) -> dataset.Dataset:
+    """Give the current dataset to the routes.
 
     Args:
         request: Request received.
@@ -32,12 +35,12 @@ def _current_dataset(request: fastapi.Request) -> dataset.Dataset:
     return store.get()
 
 
-_Data = Annotated[dataset.Dataset, fastapi.Depends(_current_dataset)]
+_Data = Annotated[dataset.Dataset, fastapi.Depends(_get_current_dataset)]
 
 
 @router.get("/health")
-def health(data: _Data) -> responses.Health:
-    """Answers only when the dataset can be read.
+def check_health(data: _Data) -> responses.Health:
+    """Answer only when the dataset can be read.
 
     Args:
         data: Current dataset.
@@ -46,12 +49,12 @@ def health(data: _Data) -> responses.Health:
         The state of the service.
     """
     del data
-    return responses.Health("ok")
+    return responses.Health(_HEALTHY)
 
 
 @router.get("/metadata")
-def metadata(data: _Data) -> dataset.Metadata:
-    """Returns periods, validation results, sources and country outline.
+def get_metadata(data: _Data) -> dataset.Metadata:
+    """Return periods, validation results, sources and country outline.
 
     Args:
         data: Current dataset.
@@ -63,10 +66,10 @@ def metadata(data: _Data) -> dataset.Metadata:
 
 
 @router.get("/municipalities")
-def municipalities(
+def list_municipalities(
     request: fastapi.Request, data: _Data
 ) -> list[responses.MunicipalitySummary]:
-    """Returns the municipalities with their coordinates, crops and zones.
+    """Return the municipalities with their coordinates, crops and zones.
 
     Args:
         request: Request received.
@@ -79,17 +82,17 @@ def municipalities(
     return municipality_catalog.list_municipalities(data)
 
 
-# POST, although it changes nothing: servers log the addresses, and the
+# Use POST, although it changes nothing: servers log the addresses, and the
 # coordinates may point to someone's land. The body is not logged.
 @router.post("/assessment")
-def assessment(
+def assess_site(
     data: _Data,
     lat: _Degrees,
     lon: _Degrees,
     crop: _Crop,
     municipality: _Code = None,
 ) -> responses.SiteAssessment | responses.InvalidSite:
-    """Returns what happened around a site for a crop.
+    """Return what happened around a site for a crop.
 
     Args:
         data: Current dataset.

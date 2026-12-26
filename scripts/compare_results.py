@@ -1,4 +1,4 @@
-"""Compares the result tables with the ones of a Git revision.
+"""Compare the result tables with the ones of a Git revision.
 
 A change that should not alter the figures, such as moving code, must report
 that every table is equal.
@@ -13,11 +13,13 @@ import sys
 import pandas as pd
 
 _RESULTS = pathlib.Path("docs/results")
+# Ignore smaller differences, which come from the rounding of the tables.
 _TOLERANCE = 0.001
+_PARQUET = ".parquet"
 
 
-def _committed_files(revision: str) -> set[str]:
-    """Lists the result tables of a revision.
+def _list_committed_files(revision: str) -> set[str]:
+    """List the result tables of a revision.
 
     Args:
         revision: Git revision.
@@ -30,8 +32,8 @@ def _committed_files(revision: str) -> set[str]:
     return {pathlib.PurePath(line).name for line in output.stdout.splitlines()}
 
 
-def _read(name: str, content: bytes) -> pd.DataFrame:
-    """Reads a table.
+def _read_table(name: str, content: bytes) -> pd.DataFrame:
+    """Read a table.
 
     Args:
         name: Name of the file, whose extension tells the format.
@@ -40,13 +42,13 @@ def _read(name: str, content: bytes) -> pd.DataFrame:
     Returns:
         The table.
     """
-    if name.endswith(".parquet"):
+    if name.endswith(_PARQUET):
         return pd.read_parquet(io.BytesIO(content))
     return pd.read_csv(io.BytesIO(content), dtype={"code": str})
 
 
-def _difference(name: str, revision: str) -> str:
-    """Compares a table with its committed version.
+def _compare_table(name: str, revision: str) -> str:
+    """Compare a table with its committed version.
 
     Args:
         name: Name of the file.
@@ -57,8 +59,8 @@ def _difference(name: str, revision: str) -> str:
     """
     command = ["git", "show", f"{revision}:{(_RESULTS / name).as_posix()}"]
     old_content = subprocess.run(command, check=True, capture_output=True)
-    old = _read(name, old_content.stdout)
-    new = _read(name, (_RESULTS / name).read_bytes())
+    old = _read_table(name, old_content.stdout)
+    new = _read_table(name, (_RESULTS / name).read_bytes())
     try:
         pd.testing.assert_frame_equal(
             old, new, check_exact=False, rtol=0, atol=_TOLERANCE
@@ -69,11 +71,11 @@ def _difference(name: str, revision: str) -> str:
 
 
 def main() -> None:
-    """Prints the result for each table and fails when any changed."""
+    """Print the result for each table and fail when any changed."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("revision", nargs="?", default="HEAD")
     revision = parser.parse_args().revision
-    committed = _committed_files(revision)
+    committed = _list_committed_files(revision)
     current = {path.name for path in _RESULTS.iterdir()}
     changed = 0
     for name in sorted(committed | current):
@@ -82,7 +84,7 @@ def main() -> None:
         elif name not in committed:
             message = "new"
         else:
-            message = _difference(name, revision)
+            message = _compare_table(name, revision)
         changed += bool(message)
         print(f"{name}: {message or 'equal'}")
     if changed:

@@ -40,12 +40,12 @@ _TABLES = (
 
 
 def upgrade() -> None:
-    """Creates the tables. They are empty until the next load."""
+    """Create the tables. They are empty until the next load."""
     for table in _TABLES:
         op.execute(table)
 
 
 def downgrade() -> None:
-    """Deletes the tables."""
+    """Delete the tables."""
     op.execute("DROP TABLE serving.comparison_odds")
     op.execute("DROP TABLE serving.comparison_tests")

@@ -1,5 +1,5 @@
 /**
- * @fileoverview Connects the API, the choices of the person and the views.
+ * @fileoverview Connect the API, the choices of the person and the views.
  */
 
 import {
@@ -8,20 +8,20 @@ import {
   fetchMetadata,
   fetchMunicipalities,
 } from './clients/backend.js';
-import {comparisonView} from './components/comparison_view.js';
-import {byId, h, inputById} from './components/dom.js';
-import {guideView} from './components/guide_view.js';
-import {locatorMap} from './components/map.js';
-import {icon} from './components/marks.js';
-import {picker} from './components/picker.js';
-import {plotForm} from './components/plot_form.js';
-import {missingView, resultView} from './components/result_view.js';
+import {createComparisonView} from './components/comparison_view.js';
+import {findById, h, findInputById} from './components/dom.js';
+import {createGuideView} from './components/guide_view.js';
+import {drawLocatorMap} from './components/map.js';
+import {drawIcon} from './components/marks.js';
+import {createPicker} from './components/picker.js';
+import {createPlotForm} from './components/plot_form.js';
+import {createMissingView, createResultView} from './components/result_view.js';
 import {Sheet} from './components/sheet.js';
-import {titleCase} from './i18n/format.js';
+import {convertToTitleCase} from './i18n/format.js';
 import {messages, setLanguage} from './i18n/index.js';
 import {AddResult, ComparisonList, LIMIT} from './services/comparison_list.js';
 import {
-  addressIn,
+  buildAddress,
   isLanguage,
   readLanguage,
   storeLanguage,
@@ -40,20 +40,20 @@ import {CROPS} from './services/summaries.js';
 const TABS = ['explore', 'compare', 'guide'];
 
 /**
- * Explains a failure to the person.
+ * Explain a failure to the person.
  * @param {unknown} failure What was thrown.
  * @return {Message} The message.
  */
 function describeFailure(failure) {
   if (!(failure instanceof ApiError)) throw failure;
   const {code, suggestion} = failure;
-  return () => messages.apiErrorMessage(code, suggestion);
+  return () => messages.explainApiError(code, suggestion);
 }
 
-/** Coordinates the page. */
+/** Coordinate the page. */
 class Application {
   /**
-   * Creates the parts of the page.
+   * Create the parts of the page.
    * @param {Municipality[]} municipalities Every municipality.
    * @param {Metadata} metadata Validation results, sources and outline.
    * @param {Storage|null} storage Browser storage, if it is available.
@@ -77,19 +77,20 @@ class Application {
     this.lastQuery_ = 0;
     this.lastComparison_ = 0;
     /**
-     * Answers about the seats, which the comparison asks for many times.
+     * Keep the answers about the seats, which the comparison asks for many
+     * times.
      * @type {Map<string, Promise<Assessment>>}
      */
     this.seats_ = new Map();
   }
 
   /**
-   * Connects the events and draws the initial state.
+   * Connect the events and draw the initial state.
    * @return {Promise<void>} Resolves when the comparison is drawn.
    */
   start() {
     for (const crop of CROPS) {
-      inputById(`crop-${crop}`).addEventListener('change', () =>
+      findInputById(`crop-${crop}`).addEventListener('change', () =>
         this.changeCrop_(crop),
       );
     }
@@ -100,24 +101,26 @@ class Application {
         if (tab) this.openTab_(tab);
       });
     }
-    byId('search').addEventListener('click', () => this.pick_(null, true));
-    byId('department').addEventListener('click', () => this.pick_(null));
-    byId('municipality').addEventListener('click', () =>
+    findById('search').addEventListener('click', () => this.pick_(null, true));
+    findById('department').addEventListener('click', () => this.pick_(null));
+    findById('municipality').addEventListener('click', () =>
       this.pick_(this.selection_.department),
     );
-    byId('change').addEventListener('click', () => {
+    findById('change').addEventListener('click', () => {
       this.showForm_(document.body.dataset.form !== 'open');
     });
     return this.draw();
   }
 
   /**
-   * Draws everything in the current language, without repeating the query.
+   * Draw everything in the current language, without repeating the query.
    * @return {Promise<void>} Resolves when the comparison is drawn.
    */
   draw() {
-    byId('guide-content').replaceChildren(...guideView(this.metadata_));
-    byId('notice').textContent = this.error_?.() ?? '';
+    findById('guide-content').replaceChildren(
+      ...createGuideView(this.metadata_),
+    );
+    findById('notice').textContent = this.error_?.() ?? '';
     this.drawSelection_();
     this.drawTabs_();
     this.drawResult_();
@@ -125,7 +128,7 @@ class Application {
   }
 
   /**
-   * Opens a part of the page.
+   * Open a part of the page.
    * @param {Tab} tab Part to open.
    * @return {void}
    * @private
@@ -133,24 +136,24 @@ class Application {
   openTab_(tab) {
     this.tab_ = tab;
     this.showForm_(false);
-    byId('comparison-notice').textContent = '';
+    findById('comparison-notice').textContent = '';
     this.drawTabs_();
     window.scrollTo({top: 0});
   }
 
   /**
-   * Shows or hides the form on small screens once there is a municipality.
+   * Show or hide the form on small screens once there is a municipality.
    * @param {boolean} isOpen Whether to show it.
    * @return {void}
    * @private
    */
   showForm_(isOpen) {
     document.body.dataset.form = isOpen ? 'open' : 'closed';
-    byId('change').setAttribute('aria-expanded', String(isOpen));
+    findById('change').setAttribute('aria-expanded', String(isOpen));
   }
 
   /**
-   * Changes the crop of the whole page. The municipality stays.
+   * Change the crop of the whole page. The municipality stays.
    * @param {Crop} crop New crop.
    * @return {void}
    * @private
@@ -158,14 +161,14 @@ class Application {
   changeCrop_(crop) {
     this.selection_.crop = crop;
     this.showForm_(false);
-    byId('comparison-notice').textContent = '';
+    findById('comparison-notice').textContent = '';
     this.drawSelection_();
     this.drawComparison_();
     this.query_();
   }
 
   /**
-   * Opens the list to choose the municipality of the result.
+   * Open the list to choose the municipality of the result.
    * @param {string|null} department Department to open, or null for all.
    * @param {boolean} [focusSearch] Whether to start typing at once.
    * @return {void}
@@ -181,7 +184,7 @@ class Application {
   }
 
   /**
-   * Opens the list of the municipalities with the chosen crop.
+   * Open the list of the municipalities with the chosen crop.
    * @param {{title: string, department: string|null, focusSearch: boolean,
    *     onPick: (municipality: Municipality) => void}} options Title, what to
    *     show first and what to do with the chosen one.
@@ -193,7 +196,7 @@ class Application {
     const municipalities = this.municipalities_.filter((m) =>
       m.crops.includes(crop),
     );
-    const content = picker({
+    const content = createPicker({
       ...options,
       municipalities,
       crop,
@@ -206,7 +209,7 @@ class Application {
   }
 
   /**
-   * Shows the result of a municipality.
+   * Show the result of a municipality.
    * @param {Municipality} municipality Chosen municipality.
    * @return {Promise<void>} Resolves when the result is drawn.
    * @private
@@ -220,7 +223,7 @@ class Application {
   }
 
   /**
-   * Asks for the chosen municipality and shows the result.
+   * Ask for the chosen municipality and show the result.
    * @return {Promise<void>} Resolves when the result is drawn.
    * @private
    */
@@ -239,24 +242,25 @@ class Application {
         error = describeFailure(failure);
       }
     }
-    // A later query may have finished first: its result is the one that counts.
+    // Drop this result if there is a later query, which may have finished
+    // first.
     if (query !== this.lastQuery_) return;
     this.assessment_ = assessment;
     this.error_ = error;
-    byId('notice').textContent = error?.() ?? '';
+    findById('notice').textContent = error?.() ?? '';
     if (error) this.showForm_(true);
     this.drawResult_();
   }
 
   /**
-   * Opens the form with the coordinates of the plot.
+   * Open the form with the coordinates of the plot.
    * @return {void}
    * @private
    */
   editPlot_() {
     const {municipality, site} = this.selection_;
     if (!municipality || !site) return;
-    const content = plotForm({
+    const content = createPlotForm({
       site,
       municipality,
       onPoint: (point, elevation) =>
@@ -270,7 +274,7 @@ class Application {
   }
 
   /**
-   * Closes the form of the plot and shows the result again.
+   * Close the form of the plot and show the result again.
    * @return {Promise<void>} Resolves when the result is drawn.
    * @private
    */
@@ -282,7 +286,7 @@ class Application {
   }
 
   /**
-   * Uses the point of a plot. The municipality only changes if the person says
+   * Use the point of a plot. The municipality only changes if the person says
    * so, even when another one is nearer.
    * @param {Municipality} municipality Chosen municipality.
    * @param {Point} point Coordinates of the plot.
@@ -301,7 +305,7 @@ class Application {
       return {error: describeFailure(failure)()};
     }
     /**
-     * Uses the point in a municipality.
+     * Use the point in a municipality.
      * @param {Municipality} chosen Municipality.
      * @return {void}
      */
@@ -323,30 +327,31 @@ class Application {
   }
 
   /**
-   * Writes the crop and the municipality in use, and marks them on the map.
+   * Write the crop and the municipality in use, and mark them on the map.
    * @return {void}
    * @private
    */
   drawSelection_() {
     const {crop, department, municipality, site} = this.selection_;
     const {choose} = messages.PICKER;
-    const name = municipality ? titleCase(municipality.name) : choose;
+    const name = municipality ? convertToTitleCase(municipality.name) : choose;
     document.body.dataset.crop = crop;
-    inputById(`crop-${crop}`).checked = true;
+    findInputById(`crop-${crop}`).checked = true;
     if (municipality) document.body.dataset.chosen = municipality.code;
-    byId('chosen').textContent = `${titleCase(messages.CROP[crop])} · ${name}`;
-    byId('department-name').textContent = department
-      ? titleCase(department)
+    findById('chosen').textContent =
+      `${convertToTitleCase(messages.CROP[crop])} · ${name}`;
+    findById('department-name').textContent = department
+      ? convertToTitleCase(department)
       : choose;
-    byId('municipality-name').textContent = name;
+    findById('municipality-name').textContent = name;
     const label = messages.MAP.label(municipality);
-    byId('map').replaceChildren(
-      locatorMap(this.metadata_.outline, site, label),
+    findById('map').replaceChildren(
+      drawLocatorMap(this.metadata_.outline, site, label),
     );
   }
 
   /**
-   * Marks the open part of the page.
+   * Mark the open part of the page.
    * @return {void}
    * @private
    */
@@ -360,7 +365,7 @@ class Application {
   }
 
   /**
-   * Draws the last assessment, or how to get one.
+   * Draw the last assessment, or how to get one.
    * @return {void}
    * @private
    */
@@ -371,28 +376,34 @@ class Application {
     let view = [];
     if (municipality && !hasCrop) {
       const text = messages.PICKER.missing(crop, municipality);
-      view = missingView(municipality, text, () => this.pick_(null, true));
+      view = createMissingView(municipality, text, () =>
+        this.pick_(null, true),
+      );
     } else if (assessment && site) {
       const {code} = assessment.municipality;
-      view = resultView(assessment, site, this.metadata_, {
+      view = createResultView(assessment, site, this.metadata_, {
         onDetails: (content) => this.sheet_.open(content),
         onPlot: () => this.editPlot_(),
         onCompare: () => this.compare_(code),
         isCompared: this.comparison_.has(crop, code),
       });
     } else if (!municipality) {
-      const onclick = () => this.pick_(null, true);
-      const button = {type: 'button', class: 'primary', onclick};
+      const search = () => this.pick_(null, true);
+      const button = {type: 'button', class: 'primary', onclick: search};
       const text = messages.PICKER.search;
       view = [
-        h('div', {class: 'empty'}, h('button', button, icon('search'), text)),
+        h(
+          'div',
+          {class: 'empty'},
+          h('button', button, drawIcon('search'), text),
+        ),
       ];
     }
-    byId('explore').replaceChildren(...view);
+    findById('explore').replaceChildren(...view);
   }
 
   /**
-   * Adds a municipality to the comparison of its crop and opens it.
+   * Add a municipality to the comparison of its crop and open it.
    * @param {string} code Code of the municipality.
    * @return {Promise<void>} Resolves when the comparison is drawn.
    * @private
@@ -401,15 +412,16 @@ class Application {
     const outcome = this.comparison_.add(this.selection_.crop, code);
     this.openTab_('compare');
     if (outcome === AddResult.FULL) {
-      byId('comparison-notice').textContent = messages.COMPARISON.full;
+      findById('comparison-notice').textContent =
+        messages.COMPARISON.full(LIMIT);
     }
     await this.drawComparison_();
     this.drawResult_();
-    byId('compare-title').focus({preventScroll: true});
+    findById('compare-title').focus({preventScroll: true});
   }
 
   /**
-   * Asks for a municipality with the coordinates of its seat.
+   * Ask for a municipality with the coordinates of its seat.
    * @param {Crop} crop Crop.
    * @param {string} code Code of the municipality.
    * @return {Promise<Assessment>} The assessment.
@@ -421,7 +433,7 @@ class Application {
     if (!answer) {
       const {lat, lon} = /** @type {Municipality} */ (this.byCode_.get(code));
       answer = fetchAssessment({lat, lon, crop, municipality: code});
-      // A failure is not kept, so that the next time asks again.
+      // Forget a failure, so that the next time asks again.
       answer.catch(() => this.seats_.delete(key));
       this.seats_.set(key, answer);
     }
@@ -429,31 +441,33 @@ class Application {
   }
 
   /**
-   * Draws the comparison of the chosen crop.
+   * Draw the comparison of the chosen crop.
    * @return {Promise<void>} Resolves when it is drawn.
    * @private
    */
   async drawComparison_() {
     const drawing = ++this.lastComparison_;
     const {crop} = this.selection_;
-    const list = this.comparison_.of(crop);
+    const list = this.comparison_.get(crop);
     const {COMPARISON, CROP} = messages;
-    byId('compare-title').textContent = COMPARISON.title(crop);
-    byId('compared-count').textContent = list.length ? String(list.length) : '';
+    findById('compare-title').textContent = COMPARISON.title(crop);
+    findById('compared-count').textContent = list.length
+      ? String(list.length)
+      : '';
     const switches = CROPS.map((other) => {
-      const count = this.comparison_.of(other).length;
-      const text = `${titleCase(CROP[other])} (${count})`;
+      const count = this.comparison_.get(other).length;
+      const text = `${convertToTitleCase(CROP[other])} (${count})`;
       const attributes = {
         'type': 'button',
         'aria-pressed': String(other === crop),
         'onclick': () => {
           this.changeCrop_(other);
-          byId('compare-title').focus({preventScroll: true});
+          findById('compare-title').focus({preventScroll: true});
         },
       };
       return h('button', attributes, text);
     });
-    byId('crop-switch').replaceChildren(...switches);
+    findById('crop-switch').replaceChildren(...switches);
     let entries;
     try {
       entries = await Promise.all(
@@ -462,12 +476,12 @@ class Application {
         }),
       );
     } catch (failure) {
-      byId('comparison-notice').textContent = describeFailure(failure)();
+      findById('comparison-notice').textContent = describeFailure(failure)();
       return;
     }
-    // The list may have changed while the answers arrived.
+    // Stop if the list changed while the answers arrived.
     if (drawing !== this.lastComparison_) return;
-    const view = comparisonView(entries, crop, this.metadata_, {
+    const view = createComparisonView(entries, crop, this.metadata_, {
       onAdd: list.length < LIMIT ? () => this.addToComparison_() : null,
       onDetails: (content) => this.sheet_.open(content),
       onOpen: (code) => {
@@ -478,14 +492,14 @@ class Application {
         this.comparison_.remove(crop, code);
         this.drawComparison_();
         this.drawResult_();
-        byId('compare-title').focus({preventScroll: true});
+        findById('compare-title').focus({preventScroll: true});
       },
     });
-    byId('comparison').replaceChildren(...view);
+    findById('comparison').replaceChildren(...view);
   }
 
   /**
-   * Opens the list to add a municipality to the comparison.
+   * Open the list to add a municipality to the comparison.
    * @return {void}
    * @private
    */
@@ -500,10 +514,10 @@ class Application {
 }
 
 /**
- * Finds the local storage.
+ * Find the local storage.
  * @return {Storage|null} Null when the browser blocks it.
  */
-function browserStorage() {
+function findBrowserStorage() {
   try {
     return window.localStorage;
   } catch {
@@ -512,7 +526,7 @@ function browserStorage() {
 }
 
 /**
- * Writes the fixed texts of the page in a language.
+ * Write the fixed texts of the page in a language.
  * @param {Language} language Language.
  * @return {void}
  */
@@ -530,13 +544,13 @@ function showLanguage(language) {
 }
 
 /**
- * Loads the data and starts the page.
+ * Load the data and start the page.
  * @return {Promise<void>} Resolves when the page is ready.
  */
 async function main() {
-  const storage = browserStorage();
+  const storage = findBrowserStorage();
   /**
-   * Draws what depends on the data, once there is any.
+   * Draw what depends on the data, once there is any.
    * @type {() => void}
    */
   let draw = () => {};
@@ -546,7 +560,7 @@ async function main() {
       const language = button.getAttribute('data-language');
       if (!isLanguage(language)) return;
       storeLanguage(language, storage);
-      const address = addressIn(window.location.href, language);
+      const address = buildAddress(window.location.href, language);
       window.history.replaceState(null, '', address);
       showLanguage(language);
       draw();
@@ -565,7 +579,7 @@ async function main() {
   } catch (failure) {
     const message = describeFailure(failure);
     draw = () => {
-      byId('notice').textContent = message();
+      findById('notice').textContent = message();
     };
     draw();
   }

@@ -1,4 +1,4 @@
-"""Reads the dataset that the data pipeline publishes in Postgres."""
+"""Read the dataset that the data pipeline publishes in Postgres."""
 
 import collections
 from collections.abc import Iterator
@@ -15,6 +15,8 @@ import psycopg_pool
 from src.io.schemas import dataset
 
 _TIMEOUT_S = 5
+_MIN_CONNECTIONS = 1
+_MAX_CONNECTIONS = 4
 _OPTIONS = "-c search_path=serving -c default_transaction_read_only=on"
 _SUITABILITY = ("high", "medium", "low", "unsuitable", "excluded")
 _CONTRIBUTION = ("r2_without", "r2_with", "delta_r2", "ci_low", "ci_high")
@@ -42,10 +44,10 @@ _Connection = psycopg.Connection[_Row]
 
 
 class PostgresReader:
-    """Source of data over the `serving` schema, with read-only access."""
+    """Read the `serving` schema, with read-only access."""
 
     def __init__(self, url: str) -> None:
-        """Opens the pool of connections.
+        """Open the pool of connections.
 
         Args:
             url: Address of Postgres, with the credentials.
@@ -53,8 +55,8 @@ class PostgresReader:
         self._pool: psycopg_pool.ConnectionPool[_Connection] = (
             psycopg_pool.ConnectionPool(
                 url,
-                min_size=1,
-                max_size=4,
+                min_size=_MIN_CONNECTIONS,
+                max_size=_MAX_CONNECTIONS,
                 timeout=_TIMEOUT_S,
                 open=True,
                 check=psycopg_pool.ConnectionPool.check_connection,
@@ -62,15 +64,15 @@ class PostgresReader:
                     "row_factory": rows.dict_row,
                     "connect_timeout": _TIMEOUT_S,
                     "options": _OPTIONS,
-                    # A migration may change the tables while the backend runs:
-                    # plans must not be reused.
+                    # Never reuse plans: a migration may change the tables while
+                    # the backend runs.
                     "prepare_threshold": None,
                 },
             )
         )
 
-    def version(self) -> datetime.datetime:
-        """Reads the time of the last publication.
+    def read_version(self) -> datetime.datetime:
+        """Read the time of the last publication.
 
         Returns:
             The time.
@@ -78,11 +80,11 @@ class PostgresReader:
         Raises:
             DatasetUnavailableError: If there is nothing to read.
         """
-        with self._connection() as connection:
-            return _publication(connection, "published_at")["published_at"]
+        with self._borrow_connection() as connection:
+            return _read_publication(connection, "published_at")["published_at"]
 
     def read(self) -> tuple[datetime.datetime, dataset.Dataset]:
-        """Reads every table in one transaction.
+        """Read every table in one transaction.
 
         Returns:
             The time of the publication and the dataset.
@@ -90,19 +92,19 @@ class PostgresReader:
         Raises:
             DatasetUnavailableError: If there is nothing to read.
         """
-        with self._connection() as connection:
-            # Always first: while this transaction lasts, the pipeline waits to
-            # publish.
-            publication = _publication(connection, "*")
+        with self._borrow_connection() as connection:
+            # Read this first: while this transaction lasts, the pipeline waits
+            # to publish.
+            publication = _read_publication(connection, "*")
             data = dataset.Dataset(
-                municipalities=_municipalities(connection),
-                metadata=_metadata(connection, publication),
+                municipalities=_read_municipalities(connection),
+                metadata=_read_metadata(connection, publication),
             )
             return publication["published_at"], data
 
     @contextlib.contextmanager
-    def _connection(self) -> Iterator[_Connection]:
-        """Borrows a connection and translates its errors.
+    def _borrow_connection(self) -> Iterator[_Connection]:
+        """Borrow a connection and translate its errors.
 
         Yields:
             The connection.
@@ -121,8 +123,8 @@ class PostgresReader:
             raise dataset.DatasetUnavailableError(str(error)) from error
 
 
-def _publication(connection: _Connection, columns: LiteralString) -> _Row:
-    """Reads the only row of the publication.
+def _read_publication(connection: _Connection, columns: LiteralString) -> _Row:
+    """Read the only row of the publication.
 
     Args:
         connection: Open connection.
@@ -143,7 +145,7 @@ def _publication(connection: _Connection, columns: LiteralString) -> _Row:
 
 
 def _pick(row: _Row, fields: tuple[str, ...]) -> _Row:
-    """Keeps some columns of a row.
+    """Keep some columns of a row.
 
     Args:
         row: Row of a table.
@@ -155,10 +157,10 @@ def _pick(row: _Row, fields: tuple[str, ...]) -> _Row:
     return {f: row[f] for f in fields}
 
 
-def _municipalities(
+def _read_municipalities(
     connection: _Connection,
 ) -> tuple[dataset.Municipality, ...]:
-    """Reads the municipalities with everything they contain.
+    """Read the municipalities with everything they contain.
 
     Args:
         connection: Open connection.
@@ -171,7 +173,7 @@ def _municipalities(
         "SELECT * FROM monthly_rainfall ORDER BY code, month"
     ):
         rainfall[r["code"]].append(r["rainfall_mm"])
-    crops = _crop_records(connection)
+    crops = _read_crop_records(connection)
     forecasts: dict[str, dict[str, tuple[dataset.YieldForecast, ...]]] = (
         collections.defaultdict(dict)
     )
@@ -199,10 +201,10 @@ def _municipalities(
     )
 
 
-def _crop_records(
+def _read_crop_records(
     connection: _Connection,
 ) -> dict[str, dict[str, dataset.CropRecord]]:
-    """Reads the crops of each municipality.
+    """Read the crops of each municipality.
 
     Args:
         connection: Open connection.
@@ -241,10 +243,10 @@ def _crop_records(
     return crops
 
 
-def _comparisons(
+def _read_comparisons(
     connection: _Connection,
 ) -> dict[tuple[str, int], dataset.ComparisonTest]:
-    """Reads the tests of the comparison of municipalities.
+    """Read the tests of the comparison of municipalities.
 
     Args:
         connection: Open connection.
@@ -267,8 +269,10 @@ def _comparisons(
     }
 
 
-def _metadata(connection: _Connection, publication: _Row) -> dataset.Metadata:
-    """Reads the parameters and the validation results.
+def _read_metadata(
+    connection: _Connection, publication: _Row
+) -> dataset.Metadata:
+    """Read the parameters and the validation results.
 
     Args:
         connection: Open connection.
@@ -283,13 +287,13 @@ def _metadata(connection: _Connection, publication: _Row) -> dataset.Metadata:
         accuracy[r.pop("crop")][r.pop("held_out")] = r
     for r in connection.execute("SELECT * FROM crop_periods"):
         periods[r["crop"]][r["period"]] = r
-    comparisons = _comparisons(connection)
+    comparisons = _read_comparisons(connection)
     tested = collections.defaultdict(list)
     for r in connection.execute("SELECT * FROM forecast_years ORDER BY year"):
         crop = r.pop("crop")
         comparison = comparisons.get((crop, r["year"]))
         tested[crop].append(dataset.ForecastYear(comparison=comparison, **r))
-    # Empty between the migration that adds it and the next load.
+    # Expect no rows between the migration that adds it and the next load.
     forecasts = {
         (crop := r.pop("crop")): dataset.ForecastValidation(
             years=tuple(tested[crop]), **r
@@ -297,7 +301,7 @@ def _metadata(connection: _Connection, publication: _Row) -> dataset.Metadata:
         for r in connection.execute("SELECT * FROM forecast_validation")
     }
     crops = {}
-    # Coffee goes first, as in `dataset.Crop`.
+    # Put coffee first, as in `dataset.Crop`.
     for r in connection.execute(
         "SELECT * FROM crop_validation ORDER BY crop DESC"
     ):

@@ -7,7 +7,7 @@ down_revision = None
 branch_labels = None
 depends_on = None
 
-# Each table goes after the ones it references. "IF NOT EXISTS" keeps the data
+# Put each table after the ones it references. "IF NOT EXISTS" keeps the data
 # of the databases that are older than the migrations: there, the pipeline
 # created these same tables.
 _TABLES = (
@@ -129,12 +129,12 @@ _TABLES = (
 
 
 def upgrade() -> None:
-    """Creates the schema and its tables."""
+    """Create the schema and its tables."""
     op.execute("CREATE SCHEMA IF NOT EXISTS serving")
     for table in _TABLES:
         op.execute(table)
 
 
 def downgrade() -> None:
-    """Drops the schema with its data, which the pipeline can load again."""
+    """Drop the schema with its data, which the pipeline can load again."""
     op.execute("DROP SCHEMA serving CASCADE")

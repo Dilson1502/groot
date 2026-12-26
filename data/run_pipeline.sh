@@ -1,13 +1,13 @@
 #!/bin/bash
 #
-# Runs every stage of the pipeline and skips the ones already done.
+# Run every stage of the pipeline and skip the ones already done.
 
 set -euo pipefail
 
 readonly LOG_FILE="logs/pipeline.log"
 
 #######################################
-# Runs the pipeline and keeps a copy of its messages.
+# Run the pipeline and keep a copy of its messages.
 # Globals:
 #   FORCE: 1 repeats everything except the downloads.
 #   REFRESH: 1 requests again the data that change every month.

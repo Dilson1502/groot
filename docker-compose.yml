@@ -1,12 +1,12 @@
 name: cafe-cacao
 
-# Every published port only listens on this computer, so a fixed local password
-# is enough. To use another one, set POSTGRES_PASSWORD before the first start.
+# Publish every port only on this computer, so that a fixed local password is
+# enough. To use another one, set POSTGRES_PASSWORD before the first start.
 x-database-url: &database-url
   DATABASE_URL: "postgresql://yields:${POSTGRES_PASSWORD:-local}@postgres:5432/yields"
 
 services:
-  # Processed data. The pipeline writes and the backend reads.
+  # Store the processed data. The pipeline writes and the backend reads.
   postgres:
     image: postgres:17-alpine
     environment:
@@ -16,13 +16,13 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      # Over TCP: during the first start, the temporary server only listens on
-      # the socket.
+      # Check over TCP: during the first start, the temporary server only
+      # listens on the socket.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "yields"]
       interval: 3s
       retries: 20
 
-  # Page to look at the tables of Postgres, which has no port of its own.
+  # Show the tables of Postgres, which has no port of its own, in a page.
   adminer:
     image: adminer:5.4.2
     depends_on:
@@ -31,7 +31,7 @@ services:
       ADMINER_DEFAULT_SERVER: postgres
     ports: ["127.0.0.1:${ADMINER_PORT:-8081}:8080"]
 
-  # Creates or updates the tables of Postgres and then exits.
+  # Create or update the tables of Postgres and then exit.
   migrations:
     build: ./database
     depends_on:
@@ -39,11 +39,11 @@ services:
     environment:
       <<: *database-url
     volumes:
-      # So that "alembic revision" writes the new file in the repository.
+      # Let "alembic revision" write the new file in the repository.
       - ./database/migrations:/app/migrations
 
-  # Downloads, analysis and load into Postgres. Skips what is already done and
-  # then exits.
+  # Download, analyze and load into Postgres. Skip what is already done and then
+  # exit.
   data:
     build: ./data
     depends_on:
@@ -57,8 +57,8 @@ services:
       - ./data/logs:/app/logs
       - ./docs:/delivery
 
-  # API over the processed data. The page reaches it through the frontend; its
-  # own port is to try it out.
+  # Serve the API over the processed data. The page reaches it through the
+  # frontend; its own port is to try it out.
   backend:
     build: ./backend
     depends_on:
@@ -78,7 +78,7 @@ services:
       interval: 5s
       retries: 10
 
-  # Static site. Forwards /api to the backend.
+  # Serve the static site and forward /api to the backend.
   frontend:
     build: ./frontend
     depends_on:
@@ -89,8 +89,8 @@ services:
       interval: 5s
       retries: 10
 
-  # Copies the processed data to the production database. Only runs on request
-  # and asks for the address: docker compose run --rm production-load
+  # Copy the processed data to the production database. Only runs on request and
+  # asks for the address: docker compose run --rm production-load
   production-load:
     profiles: [production]
     image: postgres:17-alpine
@@ -104,8 +104,8 @@ services:
       - ./scripts/load_production.sh:/load_production.sh:ro
     entrypoint: ["bash", "/load_production.sh"]
 
-  # Style, types, language and tests of the repository. Only runs on request:
-  # docker compose run --rm checks
+  # Check the style, types, language and tests of the repository. Only runs on
+  # request: docker compose run --rm checks
   checks:
     profiles: [checks]
     build:
@@ -113,7 +113,7 @@ services:
       dockerfile: scripts/Dockerfile
     volumes:
       - .:/repo
-      # Keeps the packages of the image instead of the ones of the host.
+      # Keep the packages of the image instead of the ones of the host.
       - /repo/frontend/node_modules
       - checks-cache:/tmp/mypy
 

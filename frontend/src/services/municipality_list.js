@@ -1,14 +1,14 @@
 /**
- * @fileoverview Orders and finds the municipalities. No DOM access.
+ * @fileoverview Order and find the municipalities. No DOM access.
  */
 
 /** @import {Place} from '../types.js' */
 
-/** Sorts the names in Spanish: accents do not change the order. */
+/** Sort the names in Spanish: accents do not change the order. */
 const COLLATOR = new Intl.Collator('es');
 
 /**
- * Groups the municipalities by department, everything in alphabetical order.
+ * Group the municipalities by department, everything in alphabetical order.
  * @template {Place} T
  * @param {T[]} municipalities Municipalities, in any order.
  * @return {Map<string, T[]>} Municipalities, by department.
@@ -23,7 +23,7 @@ export function groupByDepartment(municipalities) {
 }
 
 /**
- * Removes accents and capitals, which people often leave out.
+ * Remove accents and capitals, which people often leave out.
  * @param {string} text Text.
  * @return {string} The simplified text.
  */
@@ -32,7 +32,7 @@ function simplify(text) {
 }
 
 /**
- * Finds the municipalities whose name or department has a text. Those whose
+ * Find the municipalities whose name or department has a text. Those whose
  * name starts with it go first.
  * @template {Place} T
  * @param {T[]} municipalities Municipalities, in any order.
@@ -43,7 +43,7 @@ export function searchMunicipalities(municipalities, text) {
   const wanted = simplify(text.trim());
   if (!wanted) return [];
   /**
-   * Tells how well a municipality fits: less is better.
+   * Tell how well a municipality fits: less is better.
    * @param {T} place Municipality.
    * @return {number} Position of its group.
    */

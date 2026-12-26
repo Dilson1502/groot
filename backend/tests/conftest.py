@@ -1,4 +1,4 @@
-"""Small dataset shared by the tests."""
+"""Share a small dataset among the tests."""
 
 import datetime
 
@@ -8,6 +8,8 @@ import pytest
 from src.api import application
 from src.io.schemas import dataset
 
+_NEIGHBORS = 10
+_MONTHS = 12
 _SQUARE = (((-80, -5), (-66, -5), (-66, 13), (-80, 13), (-80, -5)),)
 _ACCURACY = {
     "r2": -0.1,
@@ -31,8 +33,15 @@ _COMPARISON = dataset.ComparisonTest(
 )
 
 
-def _municipality(i: int) -> dataset.Municipality:
-    """One of ten municipalities in a row, with growing relative yields."""
+def _create_municipality(i: int) -> dataset.Municipality:
+    """Create one of ten municipalities in a row, with growing yields.
+
+    Args:
+        i: Position in the row.
+
+    Returns:
+        The municipality.
+    """
     record = dataset.CropRecord(
         history=(
             dataset.YearRecord(2019, None, None, "no_harvest"),
@@ -48,7 +57,7 @@ def _municipality(i: int) -> dataset.Municipality:
         department="X",
         location=dataset.Point(5 + i * 0.05, -75),
         elevation_m=1500 + i,
-        monthly_rainfall_mm=(100,) * 12,
+        monthly_rainfall_mm=(100,) * _MONTHS,
         warming_c_per_decade=0.24,
         crops={"coffee": record},
         forecasts={
@@ -62,7 +71,15 @@ def _municipality(i: int) -> dataset.Municipality:
     )
 
 
-def _dataset(supported: bool) -> dataset.Dataset:
+def _create_dataset(supported: bool) -> dataset.Dataset:
+    """Create the dataset of ten municipalities with coffee.
+
+    Args:
+        supported: Whether the validation supports classifying zones.
+
+    Returns:
+        The dataset.
+    """
     validation = dataset.CropValidation(
         zone_supported=supported,
         level_supported=False,
@@ -83,10 +100,10 @@ def _dataset(supported: bool) -> dataset.Dataset:
         ),
     )
     return dataset.Dataset(
-        municipalities=tuple(map(_municipality, range(10))),
+        municipalities=tuple(map(_create_municipality, range(_NEIGHBORS))),
         metadata=dataset.Metadata(
             crops={"coffee": validation},
-            neighbors=10,
+            neighbors=_NEIGHBORS,
             max_distance_km=30,
             lapse_rate_c_per_km=6,
             trend_years=25,
@@ -101,35 +118,66 @@ def _dataset(supported: bool) -> dataset.Dataset:
 
 
 class FakeSource:
-    """Source in memory that counts its full reads."""
+    """Serve a dataset in memory and count its full reads."""
 
     def __init__(self) -> None:
+        """Publish the first dataset."""
         self.available = True
         self.reads = 0
         self.publish(supported=True)
 
     def publish(self, supported: bool) -> None:
-        """Publishes a new dataset, as the pipeline does."""
-        self._content = _dataset(supported)
+        """Publish a new dataset, as the pipeline does.
+
+        Args:
+            supported: Whether its validation supports classifying zones.
+        """
+        self._content = _create_dataset(supported)
         self._version = datetime.datetime.now()
 
-    def version(self) -> datetime.datetime:
+    def read_version(self) -> datetime.datetime:
+        """Read the time of the last publication.
+
+        Returns:
+            The time.
+
+        Raises:
+            DatasetUnavailableError: If the source is not available.
+        """
         if not self.available:
             raise dataset.DatasetUnavailableError("down")
         return self._version
 
     def read(self) -> tuple[datetime.datetime, dataset.Dataset]:
+        """Read the dataset and count the read.
+
+        Returns:
+            The time of its publication and the dataset.
+        """
         self.reads += 1
-        return self.version(), self._content
+        return self.read_version(), self._content
 
 
 @pytest.fixture(name="source")
 def _source() -> FakeSource:
+    """Create a source with its first dataset.
+
+    Returns:
+        The source.
+    """
     return FakeSource()
 
 
 @pytest.fixture(name="client")
 def _client(source: FakeSource) -> testclient.TestClient:
+    """Create a client of the API over the source of the test.
+
+    Args:
+        source: Source of the dataset.
+
+    Returns:
+        The client.
+    """
     return testclient.TestClient(
         application.create_app(source), raise_server_exceptions=False
     )

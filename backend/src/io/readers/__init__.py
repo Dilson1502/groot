@@ -1,1 +1,1 @@
-"""Parsing of the published dataset."""
+"""Read the published dataset."""

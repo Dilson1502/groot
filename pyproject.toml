@@ -1,4 +1,5 @@
-# Style and type rules of the Python code: the Google Python Style Guide.
+# Set the style and type rules of the Python code: the Google Python Style
+# Guide.
 
 [tool.ruff]
 line-length = 80
@@ -31,7 +32,6 @@ ignore = [
     "D107", # Not needed: `scripts/check_docstrings.py` is stricter.
     "PLR0913",
     "PLR0917",
-    "PLR2004",
     "PLR6301",
     "RUF001", # "×", "–" and the like are correct in texts.
     "RUF002",
@@ -42,19 +42,20 @@ ignore = [
 convention = "google"
 
 [tool.ruff.lint.isort]
-# Google: import modules, one per line, sorted by full path.
+# Import modules, one per line, sorted by full path, as Google does.
 force-single-line = true
 force-sort-within-sections = true
 known-first-party = ["src"]
 
 [tool.ruff.lint.per-file-ignores]
-# As the guide allows, tests need types but not docstrings.
+# Ask the tests for types only: their names say what they check. The script
+# `scripts/check_docstrings.py` covers their helpers.
 "**/tests/*" = ["D", "DOC", "PLR"]
 
 [tool.mypy]
 python_version = "3.13"
 strict = true
-# The numeric libraries return Any in many functions.
+# Accept the Any that many functions of the numeric libraries return.
 warn_return_any = false
 
 explicit_package_bases = true

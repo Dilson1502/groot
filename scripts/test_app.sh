@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Builds every image and checks that the parts work together, with a temporary
+# Build every image and check that the parts work together, with a temporary
 # database and invented data. It has its own compose project and ports, so it
 # does not touch the app or the data of docker compose up.
 #   bash scripts/test_app.sh
@@ -14,7 +14,7 @@ readonly SITE="http://127.0.0.1:${APP_PORT}"
 readonly COMPOSE=(docker compose --project-name groot-app-test)
 
 #######################################
-# Deletes the containers and the temporary database.
+# Delete the containers and the temporary database.
 # Globals:
 #   COMPOSE
 # Outputs:
@@ -32,7 +32,7 @@ clean_up() {
 }
 
 #######################################
-# Runs SQL in the temporary Postgres.
+# Run SQL in the temporary Postgres.
 # Globals:
 #   COMPOSE
 # Arguments:
@@ -51,7 +51,7 @@ run_sql() {
 }
 
 #######################################
-# Copies the data to a second database, as if it were production.
+# Copy the data to a second database, as if it were production.
 # Globals:
 #   COMPOSE
 # Returns:
@@ -63,7 +63,7 @@ test_production_load() {
   run_sql yields --command "CREATE DATABASE production"
   "${COMPOSE[@]}" run --rm --no-deps \
     -e DATABASE_URL="${PRODUCTION_DATABASE_URL}" migrations
-  # Twice: the second one must replace the rows of the first.
+  # Load twice: the second one must replace the rows of the first.
   "${COMPOSE[@]}" run --rm --no-deps production-load
   "${COMPOSE[@]}" run --rm --no-deps production-load
   [[ "$(run_sql production --command \
@@ -71,7 +71,7 @@ test_production_load() {
 }
 
 #######################################
-# Builds, migrates, tests and opens the app.
+# Build, migrate, test and open the app.
 # Globals:
 #   ADMINER_PORT, BACKEND_PORT, COMPOSE, SITE
 # Outputs:
@@ -91,7 +91,7 @@ main() {
   echo "Tests that need the database"
   run_sql yields <scripts/sample_data.sql
   "${COMPOSE[@]}" run --rm --no-deps data pytest -q tests/test_database.py
-  # The other test of this file needs the real data.
+  # Skip the other test of this file, which needs the real data.
   "${COMPOSE[@]}" run --rm --no-deps backend \
     pytest -q tests/test_postgres.py -k "not reads_everything"
   test_production_load
@@ -126,7 +126,8 @@ main() {
     return 1
   fi
 
-  # A deployment gives the backend another address: the page must find it.
+  # Give the backend another address, as a deployment does: the page must find
+  # it.
   "${COMPOSE[@]}" up --detach --wait --no-deps --force-recreate backend
   curl --fail --silent --show-error --output /dev/null --retry 10 \
     --retry-delay 3 --retry-all-errors "${SITE}/api/v1/health"

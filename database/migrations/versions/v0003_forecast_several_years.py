@@ -83,7 +83,7 @@ _OLD_TABLES = (
 
 
 def upgrade() -> None:
-    """Replaces the tables. They are empty until the next load."""
+    """Replace the tables. They are empty until the next load."""
     op.execute("DROP TABLE serving.forecast_validation")
     op.execute("DROP TABLE serving.yield_forecasts")
     for table in _NEW_TABLES:
@@ -91,7 +91,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Returns to the tables of one year, also empty until the next load."""
+    """Return to the tables of one year, also empty until the next load."""
     op.execute("DROP TABLE serving.forecast_years")
     op.execute("DROP TABLE serving.forecast_validation")
     op.execute("DROP TABLE serving.yield_forecasts")

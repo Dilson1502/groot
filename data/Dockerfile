@@ -1,5 +1,5 @@
 FROM python:3.13-slim
-# LightGBM needs libgomp1; rasterio needs libexpat1.
+# Install libgomp1 for LightGBM and libexpat1 for rasterio.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libexpat1 libgomp1 \
     && rm -rf /var/lib/apt/lists/*

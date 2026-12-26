@@ -1,5 +1,5 @@
 /**
- * @fileoverview Client of the backend.
+ * @fileoverview Request the data of the backend.
  */
 
 /**
@@ -10,10 +10,10 @@
 
 const BASE = '/api/v1';
 
-/** The API rejected a query or did not answer. */
+/** Report that the API rejected a query or did not answer. */
 export class ApiError extends Error {
   /**
-   * Creates the error.
+   * Create the error.
    * @param {string} code Code of the API, or `unavailable`.
    * @param {Point|null} suggestion Point the person may have meant.
    */
@@ -25,7 +25,7 @@ export class ApiError extends Error {
 }
 
 /**
- * Requests a resource and turns failures into `ApiError`.
+ * Request a resource and turn failures into `ApiError`.
  * @param {string} path Path of the resource.
  * @param {RequestInit} [options] Options of `fetch`.
  * @return {Promise<any>} Body of the response.
@@ -42,7 +42,7 @@ async function request(path, options) {
 }
 
 /**
- * Requests periods, validation results, sources and outline.
+ * Request periods, validation results, sources and outline.
  * @return {Promise<Metadata>} The metadata.
  */
 export function fetchMetadata() {
@@ -50,7 +50,7 @@ export function fetchMetadata() {
 }
 
 /**
- * Requests the municipalities.
+ * Request the municipalities.
  * @return {Promise<Municipality[]>} Every municipality.
  */
 export function fetchMunicipalities() {
@@ -58,7 +58,7 @@ export function fetchMunicipalities() {
 }
 
 /**
- * Requests what happened around a site. Fails when the API rejects it.
+ * Request what happened around a site. Fails when the API rejects it.
  * The site goes in the body, because servers log the addresses.
  * @param {Point & {crop: Crop, municipality: string}} site Site, crop and code
  *     of the municipality, which rules even if another seat is nearer.

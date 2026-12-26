@@ -1,5 +1,6 @@
 /**
- * @fileoverview Style rules that Prettier does not cover, after the Google
+ * @fileoverview Set the style rules that Prettier does not cover, after the
+ * Google
  * JavaScript Style Guide.
  */
 
@@ -19,10 +20,15 @@ export default [
       'camelcase': ['error', {properties: 'never'}],
       'curly': ['error', 'multi-line'],
       'eqeqeq': 'error',
+      'no-magic-numbers': [
+        'error',
+        {enforceConst: true, ignore: [-1, 0, 1, 2], ignoreArrayIndexes: true},
+      ],
       'no-unused-vars': 'error',
       'no-var': 'error',
       'prefer-const': 'error',
-      // Every function has a description, typed arguments and a typed return.
+      // Require a description, typed arguments and a typed return in every
+      // function.
       'jsdoc/require-jsdoc': [
         'error',
         {
@@ -38,7 +44,7 @@ export default [
         'error',
         {forceRequireReturn: true, checkGetters: true},
       ],
-      // `tsc` checks the types, with better knowledge of them.
+      // Leave the types to `tsc`, which knows them better.
       'jsdoc/no-undefined-types': 'off',
       'jsdoc/reject-any-type': 'off',
       'jsdoc/tag-lines': 'off',
@@ -46,5 +52,10 @@ export default [
     settings: {
       jsdoc: {tagNamePreference: {file: 'fileoverview', returns: 'return'}},
     },
+  },
+  {
+    // Allow plain numbers in the tests, where they are the examples.
+    files: ['tests/**'],
+    rules: {'no-magic-numbers': 'off'},
   },
 ];

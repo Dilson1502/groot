@@ -1,4 +1,4 @@
-"""The migrations, on a database of their own that is dropped at the end."""
+"""Test the migrations on a database of their own, dropped at the end."""
 
 from collections.abc import Iterator
 import os
@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import engine
 
 _CONFIG = pathlib.Path(__file__).parents[1] / "alembic.ini"
+_DATABASE_URL = "DATABASE_URL"
 _DATABASE = "migrations_test"
 _DROP = f"DROP DATABASE IF EXISTS {_DATABASE} WITH (FORCE)"
 _TABLES = {
@@ -36,12 +37,17 @@ _INSERT_SOURCE = (
 )
 
 _needs_database = pytest.mark.skipif(
-    "DATABASE_URL" not in os.environ, reason="there is no database"
+    _DATABASE_URL not in os.environ, reason="there is no database"
 )
 
 
 @pytest.fixture(name="alembic_config")
 def _alembic_config() -> config.Config:
+    """Read the configuration of Alembic.
+
+    Returns:
+        The configuration.
+    """
     return config.Config(_CONFIG)
 
 
@@ -49,18 +55,34 @@ def _alembic_config() -> config.Config:
 def _connection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[psycopg.Connection]:
-    url = engine.make_url(os.environ["DATABASE_URL"])
+    """Create the database of the test and drop it at the end.
+
+    Args:
+        monkeypatch: Changes DATABASE_URL during the test.
+
+    Yields:
+        A connection to the database.
+    """
+    url = engine.make_url(os.environ[_DATABASE_URL])
     own_url = url.set(database=_DATABASE).render_as_string(hide_password=False)
-    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as admin:
+    with psycopg.connect(os.environ[_DATABASE_URL], autocommit=True) as admin:
         admin.execute(_DROP)
         admin.execute(f"CREATE DATABASE {_DATABASE}")
-        monkeypatch.setenv("DATABASE_URL", own_url)
+        monkeypatch.setenv(_DATABASE_URL, own_url)
         with psycopg.connect(own_url, autocommit=True) as connection:
             yield connection
         admin.execute(_DROP)
 
 
-def _table_names(connection: psycopg.Connection) -> set[str]:
+def _list_table_names(connection: psycopg.Connection) -> set[str]:
+    """List the tables that the backend reads.
+
+    Args:
+        connection: Open connection.
+
+    Returns:
+        Their names.
+    """
     rows = connection.execute(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'serving'"
     )
@@ -77,11 +99,11 @@ def test_every_migration_can_be_applied_undone_and_repeated(
     alembic_config: config.Config, connection: psycopg.Connection
 ) -> None:
     command.upgrade(alembic_config, "head")
-    assert _table_names(connection) == _TABLES
+    assert _list_table_names(connection) == _TABLES
     command.downgrade(alembic_config, "base")
-    assert not _table_names(connection)
+    assert not _list_table_names(connection)
     command.upgrade(alembic_config, "head")
-    assert _table_names(connection) == _TABLES
+    assert _list_table_names(connection) == _TABLES
 
 
 @_needs_database
