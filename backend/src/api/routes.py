@@ -16,6 +16,7 @@ router = fastapi.APIRouter(prefix="/api/v1")
 # site.
 _Degrees = Annotated[float, fastapi.Body(allow_inf_nan=False)]
 _Crop = Annotated[dataset.Crop, fastapi.Body()]
+_Code = Annotated[str | None, fastapi.Body()]
 
 
 def _current_dataset(request: fastapi.Request) -> dataset.Dataset:
@@ -62,23 +63,31 @@ def metadata(data: _Data) -> dataset.Metadata:
 
 
 @router.get("/municipalities")
-def municipalities(data: _Data) -> list[responses.MunicipalitySummary]:
-    """Returns the municipalities with their coordinates and crops.
+def municipalities(
+    request: fastapi.Request, data: _Data
+) -> list[responses.MunicipalitySummary]:
+    """Returns the municipalities with their coordinates, crops and zones.
 
     Args:
+        request: Request received.
         data: Current dataset.
 
     Returns:
         One entry per municipality.
     """
-    return catalog.list_municipalities(data)
+    municipality_catalog: catalog.Catalog = request.app.state.catalog
+    return municipality_catalog.list_municipalities(data)
 
 
 # POST, although it changes nothing: servers log the addresses, and the
 # coordinates may point to someone's land. The body is not logged.
 @router.post("/assessment")
 def assessment(
-    data: _Data, lat: _Degrees, lon: _Degrees, crop: _Crop
+    data: _Data,
+    lat: _Degrees,
+    lon: _Degrees,
+    crop: _Crop,
+    municipality: _Code = None,
 ) -> responses.SiteAssessment | responses.InvalidSite:
     """Returns what happened around a site for a crop.
 
@@ -87,8 +96,12 @@ def assessment(
         lat: Latitude in decimal degrees.
         lon: Longitude in decimal degrees.
         crop: Crop.
+        municipality: Code of the municipality of the site. Without it, the one
+            with the nearest seat is used.
 
     Returns:
         The assessment, or why the site cannot be assessed.
     """
-    return site_assessment.assess(dataset.Point(lat, lon), crop, data)
+    return site_assessment.assess(
+        dataset.Point(lat, lon), crop, data, municipality
+    )

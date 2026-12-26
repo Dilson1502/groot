@@ -7,6 +7,7 @@ from src.transforms import geography
 SWAPPED = "swapped_coordinates"
 POSITIVE_LONGITUDE = "positive_longitude"
 OUTSIDE = "outside_colombia"
+UNKNOWN_MUNICIPALITY = "unknown_municipality"
 # Margin around the outline, which is simplified, for sites on the coast or the
 # border.
 _OUTLINE_MARGIN_KM = 10

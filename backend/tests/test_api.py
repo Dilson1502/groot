@@ -7,11 +7,14 @@ from tests import conftest
 
 
 def _assess(
-    client: testclient.TestClient, lat: float, lon: float, crop: str = "coffee"
+    client: testclient.TestClient,
+    lat: float,
+    lon: float,
+    crop: str = "coffee",
+    **chosen: str,
 ) -> httpx.Response:
-    return client.post(
-        "/api/v1/assessment", json={"lat": lat, "lon": lon, "crop": crop}
-    )
+    body = {"lat": lat, "lon": lon, "crop": crop, **chosen}
+    return client.post("/api/v1/assessment", json=body)
 
 
 def test_classifies_a_zone_in_every_period(
@@ -46,6 +49,30 @@ def test_the_forecast_comes_with_its_test_in_past_years(
     tested = validation["forecast"]["years"]
     assert [y["coverage_pct"] for y in tested] == [79, 78]
     assert [y["year"] for y in tested] == [y["year"] for y in predicted]
+
+
+def test_the_chosen_municipality_rules_over_the_nearest_one(
+    client: testclient.TestClient,
+) -> None:
+    nearest = _assess(client, 5.2, -75).json()
+    assert nearest["municipality"]["code"] == "05004"
+    chosen = _assess(client, 5.2, -75, municipality="05009").json()
+    assert chosen["municipality"]["code"] == "05009"
+    assert chosen["municipality"]["distance_km"] == pytest.approx(27.8, abs=0.1)
+    assert chosen["nearest_with_crop"]["code"] == "05004"
+    # Its forecast, not the one of the nearest seat.
+    assert nearest["forecast"][0]["yield_t_ha"] == pytest.approx(1.1)
+    assert chosen["forecast"][0]["yield_t_ha"] == pytest.approx(1.15)
+    # The zone is still that of the point.
+    assert chosen["zone"] == nearest["zone"]
+
+
+def test_rejects_an_unknown_municipality(
+    client: testclient.TestClient,
+) -> None:
+    body = _assess(client, 5.2, -75, municipality="99999").json()
+    assert body["status"] == "invalid_site"
+    assert body["code"] == "unknown_municipality"
 
 
 def test_does_not_classify_far_from_the_data(
@@ -127,8 +154,20 @@ def test_lists_and_metadata(client: testclient.TestClient) -> None:
         "lon": -75,
         "elevation_m": 1500,
         "crops": ["coffee"],
+        "zone_classes": {"coffee": "medium"},
     }
     assert client.get("/api/v1/metadata").json()["last_year"] == 2025
+
+
+def test_the_list_has_the_class_that_the_assessment_gives(
+    client: testclient.TestClient, source: conftest.FakeSource
+) -> None:
+    for place in client.get("/api/v1/municipalities").json():
+        zone = _assess(client, place["lat"], place["lon"]).json()["zone"]
+        assert place["zone_classes"]["coffee"] == zone["all"]["yield_class"]
+    source.publish(supported=False)
+    again = client.get("/api/v1/municipalities").json()
+    assert all(place["zone_classes"] == {} for place in again)
 
 
 def test_answers_503_without_data(

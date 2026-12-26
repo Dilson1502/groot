@@ -102,7 +102,8 @@ responsibility:
 
 `frontend/src` has `clients` (backend), `components` (views, charts and map),
 `services` (logic without DOM), `i18n` (every text of the page,
-in Spanish and English) and `styles`. The page starts in Spanish; add `?lang=en`
+in Spanish and English), `styles` and `fonts` (Bricolage Grotesque and Figtree,
+served by the page itself, with their licenses). The page starts in Spanish; add `?lang=en`
 to the address to share it in English.
 
 To add a source, write a class with `tasks()` and list it in
