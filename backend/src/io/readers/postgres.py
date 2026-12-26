@@ -18,6 +18,13 @@ _TIMEOUT_S = 5
 _OPTIONS = "-c search_path=serving -c default_transaction_read_only=on"
 _SUITABILITY = ("high", "medium", "low", "unsuitable", "excluded")
 _CONTRIBUTION = ("r2_without", "r2_with", "delta_r2", "ci_low", "ci_high")
+_FORECAST = (
+    "low_t_ha",
+    "inner_low_t_ha",
+    "yield_t_ha",
+    "inner_high_t_ha",
+    "high_t_ha",
+)
 _PARAMETERS = (
     "neighbors",
     "max_distance_km",
@@ -164,6 +171,13 @@ def _municipalities(
     ):
         rainfall[r["code"]].append(r["rainfall_mm"])
     crops = _crop_records(connection)
+    forecasts: dict[str, dict[str, dataset.YieldForecast]] = (
+        collections.defaultdict(dict)
+    )
+    for r in connection.execute("SELECT * FROM yield_forecasts"):
+        forecasts[r["code"]][r["crop"]] = dataset.YieldForecast(
+            **_pick(r, _FORECAST)
+        )
     return tuple(
         dataset.Municipality(
             code=m["code"],
@@ -176,6 +190,7 @@ def _municipalities(
             else None,
             warming_c_per_decade=m["warming_c_per_decade"],
             crops=crops[m["code"]],
+            forecasts=forecasts[m["code"]],
         )
         for m in connection.execute(
             "SELECT * FROM municipalities ORDER BY code"
@@ -241,6 +256,11 @@ def _metadata(connection: _Connection, publication: _Row) -> dataset.Metadata:
         accuracy[r.pop("crop")][r.pop("held_out")] = r
     for r in connection.execute("SELECT * FROM crop_periods"):
         periods[r["crop"]][r["period"]] = r
+    # Empty between the migration that adds it and the next load.
+    forecasts = {
+        r.pop("crop"): dataset.ForecastValidation(**r)
+        for r in connection.execute("SELECT * FROM forecast_validation")
+    }
     crops = {}
     # Coffee goes first, as in `dataset.Crop`.
     for r in connection.execute(
@@ -260,6 +280,7 @@ def _metadata(connection: _Connection, publication: _Row) -> dataset.Metadata:
                 p: (v["low_cut"], v["high_cut"])
                 for p, v in periods[crop].items()
             },
+            forecast=forecasts.get(crop),
         )
     sources = tuple(
         dataset.SourceInfo(s["id"], s["url"], s["downloaded_on"].isoformat())

@@ -80,6 +80,17 @@
  */
 
 /**
+ * @typedef {object} YieldForecast
+ * @property {number} low_t_ha Lower limit.
+ * @property {number} inner_low_t_ha Lower end of the inner band.
+ * @property {number} yield_t_ha Central value.
+ * @property {number} inner_high_t_ha Upper end of the inner band.
+ * @property {number} high_t_ha Upper limit.
+ */
+
+/** @typedef {YieldForecast & {year: number}} DatedForecast */
+
+/**
  * @typedef {object} AssessmentFacts
  * @property {Crop} crop Crop assessed.
  * @property {NearbyMunicipality} municipality Municipality of the nearest seat.
@@ -89,6 +100,8 @@
  * @property {number[]|null} monthly_rainfall_mm Mean rainfall of each month.
  * @property {Warming|null} warming Observed warming.
  * @property {CropRecord|null} crop_record What is known of the crop there.
+ * @property {YieldForecast|null} forecast Yield predicted there, or null
+ *     when the last year has no yield.
  */
 
 /**
@@ -129,11 +142,26 @@
  */
 
 /**
+ * @typedef {object} ForecastValidation
+ * @property {number} year Predicted year.
+ * @property {number} first_test_year First year of the test.
+ * @property {number} coverage_pct Yields between the limits, in %.
+ * @property {number} inner_coverage_pct Yields in the inner band, in %.
+ * @property {number} worst_year Year with the fewest between the limits.
+ * @property {number} worst_coverage_pct Yields between them then, in %.
+ * @property {number} r2_previous_year R² of repeating the previous year.
+ * @property {number} r2_model R² of the forecast.
+ * @property {number} ci_low Lower end of the interval of the change in R².
+ * @property {number} ci_high Upper end of the interval of the change.
+ */
+
+/**
  * @typedef {object} CropValidation
  * @property {boolean} zone_supported Whether zones can be classified.
  * @property {boolean} level_supported Whether the exact level is reliable.
  * @property {Accuracy} held_out_municipality Accuracy in unseen municipalities.
  * @property {Contribution} climate_contribution What climate adds.
+ * @property {ForecastValidation|null} forecast Test of the forecast.
  */
 
 /**

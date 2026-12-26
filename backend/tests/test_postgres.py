@@ -38,6 +38,7 @@ class TestPublishedDatabase:
         )
         pitalito = next(m for m in data.municipalities if m.code == "41551")
         assert pitalito.grows(dataset.Crop.COFFEE)
+        assert dataset.Crop.COFFEE in pitalito.forecasts
         assert pitalito.monthly_rainfall_mm is not None
         assert len(pitalito.monthly_rainfall_mm) == 12
 

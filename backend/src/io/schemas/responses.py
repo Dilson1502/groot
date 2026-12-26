@@ -115,7 +115,7 @@ class NeighborElevation:
 
 @dataclasses.dataclass(frozen=True)
 class SiteAssessment:
-    """What happened around a site. It does not predict a harvest.
+    """What happened around a site, and its yield forecast.
 
     Attributes:
         crop: Crop assessed.
@@ -129,6 +129,8 @@ class SiteAssessment:
         monthly_rainfall_mm: Mean rainfall in the nearest municipality.
         warming: Observed warming in the nearest municipality.
         crop_record: What is known about the crop in the nearest municipality.
+        forecast: Yield predicted for the nearest municipality. It is null when
+            the last year has no yield there.
     """
 
     crop: dataset.Crop
@@ -141,6 +143,7 @@ class SiteAssessment:
     monthly_rainfall_mm: tuple[int, ...] | None
     warming: Warming | None
     crop_record: dataset.CropRecord | None
+    forecast: dataset.YieldForecast | None
 
 
 @dataclasses.dataclass(frozen=True)

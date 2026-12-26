@@ -203,6 +203,29 @@ test('each language writes numbers and dates in its own way', () => {
   assert.match(en.SOURCES.downloadedOn('2026-12-24'), /December 24, 2026/);
 });
 
+test('the forecast says how often it was right and what is not proven', () => {
+  const validation = {
+    year: 2026,
+    first_test_year: 2016,
+    coverage_pct: 79.9,
+    inner_coverage_pct: 41,
+    worst_year: 2017,
+    worst_coverage_pct: 39,
+    r2_previous_year: 0.26,
+    r2_model: 0.22,
+    ci_low: -0.17,
+    ci_high: 0.16,
+  };
+  for (const {FORECAST} of Object.values(MESSAGES)) {
+    const text = FORECAST.coverage(validation);
+    assert.match(text, /2016.*2025.*80%.*41%.*2017.*39%/);
+    assert.notEqual(
+      FORECAST.againstPreviousYear(validation),
+      FORECAST.againstPreviousYear({...validation, ci_low: 0.01}),
+    );
+  }
+});
+
 test('the language comes from the link, the last visit or the default', () => {
   const page = 'https://example.com/';
   const storage = fakeStorage(new Map());

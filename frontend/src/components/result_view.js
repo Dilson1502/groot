@@ -10,7 +10,7 @@ import {h, table} from './dom.js';
 
 /**
  * @import {
- *   Assessment, ClassifiedAssessment, Metadata, Site, SuitabilityClass,
+ *   Assessment, ClassifiedAssessment, ForecastValidation, Metadata, Site, SuitabilityClass,
  * } from '../types.js'
  */
 
@@ -175,25 +175,69 @@ function climateCard(assessment, metadata) {
 }
 
 /**
- * Shows the yearly history and the quality of the data.
+ * Shows the limits predicted for the next year.
+ * @param {Assessment} assessment Answer of the API.
+ * @param {ForecastValidation|null} validation Test of the forecast.
+ * @return {Node[]} Paragraphs that go before the chart.
+ */
+function forecastSummary(assessment, validation) {
+  const {forecast, municipality, crop_record: record} = assessment;
+  if (!validation) return [];
+  const {year} = validation;
+  if (!forecast) return [h('p', {}, messages.FORECAST.missing(year))];
+  return [
+    h('p', {class: 'forecast-range'}, messages.FORECAST.range(forecast, year)),
+    h('p', {}, messages.FORECAST.center(forecast, municipality)),
+    ...(record?.history.at(-1)?.flag === 'copied'
+      ? [h('p', {class: 'note'}, messages.FORECAST.copied)]
+      : []),
+  ];
+}
+
+/**
+ * Explains how far the forecast can be trusted.
+ * @param {ForecastValidation} validation Test of the forecast.
+ * @return {Node[]} Paragraphs that go after the chart.
+ */
+function forecastReliability(validation) {
+  return [
+    h(
+      'p',
+      {},
+      h('strong', {}, messages.FORECAST.reliability),
+      messages.FORECAST.coverage(validation),
+    ),
+    h('p', {}, messages.FORECAST.againstPreviousYear(validation)),
+    h('p', {class: 'note'}, messages.FORECAST.method),
+  ];
+}
+
+/**
+ * Shows the yearly history, the forecast and the quality of the data.
  * @param {Assessment} assessment Answer of the API.
  * @param {Metadata} metadata Years covered by the data.
  * @return {HTMLElement} The card.
  */
-function historyCard({municipality, crop, crop_record: record}, metadata) {
+function historyCard(assessment, metadata) {
+  const {municipality, crop, crop_record: record, forecast} = assessment;
   /** @type {Node[]} */
   let content = [h('p', {}, messages.HISTORY_CARD.missing(crop))];
   if (record?.history.some((r) => r.yield_t_ha !== null)) {
     const title = messages.CHARTS.historyTitle(crop, municipality);
     const changeYear = metadata.last_year_old_series + 1;
+    const validation = metadata.crops[crop].forecast;
+    const dated =
+      validation && forecast ? {...forecast, year: validation.year} : null;
     content = [
+      ...forecastSummary(assessment, validation),
+      historyChart(record.history, title, metadata, dated),
+      ...(validation && forecast ? forecastReliability(validation) : []),
       h(
         'p',
         {},
         h('strong', {}, messages.HISTORY_CARD.quality),
         messages.HISTORY_CARD.qualityDetail(record.quality),
       ),
-      historyChart(record.history, title, metadata),
       h('p', {class: 'note'}, messages.HISTORY_CARD.seriesBreak(changeYear)),
     ];
   }
@@ -228,10 +272,10 @@ export function resultView(assessment, site, metadata, onCompare) {
     h(
       'div',
       {class: 'cards'},
+      historyCard(assessment, metadata),
       suitabilityCard(assessment),
       elevationCard(assessment, site.elevation),
       climateCard(assessment, metadata),
-      historyCard(assessment, metadata),
     ),
   ];
 }

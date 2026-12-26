@@ -23,3 +23,7 @@ FROM unnest(ARRAY['coffee', 'cocoa']) AS crop,
 INSERT INTO serving.sources VALUES (0, 'eva', 'https://example.com', '2026-01-01');
 INSERT INTO serving.publication
 VALUES (10, 30, 6, 25, 1991, 2007, 2025, 2018, '[]');
+INSERT INTO serving.yield_forecasts VALUES ('05001', 'coffee', 0.8, 0.9, 1, 1.1, 1.2);
+INSERT INTO serving.forecast_validation
+SELECT crop, 2026, 2016, 80, 50, 2019, 60, 0, 0, 0, 0
+FROM unnest(ARRAY['coffee', 'cocoa']) AS crop;
