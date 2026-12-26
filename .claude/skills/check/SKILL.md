@@ -41,13 +41,17 @@ description: Verify a change in this repository before a commit. Use after editi
 5. If the page changed, rebuild it with
    `docker compose up -d --build --no-deps backend frontend`, open
    http://localhost:8080 and check that the browser console has no errors:
-   - coffee at `1.85, -76.05`: zone, tables and charts, and the forecast with
-     its limits after the history, one row per year with its reliability;
-   - coffee at `-1.5, -71.5`: too far to classify;
-   - `-76.05, 1.85`: the message suggests the right order;
-   - cocoa at any site: the reason why there is no class;
-   - five sites in the comparison: the chart overlaps the first four, each with
-     its color, and the fifth explains the limit;
+   - coffee in Pitalito, by typing its name and through its department: level,
+     forecast with its limits and reliability for each year, chart, and the
+     details that each figure opens;
+   - the plot of Pitalito, from the line under its name: at `2.2, -75.65` the
+     page asks whether to change to Garzón, and staying keeps the history of
+     Pitalito; at `-1.5, -71.5` there is no level, because it is too far;
+     `-76.05, 1.85` suggests the right order;
+   - cocoa in any municipality: the reason why there is no level;
+   - four municipalities in the comparison of coffee: the chart overlaps them,
+     each with its color and shape, and there is no room for another; the
+     comparison of cocoa has its own list;
    - the other language, with a result on screen: nothing stays untranslated;
    - 390 px wide, without horizontal scrolling, and in dark mode.
 
