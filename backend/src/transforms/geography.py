@@ -27,6 +27,24 @@ def distance_km(a: dataset.Point, b: dataset.Point) -> float:
     return 2 * _EARTH_RADIUS_KM * math.asin(math.sqrt(h))
 
 
+def by_distance(
+    site: dataset.Point, municipalities: Iterable[dataset.Municipality]
+) -> list[tuple[float, dataset.Municipality]]:
+    """Sorts municipalities by the distance from their seats to a site.
+
+    Args:
+        site: Site.
+        municipalities: Municipalities, in any order.
+
+    Returns:
+        Kilometers and municipality, from nearest to farthest.
+    """
+    return sorted(
+        ((distance_km(site, m.location), m) for m in municipalities),
+        key=lambda item: (item[0], item[1].code),
+    )
+
+
 def is_inside(
     point: dataset.Point, rings: Iterable[Sequence[Sequence[float]]]
 ) -> bool:

@@ -116,7 +116,8 @@ main() {
   local assessment logs
   assessment="$(curl --fail --silent --show-error \
     --header "Content-Type: application/json" \
-    --data '{"lat": 6.2345, "lon": -75.5432, "crop": "coffee"}' \
+    --data '{"lat": 6.2345, "lon": -75.5432, "crop": "coffee",
+      "municipality": "05001"}' \
     "${SITE}/api/v1/assessment")"
   [[ "${assessment}" == *'"status"'* ]]
   logs="$("${COMPOSE[@]}" logs backend frontend 2>&1)"

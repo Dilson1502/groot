@@ -28,15 +28,6 @@ export function inputById(id) {
 }
 
 /**
- * Finds a list of options of the page.
- * @param {string} id Identifier.
- * @return {HTMLSelectElement} The list.
- */
-export function selectById(id) {
-  return /** @type {HTMLSelectElement} */ (byId(id));
-}
-
-/**
  * Sets attributes and appends children.
  * @template {Element} T
  * @param {T} node Element to complete.

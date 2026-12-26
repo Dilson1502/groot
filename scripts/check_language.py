@@ -28,7 +28,7 @@ _ALLOWED = (
     "frontend/src/i18n/es.js",
     "scripts/check_language.py",
 )
-_SKIPPED_SUFFIXES = {".parquet", ".svg"}
+_SKIPPED_SUFFIXES = {".parquet", ".svg", ".woff2"}
 # Names that are not Spanish text: a portal and the sine function.
 _NAMES = re.compile(r"datos\.gov\.co|\b(np|math)\.sin\b")
 

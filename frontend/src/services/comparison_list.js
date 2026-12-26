@@ -1,20 +1,23 @@
 /**
- * @fileoverview List of up to four sites, stored in the browser. No DOM access.
+ * @fileoverview Municipalities to compare, stored in the browser: one list per
+ * crop, because the yields of different crops cannot be compared. No DOM
+ * access.
  */
 
 import {CROPS} from './summaries.js';
 
-/** @import {ComparedSite, Crop, Point, StoredSite} from '../types.js' */
+/** @import {ComparedMunicipality, Crop} from '../types.js' */
 
-/** Highest number of sites. */
+/** Highest number of municipalities of a crop. */
 export const LIMIT = 4;
 
-const STORAGE_KEY = 'compared-sites-v2';
+const STORAGE_KEY = 'compared-municipalities';
+const SLOTS = Array.from({length: LIMIT}, (_, i) => i);
 
 /** @typedef {'added'|'duplicate'|'full'} AddOutcome */
 
 /**
- * Outcomes of adding a site.
+ * Outcomes of adding a municipality.
  * @type {{ADDED: AddOutcome, DUPLICATE: AddOutcome, FULL: AddOutcome}}
  */
 export const AddResult = {
@@ -23,120 +26,106 @@ export const AddResult = {
   FULL: 'full',
 };
 
-/** Stores the compared sites. */
+/** Stores the compared municipalities of each crop. */
 export class ComparisonList {
   /**
-   * Loads the sites of earlier visits.
+   * Loads the lists of earlier visits.
    * @param {Pick<Storage, 'getItem'|'setItem'>|null} storage Browser storage,
    *     or null when it is not available.
+   * @param {(crop: Crop, code: string) => boolean} isValid Tells whether a
+   *     municipality has the crop. The data may have changed since then.
    */
-  constructor(storage) {
+  constructor(storage, isValid) {
     this.storage_ = storage;
-    this.sites_ = this.read_();
+    this.isValid_ = isValid;
+    this.lists_ = this.read_();
   }
 
   /**
-   * Copies the list.
-   * @return {StoredSite[]} The sites.
+   * Copies the list of a crop.
+   * @param {Crop} crop Crop.
+   * @return {ComparedMunicipality[]} Its municipalities, in order of arrival.
    */
-  get sites() {
-    return [...this.sites_];
+  of(crop) {
+    return [...this.lists_[crop]];
   }
 
   /**
-   * Adds a site.
-   * @param {ComparedSite} site Site to add.
+   * Tells whether a municipality is in the list of a crop.
+   * @param {Crop} crop Crop.
+   * @param {string} code Code of the municipality.
+   * @return {boolean} Whether it is.
+   */
+  has(crop, code) {
+    return this.lists_[crop].some((entry) => entry.code === code);
+  }
+
+  /**
+   * Adds a municipality, with a color that no other one has.
+   * @param {Crop} crop Crop.
+   * @param {string} code Code of the municipality.
    * @return {AddOutcome} Whether it was added and, if not, why.
    */
-  add(site) {
-    const id = siteId(site);
-    if (this.sites_.some((s) => siteId(s) === id)) return AddResult.DUPLICATE;
-    if (this.sites_.length >= LIMIT) return AddResult.FULL;
-    this.sites_ = withSlots([...this.sites_, site]);
+  add(crop, code) {
+    if (this.has(crop, code)) return AddResult.DUPLICATE;
+    const list = this.lists_[crop];
+    const slot = SLOTS.find((free) => !list.some((e) => e.slot === free));
+    if (slot === undefined) return AddResult.FULL;
+    this.lists_[crop] = [...list, {code, slot}];
     this.save_();
     return AddResult.ADDED;
   }
 
   /**
-   * Removes a site.
-   * @param {string} id Identifier given by `siteId`.
+   * Removes a municipality. The others keep their colors.
+   * @param {Crop} crop Crop.
+   * @param {string} code Code of the municipality.
    * @return {void}
    */
-  remove(id) {
-    this.sites_ = this.sites_.filter((s) => siteId(s) !== id);
+  remove(crop, code) {
+    this.lists_[crop] = this.lists_[crop].filter((e) => e.code !== code);
     this.save_();
   }
 
   /**
-   * Reads the stored sites and leaves out the damaged ones.
-   * @return {StoredSite[]} The sites.
+   * Reads the stored lists and leaves out what is damaged or out of date.
+   * @return {Record<Crop, ComparedMunicipality[]>} The lists.
    * @private
    */
   read_() {
+    /** @type {any} */
+    let stored = null;
     try {
-      const list = JSON.parse(this.storage_?.getItem(STORAGE_KEY) ?? '[]');
-      if (!Array.isArray(list)) return [];
-      return withSlots(list.filter(isSite).slice(0, LIMIT));
+      stored = JSON.parse(this.storage_?.getItem(STORAGE_KEY) ?? 'null');
     } catch {
-      return []; // Damaged data must not prevent the page from loading.
+      // Damaged data must not prevent the page from loading.
     }
+    /** @type {Record<Crop, ComparedMunicipality[]>} */
+    const lists = {coffee: [], cocoa: []};
+    for (const crop of CROPS) {
+      const entries = Array.isArray(stored?.[crop]) ? stored[crop] : [];
+      for (const {code, slot} of entries.filter(Boolean)) {
+        const isFree = !lists[crop].some(
+          (e) => e.slot === slot || e.code === code,
+        );
+        if (isFree && SLOTS.includes(slot) && this.isValid_(crop, code)) {
+          lists[crop].push({code, slot});
+        }
+      }
+    }
+    return lists;
   }
 
   /**
-   * Stores the list.
+   * Stores the lists.
    * @return {void}
    * @private
    */
   save_() {
     try {
-      this.storage_?.setItem(STORAGE_KEY, JSON.stringify(this.sites_));
+      this.storage_?.setItem(STORAGE_KEY, JSON.stringify(this.lists_));
     } catch {
-      // Without space or in private mode, the list lasts as long as the page.
+      // Without space or in private mode, they last as long as the page.
     }
   }
-}
-
-/**
- * Gives a free slot to the sites that do not have their own.
- * @param {Array<ComparedSite & {slot?: number}>} sites Up to `LIMIT` sites.
- * @return {StoredSite[]} The sites, in the same order.
- */
-function withSlots(sites) {
-  const slots = Array.from({length: LIMIT}, (_, i) => i);
-  /** @type {Set<number>} */
-  const used = new Set();
-  const kept = sites.map(({slot}) => {
-    if (slot === undefined || !slots.includes(slot) || used.has(slot)) {
-      return null;
-    }
-    used.add(slot);
-    return slot;
-  });
-  const free = slots.filter((slot) => !used.has(slot));
-  return sites.map((site, i) => ({
-    ...site,
-    slot: kept[i] ?? /** @type {number} */ (free.shift()),
-  }));
-}
-
-/**
- * Checks a stored value.
- * @param {any} value Value read from the storage.
- * @return {value is ComparedSite} Whether it is a site.
- */
-function isSite(value) {
-  return (
-    Number.isFinite(value?.lat) &&
-    Number.isFinite(value.lon) &&
-    CROPS.includes(value.crop)
-  );
-}
-
-/**
- * Identifies a site by crop and coordinates.
- * @param {Point & {crop: Crop}} site Site.
- * @return {string} The identifier.
- */
-export function siteId(site) {
-  return `${site.crop}:${site.lat.toFixed(4)},${site.lon.toFixed(4)}`;
 }

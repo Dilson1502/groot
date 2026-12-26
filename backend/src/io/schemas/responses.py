@@ -36,6 +36,8 @@ class MunicipalitySummary:
         lon: Longitude of the seat.
         elevation_m: Elevation of the seat, if known.
         crops: Crops with yield records.
+        zone_classes: Class of the zone around the seat, by crop. It leaves out
+            the crops whose zones cannot be classified.
     """
 
     code: str
@@ -45,6 +47,7 @@ class MunicipalitySummary:
     lon: float
     elevation_m: int | None
     crops: tuple[str, ...]
+    zone_classes: Mapping[str, YieldClass]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -121,16 +124,17 @@ class SiteAssessment:
         crop: Crop assessed.
         site: Site assessed.
         status: Whether the zone is classified and, if not, why.
-        municipality: Municipality with the nearest seat.
+        municipality: The chosen municipality or, without a choice, the one
+            with the nearest seat.
         nearest_with_crop: Nearest municipality with yield records of the crop.
         zone: Yield by period, only when the status is `classified`. A period
             without enough neighbors is null.
         neighbor_elevation: Elevations of the neighbors.
-        monthly_rainfall_mm: Mean rainfall in the nearest municipality.
-        warming: Observed warming in the nearest municipality.
-        crop_record: What is known about the crop in the nearest municipality.
-        forecast: Yields predicted for the nearest municipality, in order of
-            year. It is empty when the last year has no yield there.
+        monthly_rainfall_mm: Mean rainfall in the municipality.
+        warming: Observed warming in the municipality.
+        crop_record: What is known about the crop in the municipality.
+        forecast: Yields predicted for the municipality, in order of year. It
+            is empty when the last year has no yield there.
     """
 
     crop: dataset.Crop

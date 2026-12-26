@@ -7,9 +7,9 @@ import {formatDate, numberFormatter, placeName, titleCase} from './format.js';
 
 /**
  * @import {
- *   Accuracy, Contribution, Crop, ElevationRange, ForecastValidation, ForecastYear, Metadata, NearbyMunicipality,
- *   Period, PeriodZone, Place, Point, Quality, SuitabilityClass, Warming,
- *   YieldClass, YieldForecast,
+ *   Accuracy, Contribution, Crop, ElevationRange, ForecastValidation, Metadata,
+ *   NearbyMunicipality, Overlap, Period, PeriodZone, Place, Point, Quality,
+ *   SuitabilityClass, Warming, YieldClass, YieldForecast,
  * } from '../types.js'
  */
 
@@ -20,40 +20,35 @@ const LOCALE = 'en-US';
  * @type {Record<string, string>}
  */
 export const STATIC_TEXT = {
-  pageTitle: 'Coffee and cocoa zones in Colombia',
+  pageTitle: 'Coffee and cocoa in Colombia: how does your area yield?',
   skipToResult: 'Skip to the result',
-  heading: 'How well does this zone yield?',
-  intro:
-    'Historical coffee and cocoa yields by municipality in Colombia, and ' +
-    'their forecast for the next years, for people about to plant and their ' +
-    'advisers.',
+  brand: 'Coffee and cocoa',
+  change: 'Change',
+  heading: 'How does your area yield?',
   cropLegend: 'Crop',
   coffeeOption: 'Coffee',
   cocoaOption: 'Cocoa',
+  search: 'Find your municipality',
+  orChoose: 'or choose',
   departmentLabel: 'Department',
-  departmentPlaceholder: 'Choose a department',
   municipalityLabel: 'Municipality',
-  municipalityPlaceholder: 'Choose a municipality',
-  siteHelp: 'You can also touch the map.',
-  exactLocationLegend: 'Exact location (optional)',
-  coordinatesLabel: 'Latitude and longitude',
-  elevationLabel: 'Elevation in meters',
-  submit: 'Check',
-  comparisonTitle: 'Compare sites',
-  reliabilityTitle: 'How reliable is this?',
-  adviceTitle: 'Before planting',
-  advice:
-    'This page describes what has happened in the zone and gives a possible ' +
-    'range for the next year in the municipality. It does not say what ' +
-    'will happen in your plot, nor does it recommend investing. Before ' +
-    'deciding, ask for a technical visit, have the soil analyzed and confirm ' +
-    'the legal use of the land with the town hall or the environmental ' +
-    'authority.',
-  sourcesTitle: 'Sources',
+  exploreTab: 'Explore',
+  compareTab: 'Compare',
+  guideTab: 'How to read',
+  guideTitle: 'How to read the results',
 };
 
 /** Writes a number, with the decimals that are asked for. */
 export const formatNumber = numberFormatter(LOCALE);
+
+/**
+ * Writes a percentage without decimals.
+ * @param {number} value Percentage.
+ * @return {string} Text such as "80%".
+ */
+export function formatPercent(value) {
+  return `${formatNumber(value)}%`;
+}
 
 /**
  * Writes a yield with its unit.
@@ -71,7 +66,7 @@ function tons(value) {
  * @return {string} The range.
  */
 export function formatRange(low, high) {
-  return `${formatNumber(low, 2)} to ${formatNumber(high, 2)}`;
+  return `${formatNumber(low, 2)} – ${formatNumber(high, 2)}`;
 }
 
 /**
@@ -87,6 +82,9 @@ function interval(value, low, high) {
   );
   return `${middle} (95% interval: ${start} to ${end})`;
 }
+
+/** @type {string} */
+export const NO_DATA = 'no data';
 
 /** @type {Record<Crop, string>} */
 export const CROP = {coffee: 'coffee', cocoa: 'cocoa'};
@@ -105,10 +103,10 @@ export const SUITABILITY = {
 
 /** @type {Record<Quality, string>} */
 export const QUALITY = {
-  good: 'good',
-  fair: 'fair',
-  low: 'low',
-  insufficient: 'insufficient',
+  good: 'Good',
+  fair: 'Fair',
+  low: 'Weak',
+  insufficient: 'Too few',
 };
 
 /** @type {Record<Quality, string>} */
@@ -119,8 +117,8 @@ const QUALITY_DETAIL = {
   fair:
     'Fair: between a quarter and half of the years are copied, adjusted or ' +
     'discarded.',
-  low: 'Low: half of the years or more are copied, adjusted or discarded.',
-  insufficient: 'Insufficient: there are fewer than five years of data.',
+  low: 'Weak: half of the years or more are copied, adjusted or discarded.',
+  insufficient: 'Too few: there are fewer than five years of data.',
 };
 
 /**
@@ -129,8 +127,8 @@ const QUALITY_DETAIL = {
  */
 export const RECORD_FLAG = {
   '': 'Own figure for the year',
-  'copied': 'Repeats the yield of the previous year',
-  'adjusted': 'Adjusted by the same factor as almost the whole country',
+  'copied': 'Repeats the previous year',
+  'adjusted': 'General adjustment, the same in most of the country',
 };
 
 /**
@@ -157,41 +155,6 @@ const SOURCE = {
   outline: 'Country outline, Natural Earth',
 };
 
-export const FORM = {
-  emptySite: 'Choose a municipality, enter coordinates or touch the map.',
-  invalidCoordinates:
-    'We could not read the coordinates. Enter latitude and longitude, for ' +
-    'example 1.85, -76.05.',
-  /**
-   * Tells what the default location is and where it comes from.
-   * @param {Place} municipality Chosen municipality.
-   * @param {boolean} withElevation Whether the elevation is the default too.
-   * @return {string} A paragraph.
-   */
-  defaultLocation(municipality, withElevation) {
-    const elevation = withElevation
-      ? ' The elevation is from SRTM, through OpenTopoData.'
-      : '';
-    return (
-      `By default we use the municipal seat of ${placeName(municipality)}, ` +
-      'which is its main town and not your plot. The coordinates are from ' +
-      `DIVIPOLA, by DANE.${elevation} If you know those of your plot, enter ` +
-      'them here.'
-    );
-  },
-  /**
-   * Explains the valid elevations.
-   * @param {number} max Highest elevation.
-   * @return {string} The message.
-   */
-  invalidElevation(max) {
-    return (
-      'The elevation must be a number between 0 and ' +
-      `${formatNumber(max)} meters.`
-    );
-  },
-};
-
 const OUTSIDE_COLOMBIA =
   'That point is outside Colombia. Enter latitude and longitude, for ' +
   'example 1.85, -76.05.';
@@ -216,38 +179,114 @@ export function apiErrorMessage(code, suggestion) {
   return UNAVAILABLE;
 }
 
-export const MAP = {
+export const SHEET = {
+  close: 'Close',
+};
+
+export const PICKER = {
+  search: 'Find your municipality',
+  another: 'Find another municipality',
+  departments: 'Departments',
+  choose: 'Choose',
+  none: 'No results',
   /**
-   * Describes the map.
-   * @param {number} count Municipalities shown.
+   * Tells that the municipality has no records of a crop.
    * @param {Crop} crop Crop.
-   * @return {string} The caption.
+   * @param {Place} municipality Municipality.
+   * @return {string} A sentence.
    */
-  caption(count, crop) {
-    return (
-      `Map of Colombia. Each dot is one of the ${count} municipalities with ` +
-      `${CROP[crop]} data. Touch a place to check it.`
-    );
+  missing(crop, municipality) {
+    const name = titleCase(municipality.name);
+    return `There are no ${CROP[crop]} records in ${name}.`;
   },
 };
 
-export const RESULT = {
+export const MAP = {
   /**
-   * Titles a site.
-   * @param {Crop} crop Crop.
-   * @param {string} site Name of the site.
-   * @return {string} The title.
+   * Describes the map.
+   * @param {Place|null} municipality Marked municipality, if there is one.
+   * @return {string} The description.
    */
-  title(crop, site) {
-    return `${titleCase(CROP[crop])} in ${site}`;
+  label(municipality) {
+    return municipality
+      ? `Map of Colombia with ${placeName(municipality)}`
+      : 'Map of Colombia';
+  },
+};
+
+export const PLOT = {
+  title: 'Your plot (optional)',
+  seat: 'Town center (DANE)',
+  /**
+   * Tells that the point of the person is in use.
+   * @param {Point} point Coordinates.
+   * @return {string} The label.
+   */
+  ownPoint({lat, lon}) {
+    return `Your point (${lat}, ${lon})`;
+  },
+  intro:
+    'By default we use the town center (coordinates from DANE) and its ' +
+    'elevation (SRTM). Your point refines the area level and the ' +
+    'elevation. The history and the forecast are still those of the ' +
+    'municipality.',
+  coordinates: 'Latitude, longitude',
+  elevation: 'Elevation (m)',
+  save: 'Use this point',
+  reset: 'Back to the town center',
+  invalidCoordinates: 'Enter latitude and longitude, for example 1.85, -76.05.',
+  /**
+   * Explains the valid elevations.
+   * @param {number} max Highest elevation.
+   * @return {string} The message.
+   */
+  invalidElevation(max) {
+    return `The elevation goes from 0 to ${formatNumber(max)} meters.`;
   },
   /**
-   * Names the class of a zone.
-   * @param {YieldClass} yieldClass Class.
-   * @return {string} The verdict.
+   * Tells that the point is nearer to another municipality.
+   * @param {Place} municipality The other one.
+   * @return {string} A sentence.
    */
-  zone(yieldClass) {
-    return `${titleCase(YIELD_CLASS[yieldClass])}-yield zone`;
+  nearer(municipality) {
+    return `That point is closer to ${placeName(municipality)}.`;
+  },
+  /**
+   * Offers to change to the other municipality.
+   * @param {Place} municipality The other one.
+   * @return {string} The label of the button.
+   */
+  changeTo(municipality) {
+    return `Change to ${titleCase(municipality.name)}`;
+  },
+  /**
+   * Offers to keep the municipality.
+   * @param {Place} municipality Chosen municipality.
+   * @return {string} The label of the button.
+   */
+  stayIn(municipality) {
+    return `Stay in ${titleCase(municipality.name)}`;
+  },
+};
+
+export const LEVEL = {
+  title: 'Area level',
+  /** @type {Record<YieldClass, string>} */
+  name: {
+    low: 'Low yield',
+    medium: 'Medium yield',
+    high: 'High yield',
+  },
+  against: 'against other areas of Colombia',
+  none: 'No area level',
+  tooFar: 'There are no data nearby',
+  /**
+   * Tells in a few words why a crop has no levels.
+   * @param {Crop} crop Crop.
+   * @return {string} The reason.
+   */
+  notReliable(crop) {
+    return `Not reliable for ${CROP[crop]}`;
   },
   /**
    * Describes the yields around a site.
@@ -292,19 +331,18 @@ export const RESULT = {
    */
   classChanged(before, after, labels, changeYear) {
     return (
-      `The class of the zone changed: it was ${YIELD_CLASS[before]} in ` +
+      `The level of the area changed: it was ${YIELD_CLASS[before]} in ` +
       `${labels.old} and is ${YIELD_CLASS[after]} in ${labels.new}. The way ` +
       `of reporting the data also changed in ${changeYear}, so the change ` +
       'may not be real.'
     );
   },
-  levelNotSupported:
-    'The class ranks zones with moderate accuracy. The tons describe what ' +
+  moderate:
+    'The level ranks areas with moderate accuracy. The tons describe what ' +
     'the neighboring municipalities reported; they do not predict your ' +
     'harvest.',
-  tooFar: 'No data nearby',
   /**
-   * Explains why a remote site has no class.
+   * Explains why a remote site has no level.
    * @param {Crop} crop Crop.
    * @param {NearbyMunicipality} nearest Nearest municipality with the crop.
    * @param {number} maxKm Farthest distance that is classified.
@@ -319,67 +357,210 @@ export const RESULT = {
     );
   },
   /**
-   * Titles a crop without classes.
-   * @param {Crop} crop Crop.
-   * @return {string} The verdict.
-   */
-  notSupported(crop) {
-    return `No zone class for ${CROP[crop]}`;
-  },
-  /**
-   * Explains why a crop has no classes.
+   * Explains why a crop has no levels.
    * @param {Crop} crop Crop.
    * @return {string} A paragraph.
    */
   notSupportedDetail(crop) {
     return (
-      'When we tested the method with data from later years, the neighboring ' +
-      `municipalities did not tell which zones yield more ${CROP[crop]}. ` +
-      'That is why we do not show a class. What is known about the ' +
-      'municipality is below.'
+      'When tested on later years, the neighboring municipalities could not ' +
+      `tell where ${CROP[crop]} yields more. That is why we show no level.`
     );
   },
-  /**
-   * Tells that the site is a municipal seat.
-   * @param {Place} municipality Municipality.
-   * @return {string} A sentence.
-   */
-  isSeat(municipality) {
-    return `Municipal seat of ${placeName(municipality)}.`;
-  },
-  /**
-   * Tells which municipal seat is the nearest.
-   * @param {NearbyMunicipality} municipality Municipality.
-   * @return {string} A paragraph.
-   */
-  nearestSeat(municipality) {
-    const distance = formatNumber(municipality.distance_km);
-    return (
-      `The nearest municipal seat is ${placeName(municipality)}, ` +
-      `${distance} km away. If your plot belongs to another municipality, ` +
-      'choose it in the list.'
-    );
-  },
-  addToComparison: 'Add to the comparison',
 };
 
-export const SUITABILITY_CARD = {
-  title: 'Official suitability (UPRA)',
+export const FORECAST = {
+  years: 'Year of the forecast',
   /**
-   * Introduces the classes.
+   * Titles a predicted year.
+   * @param {number} year Year.
+   * @return {string} The title.
+   */
+  predicted(year) {
+    return `Forecast ${year}`;
+  },
+  /**
+   * Titles a year with data.
+   * @param {number} year Year.
+   * @return {string} The title.
+   */
+  reported(year) {
+    return `Reported in ${year}`;
+  },
+  /**
+   * Writes the central value.
+   * @param {number} value Yield.
+   * @return {string} The value with its name.
+   */
+  center(value) {
+    return `Center: ${formatNumber(value, 2)}`;
+  },
+  /**
+   * Tells how often the limits were right.
+   * @param {number} times Times out of ten, rounded.
+   * @param {number} percentage Exact percentage.
+   * @return {string} The accuracy.
+   */
+  right(times, percentage) {
+    const exact = formatPercent(percentage);
+    return `Right ${times} times in 10 (${exact})`;
+  },
+  /**
+   * Tells how often the limits were right, in fewer words.
+   * @param {number} percentage Percentage.
+   * @return {string} The accuracy.
+   */
+  accuracy(percentage) {
+    return `Accuracy: ${formatPercent(percentage)}`;
+  },
+  /**
+   * Tells how often they were right in the worst year.
+   * @param {number} percentage Percentage.
+   * @return {string} The accuracy of that year.
+   */
+  worst(percentage) {
+    return `Worst year: ${formatPercent(percentage)}`;
+  },
+  /**
+   * Describes the chart.
+   * @param {Crop} crop Crop.
    * @param {Place} municipality Municipality.
+   * @return {string} The description.
+   */
+  chart(crop, municipality) {
+    const name = placeName(municipality);
+    return (
+      `History and forecast of the ${CROP[crop]} yield in ${name}. ` +
+      'The data are in “See table”.'
+    );
+  },
+  average:
+    'Average of the municipality, not of your plot or of a new planting.',
+  showTable: 'See table',
+  copied:
+    'The last figure repeats the one of the year before. Limits that are ' +
+    'very ' +
+    'close may come from the copied data, not from more certainty.',
+  /**
+   * Tells that the municipality has no forecast.
+   * @param {number} year Predicted year.
    * @return {string} A sentence.
    */
-  intro(municipality) {
-    return `Share of the territory of ${titleCase(municipality.name)} in each class:`;
+  missing(year) {
+    return (
+      `There is no forecast for ${year}, because the municipality has no ` +
+      `valid figure in ${year - 1}.`
+    );
   },
+};
+
+export const TABLE = {
+  title: 'History and forecast',
+  headers: ['Year', 't/ha', 'Hectares', 'Figure'],
+  /**
+   * Describes a predicted year.
+   * @param {YieldForecast} forecast Forecast of the year.
+   * @return {string} Central value and inner band.
+   */
+  forecast({yield_t_ha: center, inner_low_t_ha: low, inner_high_t_ha: high}) {
+    const middle = formatNumber(center, 2);
+    const band = formatRange(low, high);
+    return `Forecast. Center: ${middle}; inner band: ${band}`;
+  },
+};
+
+export const RELIABILITY = {
+  title: 'How often is it right?',
+  intro:
+    'We forecast past years without seeing the real figure. It fell inside ' +
+    'the range this often:',
+  /**
+   * Names the figure of all the years.
+   * @param {number} count Past years of the test.
+   * @return {string} The label.
+   */
+  all(count) {
+    return `${count} tested years`;
+  },
+  /**
+   * Names the figure of the worst year.
+   * @param {number} year The year.
+   * @return {string} The label.
+   */
+  worst(year) {
+    return `The worst, ${year}`;
+  },
+  /**
+   * Compares the central value with repeating the previous year.
+   * @param {ForecastValidation} validation Test of the forecast.
+   * @return {string} A sentence.
+   */
+  center({ci_low: low}) {
+    return low > 0
+      ? 'The central value is more accurate than repeating the previous year.'
+      : 'It is not proven that the central value is more accurate than ' +
+          'repeating the previous year: look at the limits, not at a single ' +
+          'number.';
+  },
+  yearsAhead:
+    'The percentage stays similar because, on average, the limits open with ' +
+    'each year, not because more is known. We do not show more years ' +
+    'because they did not pass our test with past data.',
+};
+
+export const SUITABILITY_SHEET = {
+  title: 'Suitability',
+  highOrMedium: 'high or medium',
+  intro:
+    'Share of the municipality in each class, from UPRA. Your plot may be ' +
+    'in any of them.',
   missing: 'UPRA does not publish the suitability of this municipality.',
-  anyClass: 'Your plot may be in any of those classes. ',
   link: 'Check the exact point on the UPRA map',
 };
 
-export const ELEVATION_CARD = {
+export const RAINFALL = {
+  title: 'Rainfall',
+  yearly: 'a year',
+  source: 'Mean rainfall of each month, in millimeters (CHIRPS).',
+  months: [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ],
+  /**
+   * Writes an amount of rainfall.
+   * @param {number} total Millimeters.
+   * @return {string} The amount with its unit.
+   */
+  amount(total) {
+    return `${formatNumber(total)} mm`;
+  },
+};
+
+export const ELEVATION = {
   title: 'Elevation',
+  aboveSea: 'above sea level',
+  /**
+   * Writes an elevation.
+   * @param {number} meters Elevation.
+   * @return {string} The elevation with its unit.
+   */
+  meters(meters) {
+    return `${formatNumber(meters)} m`;
+  },
+  ofSeat: 'It is that of the town center, not of your plot (SRTM).',
+  ofPlot: 'It is the one you entered for your plot.',
+  noSeat: 'We do not know the elevation of the town center.',
+  noPlot: 'Enter the elevation of your plot to compare it with the area.',
   /**
    * Describes the elevation of the neighbors.
    * @param {ElevationRange} range Lowest and highest elevation.
@@ -397,26 +578,12 @@ export const ELEVATION_CARD = {
    * @param {ElevationRange} range Lowest and highest elevation.
    * @return {string} One or two sentences.
    */
-  site(elevation, {min_m: min, max_m: max}) {
+  comparison(elevation, {min_m: min, max_m: max}) {
     const plot = `Your plot, at ${formatNumber(elevation)} m, is`;
     const worse = 'The data of the zone represent it less well.';
     if (elevation < min) return `${plot} below all of them. ${worse}`;
     if (elevation > max) return `${plot} above all of them. ${worse}`;
     return `${plot} within that range.`;
-  },
-};
-
-export const CLIMATE_CARD = {
-  title: 'Rainfall and temperature',
-  /**
-   * Describes the yearly rainfall.
-   * @param {Place} municipality Municipality.
-   * @param {number} total Millimeters.
-   * @return {string} A sentence.
-   */
-  rainfall(municipality, total) {
-    const name = titleCase(municipality.name);
-    return `It rains about ${formatNumber(total)} mm a year in ${name}.`;
   },
   /**
    * Describes the observed warming.
@@ -441,17 +608,20 @@ export const CLIMATE_CARD = {
     'This is the trend already observed, not a climate projection.',
 };
 
-export const HISTORY_CARD = {
-  title: 'History and forecast of the municipality',
-  quality: 'Data quality. ',
+export const DATA = {
+  title: 'Data',
+  ownYears: 'own years',
   /**
    * Explains the quality label.
    * @param {Quality} quality Label.
    * @return {string} A sentence.
    */
-  qualityDetail(quality) {
+  quality(quality) {
     return QUALITY_DETAIL[quality];
   },
+  flags:
+    'An own year is neither copied, adjusted nor discarded. In the chart, ' +
+    'the copied and the adjusted ones are hollow circles.',
   /**
    * Explains the vertical line of the chart.
    * @param {number} year Year in which the reporting system changed.
@@ -463,57 +633,96 @@ export const HISTORY_CARD = {
       'the two parts are not fully comparable.'
     );
   },
+};
+
+export const BEFORE = {
+  title: 'Before planting',
+  visit: 'Technical visit',
+  soil: 'Soil analysis',
+  legal: 'Legal land use',
+};
+
+export const COMPARISON = {
+  start: 'Compare with another municipality',
+  see: 'See the comparison',
   /**
-   * Tells that there is no history.
+   * Titles the comparison of a crop.
    * @param {Crop} crop Crop.
-   * @return {string} A sentence.
+   * @return {string} The title.
    */
-  missing(crop) {
-    return `There are no ${CROP[crop]} records in this municipality.`;
+  title(crop) {
+    return `Compare ${CROP[crop]}`;
+  },
+  /**
+   * Titles the list to add a municipality.
+   * @param {Crop} crop Crop.
+   * @return {string} The title.
+   */
+  addCrop(crop) {
+    return `Add ${CROP[crop]}`;
+  },
+  add: 'Add a municipality',
+  empty: 'Add up to 4 municipalities.',
+  full: 'There are already 4, the maximum. Remove one to add another.',
+  /**
+   * Describes the chart.
+   * @param {Crop} crop Crop.
+   * @return {string} The description.
+   */
+  chart(crop) {
+    return (
+      `History and forecast of the ${CROP[crop]} yield in the chosen ` +
+      'municipalities. ' +
+      'The data are in “See table”.'
+    );
+  },
+  /** @type {Record<Overlap, string>} */
+  overlap: {
+    all: 'The ranges overlap: nobody knows which will yield more.',
+    some:
+      'Some ranges overlap: among those, nobody knows which will yield ' +
+      'more.',
+    none: 'The ranges do not overlap.',
+  },
+  /**
+   * Names the button that takes a municipality out.
+   * @param {string} name Name of the municipality.
+   * @return {string} The label.
+   */
+  remove(name) {
+    return `Remove ${name}`;
   },
 };
 
-export const FORECAST = {
-  /**
-   * Writes the wide range.
-   * @param {YieldForecast} forecast Forecast of a year.
-   * @return {string} Both limits.
-   */
-  range({year, low_t_ha: low, high_t_ha: high}) {
-    return `${year}: between ${formatNumber(low, 2)} and ${tons(high)}`;
+export const GUIDE = {
+  level: {
+    title: 'Level',
+    text: 'The more bars, the better the area yields against the country.',
   },
-  headers: ['Year', 'Limits', 'Center', 'Right', 'Worst year'],
-  /**
-   * Builds the row of a year.
-   * @param {YieldForecast} forecast Forecast of the year.
-   * @param {ForecastYear} test Test of its limits.
-   * @return {string[]} Cells.
-   */
-  row(forecast, test) {
-    return [
-      String(forecast.year),
-      formatRange(forecast.low_t_ha, forecast.high_t_ha),
-      formatNumber(forecast.yield_t_ha, 2),
-      `${formatNumber(test.coverage_pct)}%`,
-      `${formatNumber(test.worst_coverage_pct)}%`,
-    ];
+  range: {
+    title: 'Range',
+    text:
+      'What is possible, from the low limit to the high one. Wider is less ' +
+      'certain.',
   },
-  /**
-   * Writes the central value and the narrow range.
-   * @param {YieldForecast} forecast Forecast.
-   * @param {Place} municipality Municipality.
-   * @return {string} A paragraph.
-   */
-  center(forecast, municipality) {
-    const low = formatNumber(forecast.inner_low_t_ha, 2);
-    return (
-      `This is the forecast for the average of ` +
-      `${titleCase(municipality.name)}. The central value is ` +
-      `${tons(forecast.yield_t_ha)}, and the inner band goes from ${low} to ` +
-      `${tons(forecast.inner_high_t_ha)}.`
-    );
+  accuracy: {
+    title: 'Accuracy',
+    text: 'Out of 10 forecasts of past years, how many fell in the range.',
   },
-  reliability: 'How often is it right? ',
+  advice:
+    'The data are averages of the municipality: they do not say what will ' +
+    'happen in your plot or recommend investing.',
+};
+
+export const METHOD = {
+  title: 'Method and tests',
+  forecast:
+    'The limits come from a machine learning model (LightGBM), trained with ' +
+    'the history of every municipality and corrected with its errors in ' +
+    'earlier years. It does not predict the harvest of your plot, ' +
+    'and a new planting takes years to produce.',
+  shown: 'We show the area level.',
+  notShown: 'We do not show an area level.',
   /**
    * Tells how often the ranges were right.
    * @param {ForecastValidation} validation Test of the forecast.
@@ -521,9 +730,9 @@ export const FORECAST = {
    */
   coverage({years}) {
     const list = years.map((test) => {
-      const share = formatNumber(test.coverage_pct);
+      const share = formatPercent(test.coverage_pct);
       return (
-        `${test.year}, ${share}% (${test.tested_years} past years ` +
+        `${test.year}, ${share} (${test.tested_years} past years ` +
         `tested; the worst, ${test.worst_year})`
       );
     });
@@ -532,181 +741,6 @@ export const FORECAST = {
       `actual figure was between both limits this often: ${list.join('; ')}.`
     );
   },
-  yearsAhead:
-    'The percentage stays similar because, on average, the limits open with ' +
-    'each year, not because more is known. We do not show more years because they did not ' +
-    'pass our test with past data.',
-  /**
-   * Compares the central value with repeating the previous year.
-   * @param {ForecastValidation} validation Test of the forecast.
-   * @return {string} A sentence.
-   */
-  againstPreviousYear({ci_low: low}) {
-    return low > 0
-      ? 'The central value is more accurate than repeating the previous year.'
-      : 'It is not proven that the central value is more accurate than ' +
-          'repeating the previous year: look at the limits, not at a single ' +
-          'number.';
-  },
-  method:
-    'The limits come from a machine learning model (LightGBM), trained with ' +
-    'the history of every municipality and corrected with its errors in ' +
-    'earlier years. It does not predict the harvest of your plot, ' +
-    'and a new planting takes years to produce.',
-  copied:
-    'The last figure repeats the one of the year before. Limits that are very ' +
-    'close may come from the copied data, not from more certainty.',
-  /**
-   * Tells that the municipality has no forecast.
-   * @param {number} year Predicted year.
-   * @return {string} A sentence.
-   */
-  missing(year) {
-    return (
-      `There is no forecast for ${year}, because the municipality has no ` +
-      `valid figure in ${year - 1}.`
-    );
-  },
-};
-
-export const CHARTS = {
-  showTable: 'Show the data as a table',
-  months: [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ],
-  /**
-   * Titles the history.
-   * @param {Crop} crop Crop.
-   * @param {Place} municipality Municipality.
-   * @return {string} The title.
-   */
-  historyTitle(crop, municipality) {
-    const name = titleCase(municipality.name);
-    return `${titleCase(CROP[crop])} yield in ${name}, t/ha`;
-  },
-  forecastBands: ['Limits of the forecast', 'Inner band'],
-  forecastFlag: 'Forecast',
-  historyHeaders: ['Year', 't/ha', 'Hectares', 'Quality'],
-  /**
-   * Describes a year.
-   * @param {{year: number, yield_t_ha: number, flag: string}} record Record.
-   * @return {string} Yield and quality.
-   */
-  historyDetail({year, yield_t_ha: value, flag}) {
-    return `${year}: ${tons(value)}. ${RECORD_FLAG[flag]}.`;
-  },
-  noValue: 'no data',
-  rainfallTitle: 'Mean rainfall of each month, in millimeters',
-  rainfallHeaders: ['Month', 'mm'],
-};
-
-export const COMPARISON = {
-  chartTitle: 'Yields and forecast of the sites, t/ha',
-  chartNote:
-    'Each line is the average of the municipality. The colored area goes ' +
-    'between the limits of the forecast, and the dashed line is its central ' +
-    'value. Where two areas overlap, nobody knows which one will yield more.',
-  year: 'Year',
-  /**
-   * Names the forecast of a year.
-   * @param {number} year Predicted year.
-   * @return {string} The label.
-   */
-  forecast(year) {
-    return `Forecast ${year}`;
-  },
-  /**
-   * Writes the limits of a forecast and how often they were right.
-   * @param {YieldForecast} forecast Forecast of a year.
-   * @param {ForecastYear|undefined} test Test of its limits.
-   * @return {string} Limits and percentage.
-   */
-  forecastValue({low_t_ha: low, high_t_ha: high}, test) {
-    if (!test) return `${formatRange(low, high)} t/ha`;
-    const share = formatNumber(test.coverage_pct);
-    return `${formatRange(low, high)} t/ha (right ${share}% of the time)`;
-  },
-  empty: 'Check a site and use “Add to the comparison” to see it here.',
-  duplicate: 'That site is already in the comparison.',
-  /**
-   * Explains the limit.
-   * @param {number} limit Highest number of sites.
-   * @return {string} The message.
-   */
-  full(limit) {
-    return (
-      `Only ${limit} sites can be compared at once. Remove one to add ` +
-      'another.'
-    );
-  },
-  /**
-   * Confirms that a site was added.
-   * @param {number} count Sites in the list.
-   * @param {number} limit Highest number of sites.
-   * @return {string} The message.
-   */
-  added(count, limit) {
-    return `Added. You have ${count} of ${limit}.`;
-  },
-  removed: 'Site removed.',
-  remove: 'Remove',
-  /**
-   * Names the button for screen readers.
-   * @param {string} site Name of the site.
-   * @return {string} The label.
-   */
-  removeLabel(site) {
-    return `Remove ${site} from the comparison`;
-  },
-  tooFar: 'no data nearby',
-  notSupported: 'no class',
-  notEnoughData: 'not enough data',
-  missing: 'no data',
-  /**
-   * Summarizes a zone.
-   * @param {PeriodZone} zone Yields of the neighbors.
-   * @return {string} Class and mean yield.
-   */
-  zone({yield_class: yieldClass, mean_t_ha: mean}) {
-    return `${YIELD_CLASS[yieldClass]} (${tons(mean)})`;
-  },
-  suitability: 'High or medium suitability',
-  rainfall: 'Yearly rainfall',
-  /**
-   * Writes the rainfall.
-   * @param {number} total Millimeters.
-   * @return {string} The value with its unit.
-   */
-  rainfallValue(total) {
-    return `${formatNumber(total)} mm`;
-  },
-  temperature: 'Temperature',
-  /**
-   * Writes the warming.
-   * @param {Warming} warming Trend.
-   * @return {string} Degrees and period.
-   */
-  temperatureValue({degrees_c: degrees, years}) {
-    const sign = degrees >= 0 ? '+' : '';
-    return `${sign}${formatNumber(degrees, 1)} °C every ${years} years`;
-  },
-  quality: 'Data quality',
-};
-
-export const RELIABILITY = {
-  shown: 'We show the zone class. ',
-  notShown: 'We do not show a zone class. ',
   /**
    * Describes how well the method ranks zones.
    * @param {Accuracy} accuracy Accuracy in unseen municipalities.
@@ -729,11 +763,11 @@ export const RELIABILITY = {
    * @return {string} A paragraph.
    */
   terciles(accuracy) {
-    const correct = formatNumber(accuracy.pct_high_correct);
+    const correct = formatPercent(accuracy.pct_high_correct);
     const high = formatNumber(accuracy.high_tercile, 2);
     const low = formatNumber(accuracy.low_tercile, 2);
     return (
-      `Of the municipalities marked as high, ${correct}% really were; by ` +
+      `Of the municipalities marked as high, ${correct} really were; by ` +
       `chance it would be 33%. On average they yielded ${high} times the ` +
       `national mean, against ${low} for those marked as low.`
     );
@@ -761,6 +795,7 @@ export const RELIABILITY = {
 };
 
 export const SOURCES = {
+  title: 'Sources',
   /**
    * Names a source.
    * @param {string} id Identifier.

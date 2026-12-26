@@ -60,15 +60,16 @@ export function fetchMunicipalities() {
 /**
  * Requests what happened around a site. Fails when the API rejects it.
  * The site goes in the body, because servers log the addresses.
- * @param {Point & {crop: Crop}} site Site and crop.
+ * @param {Point & {crop: Crop, municipality: string}} site Site, crop and code
+ *     of the municipality, which rules even if another seat is nearer.
  * @return {Promise<Assessment>} The assessment.
  */
-export async function fetchAssessment({lat, lon, crop}) {
+export async function fetchAssessment({lat, lon, crop, municipality}) {
   /** @type {Assessment|InvalidSite} */
   const body = await request('assessment', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({lat, lon, crop}),
+    body: JSON.stringify({lat, lon, crop, municipality}),
   });
   if (body.status === 'invalid_site') {
     throw new ApiError(body.code, body.suggestion);

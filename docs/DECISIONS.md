@@ -119,9 +119,22 @@ owner asked for it because the plots last several years.
   that the tons of the zone describe what was observed. The
   forecast is apart. With the original rule no class would be shown, for coffee
   or for cocoa.
-- **Municipality of some coordinates:** the one with the nearest seat, because
-  the app does not include municipal borders. Near a border it may be another
-  one, and the app says so.
+- **The chosen municipality rules.** The page always asks for one, and its
+  history, forecast and climate are the ones shown. The coordinates of the plot
+  are optional: they only change the level of the zone and the elevation. When
+  the seat of another municipality with the crop is nearer, the page asks
+  whether to change, because the app does not include municipal borders and
+  cannot know. The API still accepts coordinates without a municipality, and
+  then uses the one with the nearest seat.
+- **The map only shows where the place is.** Touching it used to give a point
+  without a municipality, which left the lists empty.
+- **Each crop has its own comparison,** of up to four municipalities. The yields
+  of coffee and cocoa cannot be compared, so the page never mixes them. It
+  compares municipalities, not plots: the level of the zone is that of the seat,
+  and no coordinates are stored in the browser.
+- **Short page, details on request.** The page shows the range of the forecast,
+  how often it was right and its worst year; each figure opens its explanation.
+  What limits the reliability is never only in the details.
 - **Default location of a municipality:** the coordinates of DIVIPOLA. They are
   those of the municipal seat, not of the geographic center: on 2026-12-25 the
   1,122 points were equal to the ones that DANE publishes for the seats in its

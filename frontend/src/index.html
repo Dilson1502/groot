@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
   The text comes from i18n: each data-text attribute names a message. main.js
-  sets the language of the page.
+  sets the language of the page, and its attributes data-tab, data-crop,
+  data-chosen and data-form decide what the styles show.
 -->
 <html lang="es">
   <head>
@@ -13,123 +14,177 @@
     <link rel="stylesheet" href="styles/main.css" />
     <script type="module" src="main.js"></script>
   </head>
-  <body>
-    <a class="skip-link" href="#result" data-text="skipToResult"></a>
-    <header class="page-header">
-      <div class="languages" role="group" aria-label="Idioma / Language">
-        <button type="button" lang="es" data-language="es">Español</button>
-        <button type="button" lang="en" data-language="en">English</button>
+  <body data-tab="explore" data-crop="coffee">
+    <a class="skip-link" href="#content" data-text="skipToResult"></a>
+    <header class="side">
+      <div class="brand">
+        <strong data-text="brand"></strong>
+        <div class="languages" role="group" aria-label="Idioma / Language">
+          <button
+            type="button"
+            lang="es"
+            data-language="es"
+            aria-label="Español"
+          >
+            ES
+          </button>
+          <button
+            type="button"
+            lang="en"
+            data-language="en"
+            aria-label="English"
+          >
+            EN
+          </button>
+        </div>
       </div>
-      <h1 data-text="heading"></h1>
-      <p data-text="intro"></p>
+      <button
+        type="button"
+        id="change"
+        class="change"
+        aria-controls="query"
+        aria-expanded="false"
+      >
+        <span id="chosen"></span>
+        <span class="underlined" data-text="change"></span>
+      </button>
+      <div id="query" class="query">
+        <h1 data-text="heading"></h1>
+        <fieldset class="crops">
+          <legend class="hidden-text" data-text="cropLegend"></legend>
+          <label
+            ><input
+              type="radio"
+              id="crop-coffee"
+              name="crop"
+              value="coffee"
+              autocomplete="off"
+              checked />
+            <span
+              ><svg viewBox="0 0 30 30" aria-hidden="true">
+                <g transform="rotate(35 15 15)">
+                  <ellipse cx="15" cy="15" rx="8.5" ry="12.5" fill="#c4313a" />
+                  <path
+                    d="M15 3c-4 5 4 8 0 12s4 7 0 12"
+                    fill="none"
+                    stroke="#fff"
+                    stroke-width="2"
+                  />
+                </g></svg
+              ><span data-text="coffeeOption"></span></span
+          ></label>
+          <label
+            ><input
+              type="radio"
+              id="crop-cocoa"
+              name="crop"
+              value="cocoa"
+              autocomplete="off" />
+            <span
+              ><svg viewBox="0 0 30 30" aria-hidden="true">
+                <g transform="rotate(35 15 15)">
+                  <path
+                    d="M15 1c10 7 10 21 0 28C5 22 5 8 15 1Z"
+                    fill="#e08a1e"
+                  />
+                  <path
+                    d="M15 2v26M11 6c-4 6-4 12 0 18M19 6c4 6 4 12 0 18"
+                    fill="none"
+                    stroke="#6b3500"
+                    stroke-width="1.6"
+                  />
+                </g></svg
+              ><span data-text="cocoaOption"></span></span
+          ></label>
+        </fieldset>
+        <button
+          type="button"
+          id="search"
+          class="search-button"
+          aria-haspopup="dialog"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14ZM15 15l6 6" />
+          </svg>
+          <span data-text="search"></span>
+        </button>
+        <span class="or" data-text="orChoose"></span>
+        <div class="choices">
+          <button type="button" id="department" aria-haspopup="dialog">
+            <span data-text="departmentLabel"></span>
+            <strong id="department-name"></strong>
+          </button>
+          <button type="button" id="municipality" aria-haspopup="dialog">
+            <span data-text="municipalityLabel"></span>
+            <strong id="municipality-name"></strong>
+          </button>
+        </div>
+        <p id="notice" class="notice" role="alert"></p>
+        <div id="map" class="map"></div>
+      </div>
     </header>
 
-    <main>
-      <section class="query" aria-labelledby="crop-legend">
-        <!-- "post" keeps the coordinates out of the address if the form is sent
-             before the scripts are ready. -->
-        <form id="query-form" method="post" novalidate>
-          <fieldset class="crops">
-            <legend id="crop-legend" data-text="cropLegend"></legend>
-            <label
-              ><input
-                type="radio"
-                id="crop-coffee"
-                name="crop"
-                value="coffee"
-                checked />
-              <span data-text="coffeeOption"></span
-            ></label>
-            <label
-              ><input type="radio" id="crop-cocoa" name="crop" value="cocoa" />
-              <span data-text="cocoaOption"></span
-            ></label>
-          </fieldset>
-          <div class="field">
-            <label for="department" data-text="departmentLabel"></label>
-            <select
-              id="department"
-              name="department"
-              autocomplete="off"
-              aria-describedby="notice"
-            >
-              <option value="" data-text="departmentPlaceholder"></option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="municipality" data-text="municipalityLabel"></label>
-            <select
-              id="municipality"
-              name="municipality"
-              autocomplete="off"
-              aria-describedby="site-help notice"
-              disabled
-            >
-              <option value="" data-text="municipalityPlaceholder"></option>
-            </select>
-            <p id="site-help" class="help" data-text="siteHelp"></p>
-          </div>
-          <fieldset class="exact-location">
-            <legend data-text="exactLocationLegend"></legend>
-            <p id="default-location" class="help" role="status"></p>
-            <div class="field">
-              <label for="coordinates" data-text="coordinatesLabel"></label>
-              <input
-                id="coordinates"
-                name="coordinates"
-                autocomplete="off"
-                placeholder="1.85, -76.05"
-                aria-describedby="default-location notice"
-              />
-            </div>
-            <div class="field field-short">
-              <label for="elevation" data-text="elevationLabel"></label>
-              <input
-                id="elevation"
-                name="elevation"
-                inputmode="numeric"
-                autocomplete="off"
-                aria-describedby="default-location notice"
-              />
-            </div>
-          </fieldset>
-          <button type="submit" class="primary" data-text="submit"></button>
-          <p id="notice" class="notice" role="alert"></p>
-        </form>
-        <figure class="map">
-          <svg id="map" role="img" aria-labelledby="map-caption"></svg>
-          <figcaption id="map-caption"></figcaption>
-        </figure>
-      </section>
+    <div class="content">
+      <nav class="tabs">
+        <button type="button" data-open="explore">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7ZM12 6.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z"
+            />
+          </svg>
+          <span data-text="exploreTab"></span>
+        </button>
+        <button type="button" data-open="compare">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 17l6-7 5 4 9-9M2 9l6 6 5-2 9 5" />
+          </svg>
+          <span
+            ><span data-text="compareTab"></span>
+            <span id="compared-count" class="count"></span
+          ></span>
+        </button>
+        <button type="button" data-open="guide">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 2.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 1 0 0-19ZM9 9.5a3 3 0 1 1 4 3c-1 .4-1 1-1 2M12 17v1"
+            />
+          </svg>
+          <span data-text="guideTab"></span>
+        </button>
+      </nav>
+      <main id="content" tabindex="-1">
+        <section id="explore" class="view"></section>
+        <section id="compare" class="view" aria-labelledby="compare-title">
+          <h2 id="compare-title" tabindex="-1"></h2>
+          <div
+            id="crop-switch"
+            class="crop-switch"
+            role="group"
+            aria-labelledby="compare-title"
+          ></div>
+          <p id="comparison-notice" class="notice" role="status"></p>
+          <div id="comparison" class="view"></div>
+        </section>
+        <section id="guide" class="view" aria-labelledby="guide-title">
+          <h2 id="guide-title" tabindex="-1" data-text="guideTitle"></h2>
+          <div id="guide-content" class="view"></div>
+        </section>
+      </main>
+    </div>
 
-      <section
-        id="result"
-        class="result"
-        aria-live="polite"
-        tabindex="-1"
-      ></section>
-
-      <section aria-labelledby="comparison-title">
-        <h2 id="comparison-title" data-text="comparisonTitle"></h2>
-        <p id="comparison-notice" class="notice" role="status"></p>
-        <div id="comparison"></div>
-      </section>
-
-      <section aria-labelledby="reliability-title">
-        <h2 id="reliability-title" data-text="reliabilityTitle"></h2>
-        <div id="reliability"></div>
-      </section>
-
-      <section aria-labelledby="advice-title">
-        <h2 id="advice-title" data-text="adviceTitle"></h2>
-        <p data-text="advice"></p>
-      </section>
-
-      <section aria-labelledby="sources-title">
-        <h2 id="sources-title" data-text="sourcesTitle"></h2>
-        <ul id="sources" class="sources"></ul>
-      </section>
-    </main>
+    <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+      <div class="sheet-body">
+        <div class="sheet-heading">
+          <h2 id="sheet-title" tabindex="-1"></h2>
+          <button type="button" id="sheet-close" class="icon-button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 5l14 14M19 5L5 19" />
+            </svg>
+          </button>
+        </div>
+        <div id="sheet-content" class="sheet-content"></div>
+      </div>
+    </dialog>
     <noscript>
       <p>Activa JavaScript y vuelve a cargar la página.</p>
       <p lang="en">This page needs JavaScript to query the data.</p>
