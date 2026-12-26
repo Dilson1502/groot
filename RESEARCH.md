@@ -1,19 +1,35 @@
-# How this research was done
+# What open data can say about coffee and cocoa yields in Colombia
 
-This document tells the whole path from the public data to the results: where
-each dataset comes from, how it was cleaned, what was decided and why, which
-algorithms were used, how they were tested and what they cannot say. It is
-written for the organizations that publish or use these data, and for anyone who
-wants to check or continue the work.
+## Abstract
 
-The pipeline writes it, together with [RESULTS.md](RESULTS.md), so every result
-comes from the delivered tables. The full tables are in `results/`, and the
-short list of choices is in [DECISIONS.md](DECISIONS.md).
+Whoever plants coffee or cocoa in Colombia decides for many years, with public
+data that are spread over many portals. This work joins 21,279 yearly
+yields of municipalities, between 2007 and 2025, with climate,
+soils, suitability, prices, credit and national production, and tests what they
+can predict. The tests use years and places that the models had not seen, and
+compare every model with simple rules such as repeating the previous year.
+About climate, no improvement in future years could be proven for coffee or cocoa, with either of the two models. About location, in coffee, the ten nearest municipalities put the zones in order, but do not get their level right; in cocoa, the ten nearest municipalities cannot be proven to put the zones in order. The next years
+can only be forecast as a range, which is shown with how often it was right in
+past years. The audit of the yields finds many values that are copied or
+adjusted, which limits any model. A web application shows the history, the
+ranges and their reliability for each municipality.
+
+## About this document
+
+It tells the whole path from the public data to the web application: where each
+dataset comes from, how it was cleaned, what was decided and why, which
+algorithms were used, how they were tested, what they cannot say and what could
+come next. No knowledge of statistics or of the code is needed. The terms are
+explained at the end.
+
+The pipeline writes this document together with [RESULTS.md](RESULTS.md), so
+every result comes from the delivered tables. The full tables are in `results/`,
+and the short list of choices is in [DECISIONS.md](DECISIONS.md).
 
 The organizations named here published the data. They did not take part in this
 work and do not endorse its conclusions.
 
-## Summary
+## Main findings
 
 - **What was studied:** the yield of coffee and cocoa, in tons per hectare, of
   the municipalities of Colombia between 2007 and 2025. After
@@ -27,15 +43,21 @@ work and do not endorse its conclusions.
   95% interval does not include zero.
 - **Climate:** no improvement in future years could be proven for coffee or cocoa, with either of the two models.
 - **Other data:** blocks that improve the prediction of future years with both models: in coffee, none; in cocoa, none. Correcting the coffee yield of the previous year with the national production of the Federation changes R² by 0.080 (95% CI: 0.014 to 0.172).
-- **Location:** in coffee, the ten nearest municipalities rank zones; in cocoa, the ten nearest municipalities do not provably rank zones.
+- **Location:** in coffee, the ten nearest municipalities put the zones in order, but do not get their level right; in cocoa, the ten nearest municipalities cannot be proven to put the zones in order.
 - **Forecast:** The years ahead that can be shown, with the share of yields that their ranges contained: 2 in coffee (between 80% and 81%); 4 in cocoa (between 78% and 83%).
 - **The main limit is the data.** Many municipal yields repeat the previous year
   or change by the same factor in the whole country. Section 4 measures it.
 
-## 1. Questions
+## 1. Context and questions
 
-A crop that takes years to produce is a long decision, and the public data that
-could support it are spread over many portals. This work joins them and asks:
+Coffee and cocoa are permanent crops: a plot takes years to pay back, so a wrong
+choice of place is expensive. The country publishes useful data about them, but
+each dataset has its own portal, format and codes, and it is hard to know how
+much each one helps to predict a yield. It is also easy to promise too much: a
+model can look accurate only because it was tested with data that it already
+knew.
+
+This work joins the sources and asks:
 
 1. If the past yields of a municipality are known, does climate improve the
    prediction of a future year?
@@ -66,6 +88,7 @@ a farm or a plot.
 | CHIRPS v3 | Climate Hazards Center | Monthly rainfall, in cells of about 5 km | [Images](https://data.chc.ucsb.edu/products/CHIRPS/v3.0/) |
 | ONI | NOAA | Index of El Niño and La Niña | [File](https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt) |
 | SRTM | OpenTopoData | Elevation of each municipal seat | [API](https://www.opentopodata.org/) |
+| Outline of Colombia | Natural Earth | Border for the map, not used by the models | [Page](https://www.naturalearthdata.com/) |
 
 The codes of the last column are datasets of
 [datos.gov.co](https://www.datos.gov.co). Open one with
@@ -113,9 +136,9 @@ The EVA have two series with different columns. They were joined like this:
 ### Units of coffee
 
 The old series says "green coffee" and the new one, "parchment", which would be
-a different weight. The totals were compared with those of the
-Federation, in green coffee. Since 2013 the EVA give between 0.95
-and 1.05 times that figure, before and after the change of name. No
+a different weight. The totals were compared with those of the Federation, in
+green coffee. Since 2013 the EVA give between 0.95 and
+1.05 times that figure, before and after the change of name. No
 conversion was applied, because it would have created a false jump. In
 2007-2012 the EVA gave between 1.09 and
 1.51 times that figure, so those years differ in level.
@@ -150,9 +173,9 @@ can learn from the data:
   same yield as the year before. The highest year was 2024 in cocoa, with 86%. A copied
   value makes "it will be the same as last year" look like a good prediction.
 - **Uniform adjustments.** In some years at least 30% of the municipalities
-  change by the same factor (±1%): in coffee, 2014, 2016, 2018, 2020, 2024; in cocoa, none. That looks like a correction
-  applied to everyone, not like the harvest of each place. The analysis is
-  repeated without those years.
+  change by the same factor (±1%): in coffee, 2014, 2016, 2018, 2020, 2024; in cocoa, none. That looks like a
+  correction applied to everyone, not like the harvest of each place. The
+  analysis is repeated without those years.
 - **Change of system in 2019.** The correlation with the year before falls to
   0.18 in coffee and 0.03 in cocoa,
   while in the other years it averages 0.65 and
@@ -173,8 +196,8 @@ can learn from the data:
   every year, and departments without a calendar use the national average.
 - **Soils:** a result below the detection limit, such as "<3.87", counts as half
   of the limit. A pH outside 3 to 10 becomes missing. Each municipality gets the
-  median of its samples only when it has at least five. They are matched by name,
-  without accents or capitals, because that source has no codes.
+  median of its samples only when it has at least five. They are matched by
+  name, without accents or capitals, because that source has no codes.
 - **Coca:** a municipality without a record has zero hectares.
 - **Suitability:** hectares become the percentage of the area in each class.
 - **Coffee Federation:** thousands of 60 kg bags become tons. Its department
@@ -237,8 +260,8 @@ many years before. No forecast is used to make another one.
 ## 7. How it was tested
 
 - **Future years.** To predict a year, the model only trains with the years
-  before it. The tested years are 2013-2025. This is the main
-  test, because it is the real situation of someone who decides.
+  before it. The tested years are 2013-2025. This is the
+  main test, because it is the real situation of someone who decides.
 - **Unseen places.** Whole municipalities or whole departments are left out,
   with and without their own history.
 - **Random split, as a warning.** Mixing all the rows lets the model see other
@@ -313,10 +336,10 @@ Only municipalities with a yield in the last year have a forecast.
 
 A test is only worth as much as the rules set before it. These changed later:
 
-- **Zones of the page.** The first rule asked the neighbors to get both the order
-  and the level of the yields right. Coffee gets the order and not the level.
-  The page now only asks for the order. It says low, medium or high, and warns
-  that the tons of the zone describe the past.
+- **Zones of the page.** The first rule asked the neighbors to get both the
+  order and the level of the yields right. Coffee gets the order and not the
+  level. The page now only asks for the order. It says low, medium or high, and
+  warns that the tons of the zone describe the past.
 - **Forecast of the next year.** With the first method and rule, neither crop
   could be shown. Three methods were then compared, with a criterion written
   before training them. The owner decided to show the forecast with its real
@@ -327,15 +350,59 @@ A test is only worth as much as the rules set before it. These changed later:
   test. Only one detail was settled later: the next year of coffee, which does
   not meet the rule, does not stop the second one.
 
-## 10. From the analysis to the app
+## 10. The web application
 
-The tables go to a Postgres database, an API reads them and a page shows them.
-For a place, the page gives the history of its municipality, the limits of the
-next years with their reliability, the class of the zone when the test supports
-it, the suitability of UPRA, the rainfall and the warming. Up to four sites can
-be compared in one chart. It does not recommend investing or promise a harvest.
-The coordinates that someone writes are not logged, because they may point to
-their land.
+### What it does
+
+Someone chooses a crop and a municipality, touches the map or writes the
+coordinates of a plot. The application answers with:
+
+- **The history** of the yield of the municipality, with the copied, adjusted or
+  discarded years marked, and a label of the quality of its data.
+- **The forecast** of the next years: the wide range, the narrow one and the
+  center, always with how often such ranges were right and their worst year.
+- **The class of the zone,** low, medium or high, from the ten nearest
+  municipalities with the crop. It is only shown for a crop when the test of
+  location supports it. Otherwise the application says that it does not know.
+- **The surroundings:** suitability of UPRA, monthly rainfall, and the warming
+  observed, also given as the change of elevation that equals it.
+- **A comparison** of up to four sites, with their histories and forecasts in
+  one chart.
+
+It works in Spanish and in English, on a phone, in light and dark mode and with
+the keyboard. Every chart can also be read as a table.
+
+### How it is built
+
+```mermaid
+flowchart LR
+  sources[Public sources] --> data[Pipeline: download, cleaning, models]
+  data --> tables[Result tables and documents]
+  data --> database[(Postgres)]
+  database --> backend[API]
+  backend --> frontend[Web page]
+```
+
+| Part | Technology | Job |
+| --- | --- | --- |
+| `data` | Python, pandas, scikit-learn, LightGBM | Downloads, cleans, trains, tests and loads the database |
+| `database` | Postgres, Alembic | Defines the tables with migrations |
+| `backend` | FastAPI | Reads the database and assesses a site |
+| `frontend` | HTML, CSS and JavaScript, without a framework | Shows the answer |
+
+- **No model runs in the application.** The forecasts only change when the data
+  change, so the pipeline calculates them once and stores them. An answer is
+  fast, and it is always one that was tested.
+- **The data are replaced at once.** Someone who is reading sees the old version
+  or the new one, never a mix.
+- **Mistakes are explained.** If a point is not in Colombia, the application
+  suggests the usual cause: swapped coordinates or a missing minus sign.
+- **Privacy.** Coordinates may point to someone's land. The server
+  does not store or log them, and they never travel in an address. The compared
+  sites are only kept in the browser of the person.
+- **No advice.** It does not recommend investing or promise a harvest.
+- **Checks.** Each change passes tests of the style, the types, the language,
+  the calculations, the database and the whole application.
 
 ## 11. What each organization can take from this
 
@@ -347,12 +414,12 @@ their land.
 - **Coffee Federation.** Its monthly production is known before the EVA and can
   correct the national level of a year. Open yields by municipality, age and
   variety would allow the test that is missing here.
-- **AGROSAVIA and FINAGRO.** Soils and credit did not show a provable improvement
-  when they were aggregated by municipality. With results by plot, or more
-  years of credit, the question can be asked again with the same code.
-- **Local governments, associations and technical assistance.** The range of each
-  municipality is a reference to compare a farm with, not a target. The width
-  of the range is as important as its center.
+- **AGROSAVIA and FINAGRO.** Soils and credit did not show a provable
+  improvement when they were aggregated by municipality. With results by plot,
+  or more years of credit, the question can be asked again with the same code.
+- **Local governments, associations and technical assistance.** The range of
+  each municipality is a reference to compare a farm with, not a target. The
+  width of the range is as important as its center.
 - **Researchers.** The gap between the random split and the future years, the
   placebo and the baseline of repeating the last year are checks that any study
   with the EVA can copy.
@@ -362,9 +429,9 @@ their land.
 - The yields are municipal estimates that someone reported. They are not
   measurements in plots, and the reasons for the repeated values are not
   documented.
-- There are 19 years of yields and 13 for testing. The climate
-  of a year is similar in much of the country, so there are fewer independent
-  cases than rows.
+- There are 19 years of yields and 13 for testing. The
+  climate of a year is similar in much of the country, so there are fewer
+  independent cases than rows.
 - The climate and the elevation are those of the municipal seat. In the
   mountains, a farm may be much higher or lower.
 - No open data by municipality and year were found about the age and variety of
@@ -374,12 +441,61 @@ their land.
 - The past reliability of a range does not guarantee the future one, above all
   if the reporting system changes again.
 
-## 13. How to repeat it
+## 13. Future steps
+
+None of these has been done. They are ordered by how directly they attack the
+limits above.
+
+1. **Better yields.** Get measurements of real plots, from cooperatives,
+   research centers or voluntary producers, with the date, area, elevation, age
+   and variety. Even a small sample would help to see how far the municipal
+   figure is from the field.
+2. **Understand the reported values.** Ask those who produce the EVA why values
+   repeat or change by the same factor, and mark them at the source.
+3. **Climate where the crop is.** Replace the climate of the municipal seat with
+   that of the areas that UPRA classifies as suitable, at their elevation, with
+   finer grids or weather stations.
+4. **Satellite images.** Vegetation indices could describe each year of the crop
+   without depending on what is reported. Coffee and cocoa under shade are hard
+   to recognize, so this needs reference plots first.
+5. **Better limits in bad years.** The errors come together in the same year.
+   Models with an effect for the whole country, or limits that react to it,
+   could improve the worst years, which are the weak point of the forecast.
+6. **More horizons.** Each new year of the EVA adds a test. The rule already
+   decides by itself whether the application can show one more year.
+7. **From yield to decision.** Costs, prices, quality and the years without
+   harvest after planting are needed to speak about risk or profit.
+8. **Test with people.** See whether producers and technicians understand a
+   range and its reliability, and what they decide with them.
+9. **Other crops.** The EVA cover many more. The code separates each source,
+   model and test, so another crop is mostly new settings and a new audit.
+
+Any new idea should follow the same order: write the method and the rule, store
+them, and only then look at the result.
+
+## 14. How to repeat it
 
 Only Docker is needed. `docker compose up --build` downloads the data, repeats
 the analysis, writes the tables and this document, and opens the app. The
 versions of the programs and the seed are fixed. A new year of the EVA is added
 without changing the code. The usage is in [README.md](README.md).
+
+## Terms
+
+- **Yield:** production divided by harvested area, in tons per hectare (t/ha).
+- **EVA:** municipal agricultural evaluations, the official yearly estimates of
+  area and production.
+- **Baseline:** a simple rule that a model has to beat.
+- **95% confidence interval (CI):** the values that are compatible with the
+  data. If it includes zero, the effect may not exist.
+- **Quantile:** the value that leaves a given percentage of the cases below it.
+- **Coverage:** percentage of the real yields that fell inside the range.
+- **Pinball loss:** error of a range. It grows when the range is wrong and also
+  when it is too wide, so a lower one is better.
+- **Spearman correlation:** whether two lists have the same order. 1 is the same
+  order and 0 is no relation.
+- **Tercile:** each of three groups of the same size: low, medium and high.
+- **ENSO:** the cycle of El Niño and La Niña, which the ONI measures.
 
 ## References
 

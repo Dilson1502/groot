@@ -141,9 +141,14 @@ def _location_short(results: results_lib.Results) -> str:
     """
     parts = []
     for crop in settings.CROPS:
-        ranks = results.neighbors(crop)["spearman_ci_low"] > 0
-        verb = "rank" if ranks else "do not provably rank"
-        parts.append(f"in {crop}, the ten nearest municipalities {verb} zones")
+        row = results.neighbors(crop)
+        if row["spearman_ci_low"] <= 0:
+            verdict = "cannot be proven to put the zones in order"
+        elif row["r2"] <= 0:
+            verdict = "put the zones in order, but do not get their level right"
+        else:
+            verdict = "give the order and the level of the zones"
+        parts.append(f"in {crop}, the ten nearest municipalities {verdict}")
     return "; ".join(parts) + "."
 
 
