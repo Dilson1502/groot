@@ -41,7 +41,8 @@ description: Verify a change in this repository before a commit. Use after editi
 5. If the page changed, rebuild it with
    `docker compose up -d --build --no-deps backend frontend`, open
    http://localhost:8080 and check that the browser console has no errors:
-   - coffee at `1.85, -76.05`: zone, tables and charts;
+   - coffee at `1.85, -76.05`: zone, tables and charts, and the forecast with
+     its limits after the history;
    - coffee at `-1.5, -71.5`: too far to classify;
    - `-76.05, 1.85`: the message suggests the right order;
    - cocoa at any site: the reason why there is no class;

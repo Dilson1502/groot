@@ -1,23 +1,33 @@
 # Coffee and cocoa yields in Colombia
 
 Reproducible project that studies the municipal yield of coffee and cocoa with
-open data: how much climate adds, which other data help, and whether location
-helps to choose where to sow. The answers are in [RESULTS.md](RESULTS.md) and
-the choices made, in [DECISIONS.md](DECISIONS.md).
+open data: how much climate adds, which other data help, whether location helps
+to choose where to sow, and between which limits the next year may fall. The
+answers are in [RESULTS.md](RESULTS.md) and the choices made, in
+[DECISIONS.md](DECISIONS.md).
 
 ## Usage
 
-Only Docker is needed. Start everything (downloads, analysis and app at
-http://localhost:8080):
+Only Docker is needed. Start everything (downloads, analysis and app):
 
 ```sh
 docker compose up --build
 ```
 
+| Part | Address | To change the port |
+|---|---|---|
+| Page | http://localhost:8080 | `APP_PORT` |
+| API and its documentation | http://localhost:8000/docs | `BACKEND_PORT` |
+| Database, with Adminer | http://localhost:8081 | `ADMINER_PORT` |
+
+They are only open on this computer. In Adminer, choose the system `PostgreSQL`,
+the server `postgres`, the user `yields`, the password `local` and the database
+`yields`.
+
 Open only the app, with data that are already generated:
 
 ```sh
-docker compose up -d --build --no-deps postgres backend frontend
+docker compose up -d --build --no-deps postgres adminer backend frontend
 ```
 
 Stop:

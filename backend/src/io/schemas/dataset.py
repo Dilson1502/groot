@@ -77,6 +77,25 @@ class CropRecord:
 
 
 @dataclasses.dataclass(frozen=True)
+class YieldForecast:
+    """Yield predicted for the first year without data.
+
+    Attributes:
+        low_t_ha: Lower end of the wide range.
+        inner_low_t_ha: Lower end of the narrow range.
+        yield_t_ha: Central value.
+        inner_high_t_ha: Upper end of the narrow range.
+        high_t_ha: Upper end of the wide range.
+    """
+
+    low_t_ha: float
+    inner_low_t_ha: float
+    yield_t_ha: float
+    inner_high_t_ha: float
+    high_t_ha: float
+
+
+@dataclasses.dataclass(frozen=True)
 class Municipality:
     """Fixed attributes, climate summary and crops of a municipality.
 
@@ -89,6 +108,7 @@ class Municipality:
         monthly_rainfall_mm: Mean rainfall of each month.
         warming_c_per_decade: Trend of the temperature.
         crops: What is known about each crop.
+        forecasts: Predicted yield of each crop reported in the last year.
     """
 
     code: str
@@ -99,6 +119,7 @@ class Municipality:
     monthly_rainfall_mm: tuple[int, ...] | None
     warming_c_per_decade: float | None
     crops: Mapping[str, CropRecord]
+    forecasts: Mapping[str, YieldForecast]
 
     def grows(self, crop: Crop) -> bool:
         """Tells whether there is any yield record of a crop.
@@ -128,6 +149,35 @@ class SourceInfo:
 
 
 @dataclasses.dataclass(frozen=True)
+class ForecastValidation:
+    """How the forecast of a crop did in past years.
+
+    Attributes:
+        year: Predicted year.
+        first_test_year: First year of the test.
+        coverage_pct: Percentage of yields inside the wide range in the test.
+        inner_coverage_pct: Percentage inside the narrow range.
+        worst_year: Year in which the wide range contained the fewest.
+        worst_coverage_pct: Percentage that it contained in that year.
+        r2_previous_year: R² of repeating the previous year.
+        r2_model: R² of the forecast.
+        ci_low: Lower end of the interval of the change in R².
+        ci_high: Upper end of the interval of the change in R².
+    """
+
+    year: int
+    first_test_year: int
+    coverage_pct: float
+    inner_coverage_pct: float
+    worst_year: int
+    worst_coverage_pct: float
+    r2_previous_year: float
+    r2_model: float
+    ci_low: float
+    ci_high: float
+
+
+@dataclasses.dataclass(frozen=True)
 class CropValidation:
     """Results of the validation of one crop.
 
@@ -139,6 +189,7 @@ class CropValidation:
         climate_contribution: Change in R² when climate is added.
         national_yield: National yield in t/ha, by period.
         tercile_cuts: Cuts between low, medium and high zones, by period.
+        forecast: Test of the forecast, or None until the pipeline loads it.
     """
 
     zone_supported: bool
@@ -148,6 +199,7 @@ class CropValidation:
     climate_contribution: Mapping[str, float]
     national_yield: Mapping[str, float]
     tercile_cuts: Mapping[str, tuple[float, float]]
+    forecast: ForecastValidation | None
 
 
 @dataclasses.dataclass(frozen=True)

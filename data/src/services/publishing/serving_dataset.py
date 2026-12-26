@@ -18,6 +18,7 @@ from src.modeling.models import neighbors
 from src.services.experiments import base
 from src.services.experiments import location
 from src.services.experiments import model_specs
+from src.services.publishing import forecast_rows
 from src.transforms.climate import summaries
 from src.transforms.eva import audit
 from src.transforms.location import outline
@@ -259,6 +260,10 @@ def build(
             row
             for c in settings.CROPS
             for row in _crop_periods(prepared, relative, c)
+        ],
+        yield_forecasts=forecast_rows.forecasts(tables, codes),
+        forecast_validation=[
+            forecast_rows.validation(tables, c) for c in settings.CROPS
         ],
         sources=_sources(raw),
         publication=[_publication(prepared, raw)],

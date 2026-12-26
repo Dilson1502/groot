@@ -120,4 +120,5 @@ def assess(
         if trend is None
         else warming.equivalent_elevation(trend, metadata),
         crop_record=municipality.crops.get(crop),
+        forecast=municipality.forecasts.get(crop),
     )

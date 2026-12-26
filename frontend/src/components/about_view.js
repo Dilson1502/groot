@@ -35,6 +35,9 @@ export function reliabilityView(metadata) {
       ),
       h('p', {}, messages.RELIABILITY.terciles(accuracy)),
       h('p', {}, messages.RELIABILITY.climate(validation.climate_contribution)),
+      validation.forecast
+        ? h('p', {}, messages.FORECAST.coverage(validation.forecast))
+        : null,
     );
   });
   return [

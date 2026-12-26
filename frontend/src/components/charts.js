@@ -5,11 +5,13 @@
 import {messages} from '../i18n/index.js';
 import {h, s, table} from './dom.js';
 
-/** @import {Metadata, YearRecord} from '../types.js' */
+/** @import {DatedForecast, Metadata, YearRecord} from '../types.js' */
 /** @typedef {YearRecord & {yield_t_ha: number}} KnownRecord */
 
 const WIDTH = 340;
 const PLOT = {left: 34, right: 332, top: 10};
+/** Room for the forecast: the fan, and the labels of its limits. */
+const FAN = {width: 46, labels: 30};
 
 /**
  * Wraps a chart with its title, hover text and table.
@@ -131,14 +133,71 @@ function historyPath(known, x, y, lastOld) {
 
 /**
  * Explains the marks of the history.
+ * @param {boolean} withForecast Whether the chart has a fan.
  * @return {HTMLElement} The legend.
  */
-function historyLegend() {
+function historyLegend(withForecast) {
   const box = {'viewBox': '0 0 12 12', 'class': 'sample', 'aria-hidden': true};
   const items = Object.entries(messages.RECORD_FLAG).map(([flag, text]) =>
     h('li', {}, s('svg', box, historyMark(6, 6, flag)), text),
   );
+  if (withForecast) {
+    const band = {x: 0, y: 1, width: 12, height: 10};
+    const styles = ['fan-outer', 'fan-inner'];
+    messages.CHARTS.forecastBands.forEach((text, i) => {
+      const sample = s('rect', {class: styles[i], ...band});
+      items.push(h('li', {}, s('svg', box, sample), text));
+    });
+  }
   return h('ul', {class: 'legend'}, items);
+}
+
+/**
+ * Draws the possible values of the next year: two bands that open from the last
+ * known yield, the central value and both limits in figures.
+ * @param {DatedForecast} forecast Forecast.
+ * @param {{x: number, y: number}} start Position of the last known yield.
+ * @param {number} end Horizontal position of the predicted year.
+ * @param {(value: number) => number} y Position of a yield.
+ * @return {SVGElement[]} The marks.
+ */
+function fan(forecast, start, end, y) {
+  /**
+   * Draws a band.
+   * @param {string} style Class.
+   * @param {number} low Lower end.
+   * @param {number} high Upper end.
+   * @return {SVGElement} The triangle.
+   */
+  const band = (style, low, high) =>
+    s('path', {
+      class: style,
+      d: `M${start.x} ${start.y}L${end} ${y(high)}V${y(low)}Z`,
+    });
+  const center = y(forecast.yield_t_ha);
+  const labels = [
+    // At least a line apart when the range is narrow.
+    [forecast.high_t_ha, Math.min(y(forecast.high_t_ha), center - 6)],
+    [forecast.low_t_ha, Math.max(y(forecast.low_t_ha), center + 6)],
+  ].map(([value, position]) =>
+    s(
+      'text',
+      {class: 'fan-limit', x: end + 5, y: position + 4},
+      messages.formatNumber(value, 2),
+    ),
+  );
+  return [
+    band('fan-outer', forecast.low_t_ha, forecast.high_t_ha),
+    band('fan-inner', forecast.inner_low_t_ha, forecast.inner_high_t_ha),
+    s('line', {
+      class: 'fan-center',
+      x1: start.x,
+      y1: start.y,
+      x2: end,
+      y2: center,
+    }),
+    ...labels,
+  ];
 }
 
 /**
@@ -146,15 +205,21 @@ function historyLegend() {
  * @param {YearRecord[]} history One record per year; at least one has a yield.
  * @param {string} title Title.
  * @param {Metadata} metadata Years covered by the data.
+ * @param {DatedForecast|null} forecast Forecast of the year after the last.
  * @return {HTMLElement} The figure.
  */
-export function historyChart(history, title, metadata) {
+export function historyChart(history, title, metadata, forecast) {
   const bottom = 154;
   const {first_year: first, last_year: last} = metadata;
   const lastOld = metadata.last_year_old_series;
   const known = history.filter(isKnown);
-  const max = axisEnd(Math.max(...known.map((r) => r.yield_t_ha)), 0.5);
-  const width = PLOT.right - PLOT.left - 16;
+  const highest = Math.max(
+    ...known.map((r) => r.yield_t_ha),
+    forecast?.high_t_ha ?? 0,
+  );
+  const max = axisEnd(highest, 0.5);
+  const room = forecast ? FAN.width + FAN.labels : 0;
+  const width = PLOT.right - PLOT.left - 16 - room;
   /**
    * Places a year.
    * @param {number} year Year.
@@ -167,10 +232,17 @@ export function historyChart(history, title, metadata) {
    * @return {number} Vertical position.
    */
   const y = (value) => bottom - (value / max) * (bottom - PLOT.top);
+  const latest = known.at(-1);
   const change = (x(lastOld) + x(lastOld + 1)) / 2;
   const middle = Math.floor((first + lastOld + 1) / 2);
-  const labels = [first, middle, lastOld + 1, last].map((year) => {
-    const place = {'x': x(year), 'y': bottom + 18, 'text-anchor': 'middle'};
+  const end = x(last) + FAN.width;
+  const ticks = [first, middle, lastOld + 1, last].map((year) => ({
+    year,
+    left: x(year),
+  }));
+  if (forecast) ticks.push({year: forecast.year, left: end});
+  const labels = ticks.map(({year, left}) => {
+    const place = {'x': left, 'y': bottom + 18, 'text-anchor': 'middle'};
     return s('text', {class: 'axis', ...place}, String(year));
   });
   const areas = known.map((record) =>
@@ -196,14 +268,28 @@ export function historyChart(history, title, metadata) {
     }),
     labels,
     s('path', {class: 'series', d: historyPath(known, x, y, lastOld)}),
+    forecast && latest
+      ? fan(forecast, {x: x(latest.year), y: y(latest.yield_t_ha)}, end, y)
+      : [],
     known.map((r) => historyMark(x(r.year), y(r.yield_t_ha), r.flag)),
     areas,
   );
   const rows = history.map(historyRow);
+  if (forecast) {
+    const limits = [forecast.low_t_ha, forecast.high_t_ha]
+      .map((value) => messages.formatNumber(value, 2))
+      .join(' - ');
+    rows.push([
+      String(forecast.year),
+      limits,
+      '',
+      messages.CHARTS.forecastFlag,
+    ]);
+  }
   return figure(
     title,
     svg,
-    historyLegend(),
+    historyLegend(forecast !== null),
     messages.CHARTS.historyHeaders,
     rows,
   );

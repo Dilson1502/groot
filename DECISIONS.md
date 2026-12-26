@@ -39,6 +39,49 @@ taken.
 - **Location intervals** resample departments, because nearby municipalities are
   alike.
 
+## Forecast
+
+Written before computing any range or its accuracy. The model was not blind: the
+errors of every model in 2013-2025 were already known.
+
+- **Model:** the ridge regression with the history, because it had the lowest
+  squared error in future years for both crops and climate added nothing that
+  can be proven. It only needs data that exist when the year starts.
+- **What is forecast:** the year after the last one with data, only in
+  municipalities with a yield in that last year, which are the ones where the
+  model was tested.
+- **Range:** the forecast plus the 10th and the 90th percentiles of the errors
+  made in earlier test years, by crop. It should contain 80% of the yields. The
+  range of a tested year only uses errors of the years before it, and at least
+  three of them, so the ranges are tested since 2016.
+- **Rule to show it, by crop:** the range contains at least 75% of the yields in
+  all the tested years and also since 2019, and the forecast beats repeating the
+  previous year, with an interval of the change in R² above zero. Otherwise the
+  page says that there is no reliable forecast.
+
+After that test, neither crop met the rule: the range contained 73% of the
+yields in coffee and 79% in cocoa, and the improvement over the previous year is
+not proven. Two things changed because of it, on 2026-12-25:
+
+- **The forecast is shown anyway,** by decision of the owner of the project, who
+  wants people to see the possible values and judge the risk. The page therefore
+  gives the percentage that the range really contained in past years, its worst
+  year and the comparison with repeating the previous year, instead of
+  promising 80%. The original rule stays in the report, with its result.
+- **Models that predict the limits are compared.** The candidates give the
+  quantiles 10, 25, 50, 75 and 90: ridge plus the quantiles of its earlier
+  errors; LightGBM trained for each quantile, with the hyperparameters that the
+  project already used; and the same LightGBM with its limits moved by its
+  earlier errors, so that they contain what they should (conformalized quantile
+  regression). The one with the lowest mean pinball loss since 2016, adding both
+  crops relative to the first candidate, is used for both. This was written
+  before training the new ones. Choosing among three with the same years makes
+  the chosen one look slightly better than it is.
+- **Result:** the corrected LightGBM has the lowest loss of the three and
+  contains about 80% of the yields in both crops. Its central value still does
+  not provably improve on repeating the previous year, so the original rule is
+  not met.
+
 ## App
 
 - **The rule to show a zone changed after seeing results.** The original one,
@@ -46,8 +89,9 @@ taken.
   level (R² above zero) when training with 2007-2018 and evaluating in
   2019-2025. Coffee meets the first and not the second. Since the app only
   classifies as low, medium or high, it now requires only the order, and warns
-  that the tons describe what was observed and do not predict a harvest. With
-  the original rule no class would be shown, for coffee or for cocoa.
+  that the tons of the zone describe what was observed. The
+  forecast is apart. With the original rule no class would be shown, for coffee
+  or for cocoa.
 - **Municipality of some coordinates:** the one with the nearest seat, because
   the app does not include municipal borders. Near a border it may be another
   one, and the app says so.
@@ -82,9 +126,11 @@ taken.
   the structure of Postgres. The first migration accepts the tables that the
   pipeline created before the migrations existed, so no data are lost.
 - **Postgres holds what the app needs:** municipalities, rainfall, yields,
-  suitability, validation results and sources. The predictions of every model
-  (more than 700,000 rows) stay only in `results/`, because no query of the app
-  uses them.
+  suitability, forecasts, validation results and sources. The predictions of
+  every model in past years (more than 700,000 rows) stay only in `results/`,
+  because no query of the app uses them. The forecast of the next year is
+  computed by the pipeline and stored: it only changes when the data change, so
+  the backend has no model.
 - **Full replacement in one transaction.** The dataset is small (about 41,000
   rows) and a new version of the EVA may correct any year, so every load replaces
   all the rows. Readers see the old data or the new, never a mix, and a

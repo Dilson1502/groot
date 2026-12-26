@@ -1,8 +1,7 @@
 name: cafe-cacao
 
-# Postgres is not published outside the compose network, so a fixed local
-# password is enough. To use another one, set POSTGRES_PASSWORD before the first
-# start.
+# Every published port only listens on this computer, so a fixed local password
+# is enough. To use another one, set POSTGRES_PASSWORD before the first start.
 x-database-url: &database-url
   DATABASE_URL: "postgresql://yields:${POSTGRES_PASSWORD:-local}@postgres:5432/yields"
 
@@ -22,6 +21,15 @@ services:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "yields"]
       interval: 3s
       retries: 20
+
+  # Page to look at the tables of Postgres, which has no port of its own.
+  adminer:
+    image: adminer:5.4.2
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    ports: ["127.0.0.1:${ADMINER_PORT:-8081}:8080"]
 
   # Creates or updates the tables of Postgres and then exits.
   migrations:
@@ -50,7 +58,8 @@ services:
       - ./results:/delivery/results
       - ./RESULTS.md:/delivery/RESULTS.md
 
-  # API over the processed data. Only reachable through the frontend.
+  # API over the processed data. The page reaches it through the frontend; its
+  # own port is to try it out.
   backend:
     build: ./backend
     depends_on:
@@ -58,6 +67,7 @@ services:
       data: {condition: service_completed_successfully}
     environment:
       <<: *database-url
+    ports: ["127.0.0.1:${BACKEND_PORT:-8000}:8000"]
     healthcheck:
       test:
         - CMD

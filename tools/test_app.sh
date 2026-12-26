@@ -1,13 +1,15 @@
 #!/bin/bash
 #
 # Builds every image and checks that the parts work together, with a temporary
-# database and invented data. It has its own compose project and port, so it
+# database and invented data. It has its own compose project and ports, so it
 # does not touch the app or the data of docker compose up.
 #   bash tools/test_app.sh
 
 set -euo pipefail
 
 export APP_PORT="${APP_PORT:-8090}"
+export BACKEND_PORT="${BACKEND_PORT:-8091}"
+export ADMINER_PORT="${ADMINER_PORT:-8092}"
 readonly SITE="http://127.0.0.1:${APP_PORT}"
 readonly COMPOSE=(docker compose --project-name groot-app-test)
 
@@ -71,7 +73,7 @@ test_production_load() {
 #######################################
 # Builds, migrates, tests and opens the app.
 # Globals:
-#   COMPOSE, SITE
+#   ADMINER_PORT, BACKEND_PORT, COMPOSE, SITE
 # Outputs:
 #   Writes the progress to stdout.
 # Returns:
@@ -103,6 +105,13 @@ main() {
   municipalities="$(curl --fail --silent --show-error \
     "${SITE}/api/v1/municipalities")"
   [[ "${municipalities}" == *05001* ]]
+
+  echo "The other local ports"
+  "${COMPOSE[@]}" up --detach --no-deps adminer
+  curl --fail --silent --show-error --output /dev/null --retry 10 \
+    --retry-delay 1 --retry-all-errors \
+    "http://127.0.0.1:${BACKEND_PORT}/api/v1/health" \
+    "http://127.0.0.1:${ADMINER_PORT}/" --output /dev/null
 
   local assessment logs
   assessment="$(curl --fail --silent --show-error \

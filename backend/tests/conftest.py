@@ -37,6 +37,7 @@ def _municipality(i: int) -> dataset.Municipality:
         monthly_rainfall_mm=(100,) * 12,
         warming_c_per_decade=0.24,
         crops={"coffee": record},
+        forecasts={"coffee": dataset.YieldForecast(0.8, 1, 1.1, 1.2, 1.4)},
     )
 
 
@@ -49,6 +50,18 @@ def _dataset(supported: bool) -> dataset.Dataset:
         climate_contribution={"delta_r2": 0.0},
         national_yield={"old": 1, "new": 1.1, "all": 1},
         tercile_cuts=dict.fromkeys(("old", "new", "all"), (0.9, 1)),
+        forecast=dataset.ForecastValidation(
+            year=2026,
+            first_test_year=2016,
+            coverage_pct=79,
+            inner_coverage_pct=48,
+            worst_year=2019,
+            worst_coverage_pct=60,
+            r2_previous_year=0.2,
+            r2_model=0.3,
+            ci_low=0.05,
+            ci_high=0.2,
+        ),
     )
     return dataset.Dataset(
         municipalities=tuple(map(_municipality, range(10))),

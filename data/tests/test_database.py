@@ -56,6 +56,24 @@ def _dataset(name: str = "A") -> serving.ServingDataset:
             )
         ],
         crop_periods=[serving.CropPeriod("coffee", "old", 1, 0.9, 1.1)],
+        yield_forecasts=[
+            serving.YieldForecast("05001", "coffee", 0.8, 0.9, 1, 1.1, 1.3)
+        ],
+        forecast_validation=[
+            serving.ForecastValidation(
+                crop="coffee",
+                year=2026,
+                first_test_year=2016,
+                coverage_pct=79,
+                inner_coverage_pct=48,
+                worst_year=2019,
+                worst_coverage_pct=60,
+                r2_previous_year=0.2,
+                r2_model=0.3,
+                ci_low=0.05,
+                ci_high=0.2,
+            )
+        ],
         sources=[
             serving.Source(0, "eva", "https://x", datetime.date(2026, 1, 1))
         ],

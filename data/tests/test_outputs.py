@@ -53,6 +53,37 @@ _COLUMNS = {
     }
     | _CONTRIBUTION,
     "placebo.csv": {"crop", "seed", "r2"},
+    "forecasts.csv": {
+        "crop",
+        "code",
+        "year",
+        "q10",
+        "q25",
+        "q50",
+        "q75",
+        "q90",
+    },
+    "forecast_comparison.csv": {
+        "crop",
+        "method",
+        "subset",
+        "pinball_loss",
+        "coverage_pct",
+    },
+    "forecast_validation.csv": {
+        "crop",
+        "subset",
+        "n",
+        "coverage_pct",
+        "below_pct",
+        "above_pct",
+        "inner_coverage_pct",
+        "mean_width",
+        "mae_without",
+        "mae_with",
+    }
+    | _CONTRIBUTION,
+    "forecast_by_year.csv": {"crop", "year", "n", "coverage_pct"},
     "federation_contribution.csv": {"subset", "model", "block"} | _CONTRIBUTION,
     "location_validation.csv": {
         "crop",
@@ -150,6 +181,25 @@ def test_mandatory_rows_and_repetitions() -> None:
     assert "neighbors (10 nearest)" in location_models
 
 
+def test_forecasts_are_for_the_first_year_without_data() -> None:
+    forecasts = _read("forecasts.csv")
+    last_year = _read("national_series.csv")["year"].max()
+    assert set(forecasts["year"]) == {last_year + 1}
+    assert not forecasts.duplicated(["crop", "code"]).any()
+    limits = forecasts[["q10", "q25", "q50", "q75", "q90"]]
+    assert (limits["q10"] >= 0).all()
+    assert (limits.diff(axis=1).iloc[:, 1:] >= 0).all(axis=None)
+
+
+def test_the_forecast_uses_the_method_with_the_lowest_loss() -> None:
+    table = _read("forecast_comparison.csv")
+    loss = table[table["subset"] == "all"].pivot(
+        index="method", columns="crop", values="pinball_loss"
+    )
+    relative = (loss / loss.loc["ridge + past errors"]).sum(axis=1)
+    assert relative.idxmin() == "lgbm quantiles + past errors"
+
+
 # The report also names the downloads that failed. That list is in the raw data,
 # which Git does not track.
 @pytest.mark.skipif(
@@ -182,6 +232,7 @@ def test_the_report_has_the_figures_of_the_tables() -> None:
 def test_the_database_matches_the_tables() -> None:
     location = _read("location_validation.csv")
     climate = _read("climate_contribution.csv")
+    forecasts = _read("forecast_validation.csv")
     with psycopg.connect(
         os.environ["DATABASE_URL"], row_factory=rows.dict_row
     ) as connection:
@@ -191,6 +242,10 @@ def test_the_database_matches_the_tables() -> None:
             "WHERE held_out = 'municipality'"
         )
         served = {row["crop"]: row for row in accuracy}
+        validation = connection.execute(
+            "SELECT * FROM serving.forecast_validation"
+        )
+        tested = {row["crop"]: row for row in validation}
         excluded = connection.execute(
             "SELECT count(*) AS n FROM serving.yearly_yields "
             "WHERE yield_t_ha IS NULL"
@@ -215,3 +270,9 @@ def test_the_database_matches_the_tables() -> None:
             & (climate["without"] == "lgbm: history")
         ].iloc[0]
         assert data["delta_r2"] == pytest.approx(future["delta_r2"], abs=6e-4)
+        test = forecasts[
+            (forecasts["crop"] == crop) & (forecasts["subset"] == "all")
+        ].iloc[0]
+        assert tested[crop]["coverage_pct"] == pytest.approx(
+            test["coverage_pct"], abs=0.06
+        )

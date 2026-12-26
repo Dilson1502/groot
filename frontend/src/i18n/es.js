@@ -7,9 +7,9 @@ import {formatDate, numberFormatter, placeName, titleCase} from './format.js';
 
 /**
  * @import {
- *   Accuracy, Contribution, Crop, ElevationRange, Metadata, NearbyMunicipality,
+ *   Accuracy, Contribution, Crop, ElevationRange, ForecastValidation, Metadata, NearbyMunicipality,
  *   Period, PeriodZone, Place, Point, Quality, SuitabilityClass, Warming,
- *   YieldClass,
+ *   YieldClass, YieldForecast,
  * } from '../types.js'
  */
 
@@ -24,8 +24,8 @@ export const STATIC_TEXT = {
   skipToResult: 'Ir al resultado',
   heading: '¿Cómo rinde esta zona?',
   intro:
-    'Rendimiento histórico de café y cacao por municipio en Colombia, para ' +
-    'quien va a sembrar y para su técnico.',
+    'Rendimiento histórico de café y cacao por municipio en Colombia, y su ' +
+    'predicción para el próximo año, para quien va a sembrar y su técnico.',
   cropLegend: 'Cultivo',
   coffeeOption: 'Café',
   cocoaOption: 'Cacao',
@@ -42,8 +42,9 @@ export const STATIC_TEXT = {
   reliabilityTitle: '¿Qué tan confiable es?',
   adviceTitle: 'Antes de sembrar',
   advice:
-    'Esta página describe lo que ha pasado en la zona. No dice qué pasará en ' +
-    'tu lote ni recomienda invertir. Antes de decidir, pide una visita ' +
+    'Esta página describe lo que ha pasado en la zona y da un rango posible ' +
+    'para el próximo año en el municipio. No dice qué pasará en tu lote ni ' +
+    'recomienda invertir. Antes de decidir, pide una visita ' +
     'técnica, haz un análisis de suelo y confirma el uso legal del suelo en ' +
     'la alcaldía o con la autoridad ambiental.',
   sourcesTitle: 'Fuentes',
@@ -316,7 +317,7 @@ export const RESULT = {
    * @return {string} The verdict.
    */
   notSupported(crop) {
-    return `Sin predicción para ${CROP[crop]}`;
+    return `Sin clase de zona para ${CROP[crop]}`;
   },
   /**
    * Explains why a crop has no classes.
@@ -433,7 +434,7 @@ export const CLIMATE_CARD = {
 };
 
 export const HISTORY_CARD = {
-  title: 'Historia del municipio',
+  title: 'Historia y predicción del municipio',
   quality: 'Calidad de los datos. ',
   /**
    * Explains the quality label.
@@ -464,6 +465,79 @@ export const HISTORY_CARD = {
   },
 };
 
+export const FORECAST = {
+  /**
+   * Writes the wide range.
+   * @param {YieldForecast} forecast Forecast.
+   * @param {number} year Predicted year.
+   * @return {string} Both limits.
+   */
+  range({low_t_ha: low, high_t_ha: high}, year) {
+    return `${year}: entre ${formatNumber(low, 2)} y ${tons(high)}`;
+  },
+  /**
+   * Writes the central value and the narrow range.
+   * @param {YieldForecast} forecast Forecast.
+   * @param {Place} municipality Municipality.
+   * @return {string} A paragraph.
+   */
+  center(forecast, municipality) {
+    const low = formatNumber(forecast.inner_low_t_ha, 2);
+    return (
+      `Es la predicción para el promedio de ${titleCase(municipality.name)}. ` +
+      `El valor central es ${tons(forecast.yield_t_ha)}, y la banda interior ` +
+      `va de ${low} a ${tons(forecast.inner_high_t_ha)}.`
+    );
+  },
+  reliability: '¿Cuánto acierta? ',
+  /**
+   * Tells how often the ranges were right.
+   * @param {ForecastValidation} validation Test of the forecast.
+   * @return {string} A paragraph.
+   */
+  coverage(validation) {
+    const {first_test_year: first, year, worst_year: worstYear} = validation;
+    const wide = formatNumber(validation.coverage_pct);
+    const narrow = formatNumber(validation.inner_coverage_pct);
+    const worst = formatNumber(validation.worst_coverage_pct);
+    return (
+      `Al predecir cada año de ${first} a ${year - 1} solo con los años ` +
+      `anteriores, el dato real quedó entre los dos límites el ${wide}% de ` +
+      `las veces, y en la banda interior el ${narrow}%. En el peor año, ` +
+      `${worstYear}, quedó entre los límites solo el ${worst}%.`
+    );
+  },
+  /**
+   * Compares the central value with repeating the previous year.
+   * @param {ForecastValidation} validation Test of the forecast.
+   * @return {string} A sentence.
+   */
+  againstPreviousYear({ci_low: low}) {
+    return low > 0
+      ? 'El valor central acierta más que repetir el dato del año anterior.'
+      : 'No está demostrado que el valor central acierte más que repetir el ' +
+          'dato del año anterior: fíjate en los límites, no en un solo número.';
+  },
+  method:
+    'Los límites los calcula un modelo de aprendizaje automático (LightGBM), ' +
+    'entrenado con el historial de todos los municipios y corregido con sus ' +
+    'errores de años anteriores. No predice la cosecha de tu lote.',
+  copied:
+    'El último dato repite el del año anterior. Si los límites están muy ' +
+    'juntos, puede ser por los datos copiados y no por más certeza.',
+  /**
+   * Tells that the municipality has no forecast.
+   * @param {number} year Predicted year.
+   * @return {string} A sentence.
+   */
+  missing(year) {
+    return (
+      `No hay predicción para ${year}, porque el municipio no tiene un dato ` +
+      `válido en ${year - 1}.`
+    );
+  },
+};
+
 export const CHARTS = {
   showTable: 'Ver los datos en una tabla',
   months: [
@@ -490,6 +564,8 @@ export const CHARTS = {
     const name = titleCase(municipality.name);
     return `Rendimiento de ${CROP[crop]} en ${name}, t/ha`;
   },
+  forecastBands: ['Límites de la predicción', 'Banda interior'],
+  forecastFlag: 'Predicción',
   historyHeaders: ['Año', 't/ha', 'Hectáreas', 'Calidad'],
   /**
    * Describes a year.
@@ -538,7 +614,7 @@ export const COMPARISON = {
     return `Quitar ${site} de la comparación`;
   },
   tooFar: 'sin datos cerca',
-  notSupported: 'sin predicción',
+  notSupported: 'sin clase',
   notEnoughData: 'datos insuficientes',
   missing: 'sin dato',
   /**

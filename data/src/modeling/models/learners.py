@@ -79,11 +79,16 @@ class Ridge:
 class Lgbm:
     """Deterministic LightGBM, with one thread per model."""
 
-    def __init__(self, params: LgbmParams = LgbmParams()) -> None:
+    def __init__(
+        self,
+        params: LgbmParams = LgbmParams(),
+        quantile: float | None = None,
+    ) -> None:
         """Creates the model.
 
         Args:
             params: Hyperparameters.
+            quantile: Quantile to predict, or None for the mean.
         """
         self._model = lightgbm.LGBMRegressor(
             n_estimators=params.trees,
@@ -99,6 +104,9 @@ class Lgbm:
             deterministic=True,
             force_row_wise=True,
             verbosity=-1,
+            objective=None if quantile is None else "quantile",
+            # Only the quantile objective reads it; 0.9 is its default.
+            alpha=0.9 if quantile is None else quantile,
         )
 
     def fit(self, x: pd.DataFrame, y: np.ndarray) -> None:
