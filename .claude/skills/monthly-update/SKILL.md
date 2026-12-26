@@ -29,7 +29,7 @@ description: Refresh the open data, repeat the analysis if they changed and revi
 6. Run the tests that need the database and open the page, as in the `check`
    skill.
 7. Report the final year, the sources that failed and the conclusions that
-   changed. Commit `results/` and `RESULTS.md` only if asked.
+   changed. Commit `results/`, `RESULTS.md` and `RESEARCH.md` only if asked.
 
 If a source changed its format, fix its reader or its class in
 `clients/sources`. Do not edit the downloaded files.

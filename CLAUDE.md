@@ -6,10 +6,10 @@ Pipeline, API and page about municipal coffee and cocoa yields. Read
 
 ## Data flow
 
-`data` (downloads → cleaning → models → `results/` and `RESULTS.md`) → Postgres
-→ `backend` (FastAPI) → `frontend` (static page). `database` has the migrations
-that define the tables. The four parts share no files: only the database schema
-and the API.
+`data` (downloads → cleaning → models → `results/`, `RESULTS.md` and
+`RESEARCH.md`) → Postgres → `backend` (FastAPI) → `frontend` (static page).
+`database` has the migrations that define the tables. The four parts share no
+files: only the database schema and the API.
 
 ## Commands
 
@@ -90,7 +90,7 @@ the report and the page support what they say).
 
 ## Git
 
-Small commits with an imperative subject in English. Commit `results/` and
-`RESULTS.md` together with the change that altered them. Never push or publish
-unless asked.
+Small commits with an imperative subject in English. Commit `results/`,
+`RESULTS.md` and `RESEARCH.md` together with the change that altered them. Never
+push or publish unless asked.
 A tag `v*` deploys to production: never create one unless asked.

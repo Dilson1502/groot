@@ -11,7 +11,8 @@ import time
 from typing import Protocol
 
 _LOG = logging.getLogger(__name__)
-_CODE_SUFFIXES = (".py", ".sql")
+# The text of the research document is a Markdown template.
+_CODE_SUFFIXES = (".md", ".py", ".sql")
 
 
 def code_fingerprint(package: pathlib.Path, exclude: Sequence[str] = ()) -> str:

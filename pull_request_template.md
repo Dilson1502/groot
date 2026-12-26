@@ -30,7 +30,7 @@ The rules are explained in CLAUDE.md, and past choices in DECISIONS.md.
 
 - [ ] The pipeline ran again after the last change that can affect results.
 - [ ] `tools/compare_results.py` was run against `main`.
-- [ ] `results/` and `RESULTS.md` are in the same commit as their cause.
+- [ ] `results/`, `RESULTS.md` and `RESEARCH.md` are in the same commit as their cause.
 - [ ] No figure in the report or the page was written by hand.
 - [ ] Effects are only claimed when their interval does not include zero.
 - [ ] Nothing was tuned after seeing test results, or `DECISIONS.md` says so.

@@ -36,11 +36,11 @@ def answer(results: results_lib.Results) -> str:
     return (
         "Only as a range. Test: predict each year with the earlier ones and "
         f"give a range that should contain {ranges.NOMINAL_PCT}% of the "
-        "yields. " + " ".join(phrases) + " " + _reach(results)
+        "yields. " + " ".join(phrases) + " " + reach(results)
     )
 
 
-def _reach(results: results_lib.Results) -> str:
+def reach(results: results_lib.Results) -> str:
     """Tells how many years ahead the forecast of each crop goes.
 
     Args:
@@ -97,7 +97,7 @@ def render(results: results_lib.Results) -> str:
         "keep their share because they widen. A simple range uses the last "
         "yield of the municipality with its earlier errors, or the yields of "
         "the whole country:",
-        _horizons(results),
+        horizons_table(results),
         "A year is shown when it has at least "
         f"{horizons.MIN_TESTED_YEARS} tested years, its range contained at "
         f"least {horizons.MIN_COVERAGE_PCT}% of the yields, its pinball loss "
@@ -106,7 +106,7 @@ def render(results: results_lib.Results) -> str:
     ))
 
 
-def _horizons(results: results_lib.Results) -> str:
+def horizons_table(results: results_lib.Results) -> str:
     """Lists the test of each number of years ahead.
 
     Args:

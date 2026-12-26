@@ -3,7 +3,8 @@
 Reproducible project that studies the municipal yield of coffee and cocoa with
 open data: how much climate adds, which other data help, whether location helps
 to choose where to sow, and between which limits the next years may fall. The
-answers are in [RESULTS.md](RESULTS.md) and the choices made, in
+answers are in [RESULTS.md](RESULTS.md); the whole process, from the sources to
+the tests, in [RESEARCH.md](RESEARCH.md), and the choices made, in
 [DECISIONS.md](DECISIONS.md).
 
 ## Usage
@@ -66,7 +67,9 @@ With `REFRESH=1` the pipeline does the following, without code changes:
 3. If any data changed, repeats the cleaning and the audit, trains the models
    again and rebuilds the tables. If nothing changed, skips the analysis and
    only updates the dates.
-4. Loads the processed data into Postgres and rewrites `RESULTS.md`.
+4. Loads the processed data into Postgres and rewrites `RESULTS.md` and
+   `RESEARCH.md`. The text of the second one is in
+   `data/src/services/publishing/report/research.md`.
 
 The EVA are published once a year, so in most months only the national data
 change and the results are equal or very similar. Models are trained on every
