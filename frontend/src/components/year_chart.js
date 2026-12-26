@@ -1,7 +1,7 @@
 /**
  * @fileoverview Draw the frame that the charts of yields share: axes, chosen
- * year and
- * the buttons of the predicted years. It redraws itself to fit its width.
+ * year and the buttons of the predicted years. It redraws itself to fit its
+ * width.
  */
 
 import {messages} from '../i18n/index.js';

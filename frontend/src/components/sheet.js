@@ -1,7 +1,6 @@
 /**
  * @fileoverview Open a panel over the page for a list, a form or the details of
- * a
- * figure. The browser keeps the keyboard inside and closes it with Escape.
+ * a figure. The browser keeps the keyboard inside and closes it with Escape.
  */
 
 import {messages} from '../i18n/index.js';

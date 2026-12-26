@@ -1,7 +1,6 @@
 /**
  * @fileoverview Show the details of each figure of the result. They open in a
- * panel, so
- * that the page only shows the essential.
+ * panel, so that the page only shows the essential.
  */
 
 import {convertToTitleCase} from '../i18n/format.js';

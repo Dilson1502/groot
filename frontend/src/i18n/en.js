@@ -1,7 +1,6 @@
 /**
  * @fileoverview Write every text of the page in English. The other languages
- * have
- * the same exports.
+ * have the same exports.
  */
 
 import {

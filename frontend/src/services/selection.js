@@ -1,8 +1,7 @@
 /**
  * @fileoverview Hold what the person chose: crop, municipality and, if they
- * want,
- * the point of their plot. The municipality rules: a point never changes it. No
- * DOM access.
+ * want, the point of their plot. The municipality rules: a point never changes
+ * it. No DOM access.
  */
 
 /** @import {Crop, Municipality, Point, Site} from '../types.js' */

@@ -1,7 +1,6 @@
 /**
  * @fileoverview Draw a small map that shows where the chosen place is. It is
- * not a
- * control: the municipality is chosen in the list.
+ * not a control: the municipality is chosen in the list.
  */
 
 import {s} from './dom.js';

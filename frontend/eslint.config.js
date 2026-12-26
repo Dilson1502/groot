@@ -1,7 +1,6 @@
 /**
  * @fileoverview Set the style rules that Prettier does not cover, after the
- * Google
- * JavaScript Style Guide.
+ * Google JavaScript Style Guide.
  */
 
 import jsdoc from 'eslint-plugin-jsdoc';

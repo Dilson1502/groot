@@ -1,7 +1,6 @@
 /**
  * @fileoverview Show the result of a municipality: the forecast first, then
- * what is
- * known of the place. Each figure opens its details.
+ * what is known of the place. Each figure opens its details.
  */
 
 import {convertToTitleCase} from '../i18n/format.js';

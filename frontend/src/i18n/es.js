@@ -1,7 +1,6 @@
 /**
  * @fileoverview Write every text of the page in Spanish, the language of most
- * of its
- * readers. It has the same exports as `en.js`.
+ * of its readers. It has the same exports as `en.js`.
  */
 
 import {

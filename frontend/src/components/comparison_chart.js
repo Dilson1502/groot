@@ -1,7 +1,6 @@
 /**
  * @fileoverview Draw the history and forecast of the compared municipalities,
- * one over
- * the other.
+ * one over the other.
  */
 
 import {buildFanPath, buildHistoryPath, isKnown} from './chart_scale.js';

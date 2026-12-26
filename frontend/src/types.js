@@ -242,8 +242,7 @@
 
 /**
  * Identify a municipality of the comparison. The slot is its color, which it
- * keeps when
- * others are removed.
+ * keeps when others are removed.
  * @typedef {{code: string, slot: number}} ComparedMunicipality
  */
 

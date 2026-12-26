@@ -27,8 +27,7 @@ export const DEFAULT_LANGUAGE = 'es';
 
 /**
  * Hold the texts of the current language. Read them when they are shown, not
- * when a
- * module loads, because the person can change the language at any time.
+ * when a module loads, because the person can change the language at any time.
  * @type {Messages}
  */
 export let messages = MESSAGES[DEFAULT_LANGUAGE];

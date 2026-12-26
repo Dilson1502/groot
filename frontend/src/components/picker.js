@@ -1,7 +1,6 @@
 /**
  * @fileoverview Choose a municipality from a list: by name, or first the
- * department
- * and then the municipality.
+ * department and then the municipality.
  */
 
 import {convertToTitleCase} from '../i18n/format.js';

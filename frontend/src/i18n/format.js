@@ -1,7 +1,6 @@
 /**
  * @fileoverview Write the formats that the languages share, and the names of
- * the places,
- * which are the same in all of them.
+ * the places, which are the same in all of them.
  */
 
 /** @import {Place} from '../types.js' */

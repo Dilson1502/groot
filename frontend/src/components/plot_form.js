@@ -14,8 +14,7 @@ import {h} from './dom.js';
 
 /**
  * Tell what to do after a point: nothing else, correct it or answer whether the
- * plot
- * is in the municipality of a nearer seat.
+ * plot is in the municipality of a nearer seat.
  * @typedef {{error: string}|{nearer: Place, onChange: () => void,
  *     onStay: () => void}|null} PointAnswer
  */
@@ -106,8 +105,8 @@ export function createPlotForm({site, municipality, onPoint, onReset}) {
 
   /**
    * Ask whether the plot is in the municipality of a nearer seat.
-   * @param {Exclude<PointAnswer, null|{error: string}>} question Municipality
-     and what to do with each answer.
+   * @param {Exclude<PointAnswer, null|{error: string}>} question
+   *     Municipality and what to do with each answer.
    * @return {void}
    */
   const ask = ({nearer, onChange, onStay}) => {

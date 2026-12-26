@@ -1,7 +1,6 @@
 /**
  * @fileoverview Store the municipalities to compare in the browser: one list
- * per
- * crop, because the yields of different crops cannot be compared. No DOM
+ * per crop, because the yields of different crops cannot be compared. No DOM
  * access.
  */
 

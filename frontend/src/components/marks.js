@@ -1,7 +1,6 @@
 /**
  * @fileoverview Draw small marks: icons, level of a zone, accuracy and bars.
- * They
- * always go next to a text that says the same.
+ * They always go next to a text that says the same.
  */
 
 import {computePercentage, TIMES} from '../services/summaries.js';
