@@ -9,7 +9,7 @@ set -uo pipefail
 
 readonly CONFIG="/repo/pyproject.toml"
 readonly NODE_TOOLS="/repo/frontend/node_modules"
-readonly SHELL_FILES=(data/run_pipeline.sh tools/check.sh)
+readonly SHELL_FILES=(data/run_pipeline.sh tools/*.sh)
 logs="$(mktemp -d)"
 readonly logs
 names=()

@@ -14,12 +14,19 @@ server {
     # After the analysis is repeated, the browser must see the new data.
     add_header Cache-Control no-cache always;
 
+    # Looks up the backend again every few seconds: its address changes when it
+    # is deployed, and nginx would keep the old one until its own restart.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+
     location /api/ {
-        proxy_pass http://backend:8000;
+        set $backend ${BACKEND_URL};
+        proxy_pass $backend;
         proxy_set_header Host $host;
         proxy_read_timeout 30s;
         # Coordinates may point to someone's land: they are not written to the log.
+        # nginx adds the whole request to its errors, so those are dropped too.
         access_log off;
+        error_log /dev/null;
     }
 
     location / {

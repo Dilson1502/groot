@@ -226,6 +226,7 @@ __marimo__/
 /data/storage/
 /data/logs/
 /frontend/node_modules/
+/.claude/worktrees/
 
 # Some machines ignore *.txt globally.
 !/data/requirements.txt
