@@ -1,4 +1,4 @@
-"""Forecast of the next year with its limits, and its test in past years."""
+"""Compares ways to forecast the next year with its limits."""
 
 from collections.abc import Callable
 import dataclasses
@@ -16,11 +16,9 @@ from src.modeling.evaluation import ranges
 from src.modeling.evaluation import schemes
 from src.modeling.models import quantiles
 from src.services.experiments import base
-from src.transforms.features import context_blocks
-from src.transforms.features import history
 from src.transforms.features import modeling_table
 
-_QUANTILE_COLUMNS = ["q10", "q25", "q50", "q75", "q90"]
+QUANTILE_COLUMNS = ["q10", "q25", "q50", "q75", "q90"]
 _CENTER = "q50"
 _PREVIOUS_YEAR = "lag1"
 
@@ -50,7 +48,7 @@ METHODS = {
 CHOSEN = LGBM_CONFORMAL
 
 
-def _fit_and_predict(
+def fit_and_predict(
     create: Callable[[], quantiles.QuantileModel],
     known: pd.DataFrame,
     new: pd.DataFrame,
@@ -73,11 +71,10 @@ def _fit_and_predict(
 
 
 class NextYearForecast:
-    """Predicts the first year without data and tests the same method before."""
+    """Compares the methods in past years and tests the chosen one."""
 
     name = "next year forecast"
     tables = (
-        "forecasts",
         "forecast_comparison",
         "forecast_validation",
         "forecast_by_year",
@@ -86,7 +83,7 @@ class NextYearForecast:
     def run(
         self, context: modeling.ExperimentContext
     ) -> dict[str, pd.DataFrame]:
-        """Compares the methods in past years and predicts the next one.
+        """Predicts each past year with the ones before it.
 
         Args:
             context: Prepared data.
@@ -94,7 +91,7 @@ class NextYearForecast:
         Returns:
             Result tables, by name.
         """
-        forecasts, comparison, validation, yearly = [], [], [], []
+        comparison, validation, yearly = [], [], []
         for crop, table in context.tables.items():
             columns = list(table.columns(modeling_table.HISTORY))
             past = self._past_predictions(table.rows, columns)
@@ -112,9 +109,7 @@ class NextYearForecast:
                 {"crop": crop, "year": year, **self._hits(rows)}
                 for year, rows in chosen.groupby(level="year")
             ]
-            forecasts.append(self._forecast(context, crop, columns, past))
         return {
-            "forecasts": pd.concat(forecasts, ignore_index=True),
             "forecast_comparison": pd.DataFrame(comparison),
             "forecast_validation": pd.DataFrame(validation),
             "forecast_by_year": pd.DataFrame(yearly),
@@ -138,7 +133,7 @@ class NextYearForecast:
         models = list(dict.fromkeys(m.create for m in METHODS.values()))
         parts = iter(
             joblib.Parallel(n_jobs=settings.WORKERS)(
-                joblib.delayed(_fit_and_predict)(
+                joblib.delayed(fit_and_predict)(
                     create, rows.iloc[train], rows.iloc[test], columns
                 )
                 for create in models
@@ -147,7 +142,7 @@ class NextYearForecast:
         )
         output = {}
         for create in models:
-            values = np.full((len(rows), len(_QUANTILE_COLUMNS)), np.nan)
+            values = np.full((len(rows), len(QUANTILE_COLUMNS)), np.nan)
             for _, test in splits:
                 values[test] = next(parts)
             output[create] = values
@@ -179,8 +174,8 @@ class NextYearForecast:
         output = known.set_index(["code", "year"])[
             ["yield_t_ha", _PREVIOUS_YEAR]
         ].rename(columns={"yield_t_ha": "actual"})
-        output[_QUANTILE_COLUMNS] = limits
-        return output.dropna(subset=_QUANTILE_COLUMNS)
+        output[QUANTILE_COLUMNS] = limits
+        return output.dropna(subset=QUANTILE_COLUMNS)
 
     def _compare(
         self, crop: str, method: str, rows: pd.DataFrame
@@ -207,49 +202,12 @@ class NextYearForecast:
                 "subset": subset,
                 "pinball_loss": ranges.pinball_loss(
                     group["actual"].to_numpy(),
-                    group[_QUANTILE_COLUMNS].to_numpy(),
+                    group[QUANTILE_COLUMNS].to_numpy(),
                 ),
                 **self._hits(group),
             }
             for subset, group in groups.items()
         ]
-
-    @staticmethod
-    def _forecast(
-        context: modeling.ExperimentContext,
-        crop: str,
-        columns: list[str],
-        past: dict[Callable[[], quantiles.QuantileModel], np.ndarray],
-    ) -> pd.DataFrame:
-        """Predicts the year after the last one with data.
-
-        Args:
-            context: Prepared data.
-            crop: Crop.
-            columns: Features.
-            past: Result of `_past_predictions`.
-
-        Returns:
-            One row per municipality with a yield in the last year.
-        """
-        method, known = METHODS[CHOSEN], context.tables[crop].rows
-        valid = context.valid[context.valid["crop"] == crop]
-        rows = history.next_year(valid, context.last_year + 1)
-        location = context.municipalities.set_index("code")[
-            list(modeling_table.LOCATION_COLUMNS)
-        ]
-        rows = pd.concat([rows, context_blocks.fixed(location, rows)], axis=1)
-        predicted = past[method.create]
-        tested = np.isfinite(predicted).all(axis=1)
-        limits = method.correct(
-            _fit_and_predict(method.create, known, rows, columns),
-            known["yield_t_ha"].to_numpy()[tested],
-            predicted[tested],
-        )
-        output = rows[["code", "year"]].copy()
-        output.insert(0, "crop", crop)
-        output[_QUANTILE_COLUMNS] = np.maximum(limits, 0)
-        return output
 
     @staticmethod
     def _hits(rows: pd.DataFrame) -> dict[str, float]:
@@ -261,18 +219,9 @@ class NextYearForecast:
         Returns:
             Number of rows, percentages and mean width.
         """
-        actual = rows["actual"]
-        below = 100 * (actual < rows["q10"]).mean()
-        above = 100 * (actual > rows["q90"]).mean()
-        inside = actual.between(rows["q25"], rows["q75"])
-        return {
-            "n": len(rows),
-            "coverage_pct": 100 - below - above,
-            "below_pct": below,
-            "above_pct": above,
-            "inner_coverage_pct": 100 * inside.mean(),
-            "mean_width": (rows["q90"] - rows["q10"]).mean(),
-        }
+        return ranges.hits(
+            rows["actual"].to_numpy(), rows[QUANTILE_COLUMNS].to_numpy()
+        )
 
     def _validate(
         self, crop: str, tested: pd.DataFrame, adjusted: tuple[int, ...]

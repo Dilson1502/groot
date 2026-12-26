@@ -265,6 +265,7 @@ def build(
         forecast_validation=[
             forecast_rows.validation(tables, c) for c in settings.CROPS
         ],
+        forecast_years=forecast_rows.years(tables, prepared.context.last_year),
         sources=_sources(raw),
         publication=[_publication(prepared, raw)],
     )

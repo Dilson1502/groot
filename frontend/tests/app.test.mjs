@@ -149,6 +149,26 @@ test('the comparison stores, does not repeat and enforces the limit', () => {
   assert.equal(new ComparisonList(storage).sites.length, LIMIT - 1);
 });
 
+test('a compared site keeps its color when another one is removed', () => {
+  const list = new ComparisonList(null);
+  for (const lat of [0, 1, 2]) list.add(site(lat));
+  list.remove(siteId(site(0)));
+  assert.deepEqual(
+    list.sites.map(({name, slot}) => [name, slot]),
+    [
+      ['1', 1],
+      ['2', 2],
+    ],
+  );
+  list.add(site(3));
+  assert.equal(list.sites.at(-1)?.slot, 0);
+  // Those of earlier visits had no color.
+  const old = JSON.stringify([site(5), site(6)]);
+  const stored = fakeStorage(new Map([['compared-sites-v2', old]]));
+  const slots = new ComparisonList(stored).sites.map(({slot}) => slot);
+  assert.deepEqual(slots, [0, 1]);
+});
+
 test('damaged storage does not break the page', () => {
   const storage = {
     getItem: () => '{bad',
@@ -205,12 +225,15 @@ test('each language writes numbers and dates in its own way', () => {
 
 test('the forecast says how often it was right and what is not proven', () => {
   const validation = {
-    year: 2026,
-    first_test_year: 2016,
-    coverage_pct: 79.9,
-    inner_coverage_pct: 41,
-    worst_year: 2017,
-    worst_coverage_pct: 39,
+    years: [
+      {year: 2026, tested_years: 10, coverage_pct: 79.9},
+      {year: 2027, tested_years: 8, coverage_pct: 81},
+    ].map((test) => ({
+      ...test,
+      inner_coverage_pct: 41,
+      worst_year: 2017,
+      worst_coverage_pct: 39,
+    })),
     r2_previous_year: 0.26,
     r2_model: 0.22,
     ci_low: -0.17,
@@ -218,7 +241,19 @@ test('the forecast says how often it was right and what is not proven', () => {
   };
   for (const {FORECAST} of Object.values(MESSAGES)) {
     const text = FORECAST.coverage(validation);
-    assert.match(text, /2016.*2025.*80%.*41%.*2017.*39%/);
+    assert.match(text, /2026, 80% \(10 .*2027, 81% \(8 /);
+    const values = {
+      year: 2027,
+      low_t_ha: 1,
+      inner_low_t_ha: 1.1,
+      yield_t_ha: 1.2,
+      inner_high_t_ha: 1.3,
+      high_t_ha: 1.4,
+    };
+    const row = FORECAST.row(values, validation.years[1]);
+    assert.equal(row.length, FORECAST.headers.length);
+    assert.equal(row[0], '2027');
+    assert.deepEqual(row.slice(3), ['81%', '39%']);
     assert.notEqual(
       FORECAST.againstPreviousYear(validation),
       FORECAST.againstPreviousYear({...validation, ci_low: 0.01}),

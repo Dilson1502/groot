@@ -37,6 +37,18 @@ def test_the_future_does_not_change_the_history() -> None:
     pd.testing.assert_frame_equal(before[up_to_2012], after[up_to_2012])
 
 
+def test_years_ahead_only_use_what_was_known_before() -> None:
+    records = _records()
+    rows = history.ahead(records, 2)
+    # Only these two had a yield two years before, and 2016 has no record.
+    keys = list(zip(rows["code"], rows["year"], strict=True))
+    assert keys == [("05001", 2012), ("05001", 2014), ("05001", 2016)]
+    # What was known in 2010, 2012 and 2014.
+    assert rows["lag1"].tolist() == [1.0, 3.0, 9.0]
+    assert rows["yield_t_ha"].tolist()[:2] == [3.0, 9.0]
+    assert pd.isna(rows["yield_t_ha"].iloc[2])
+
+
 def test_the_next_year_has_the_features_of_a_tested_year() -> None:
     """The forecast must see what the tested predictions saw."""
     records = _records()

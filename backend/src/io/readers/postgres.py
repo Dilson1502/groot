@@ -19,6 +19,7 @@ _OPTIONS = "-c search_path=serving -c default_transaction_read_only=on"
 _SUITABILITY = ("high", "medium", "low", "unsuitable", "excluded")
 _CONTRIBUTION = ("r2_without", "r2_with", "delta_r2", "ci_low", "ci_high")
 _FORECAST = (
+    "year",
     "low_t_ha",
     "inner_low_t_ha",
     "yield_t_ha",
@@ -171,13 +172,13 @@ def _municipalities(
     ):
         rainfall[r["code"]].append(r["rainfall_mm"])
     crops = _crop_records(connection)
-    forecasts: dict[str, dict[str, dataset.YieldForecast]] = (
+    forecasts: dict[str, dict[str, tuple[dataset.YieldForecast, ...]]] = (
         collections.defaultdict(dict)
     )
-    for r in connection.execute("SELECT * FROM yield_forecasts"):
-        forecasts[r["code"]][r["crop"]] = dataset.YieldForecast(
-            **_pick(r, _FORECAST)
-        )
+    for r in connection.execute("SELECT * FROM yield_forecasts ORDER BY year"):
+        own = forecasts[r["code"]]
+        year = dataset.YieldForecast(**_pick(r, _FORECAST))
+        own[r["crop"]] = (*own.get(r["crop"], ()), year)
     return tuple(
         dataset.Municipality(
             code=m["code"],
@@ -256,9 +257,14 @@ def _metadata(connection: _Connection, publication: _Row) -> dataset.Metadata:
         accuracy[r.pop("crop")][r.pop("held_out")] = r
     for r in connection.execute("SELECT * FROM crop_periods"):
         periods[r["crop"]][r["period"]] = r
+    tested = collections.defaultdict(list)
+    for r in connection.execute("SELECT * FROM forecast_years ORDER BY year"):
+        tested[r.pop("crop")].append(dataset.ForecastYear(**r))
     # Empty between the migration that adds it and the next load.
     forecasts = {
-        r.pop("crop"): dataset.ForecastValidation(**r)
+        (crop := r.pop("crop")): dataset.ForecastValidation(
+            years=tuple(tested[crop]), **r
+        )
         for r in connection.execute("SELECT * FROM forecast_validation")
     }
     crops = {}

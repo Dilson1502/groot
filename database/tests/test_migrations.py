@@ -19,6 +19,7 @@ _TABLES = {
     "crop_records",
     "crop_validation",
     "forecast_validation",
+    "forecast_years",
     "location_accuracy",
     "monthly_rainfall",
     "municipalities",

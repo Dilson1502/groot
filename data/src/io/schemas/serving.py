@@ -110,10 +110,11 @@ class CropPeriod:
 
 @dataclasses.dataclass(frozen=True)
 class YieldForecast:
-    """Yield predicted for the first year without data, and its two ranges."""
+    """Yield predicted for a year without data, and its two ranges."""
 
     code: str
     crop: str
+    year: int
     low_t_ha: float
     inner_low_t_ha: float
     yield_t_ha: float
@@ -123,25 +124,35 @@ class YieldForecast:
 
 @dataclasses.dataclass(frozen=True)
 class ForecastValidation:
-    """How the forecast of a crop did in past years.
+    """Accuracy of the central value of the next year, in past years.
 
-    `year` is the predicted one. The coverage is the percentage of yields that
-    fell inside their range; the inner one is that of the narrow range. The
-    worst year is that of the wide range. The interval is the one of the change
-    in R² against repeating the previous year.
+    The interval is the one of the change in R² against repeating the previous
+    year.
     """
 
     crop: str
-    year: int
-    first_test_year: int
-    coverage_pct: float
-    inner_coverage_pct: float
-    worst_year: int
-    worst_coverage_pct: float
     r2_previous_year: float
     r2_model: float
     ci_low: float
     ci_high: float
+
+
+@dataclasses.dataclass(frozen=True)
+class ForecastYear:
+    """How the ranges of a predicted year did in past years.
+
+    They were made as many years ahead as those of `year`. The coverage is the
+    percentage of yields that fell inside their range; the inner one is that of
+    the narrow range. The worst year is that of the wide range.
+    """
+
+    crop: str
+    year: int
+    tested_years: int
+    coverage_pct: float
+    inner_coverage_pct: float
+    worst_year: int
+    worst_coverage_pct: float
 
 
 @dataclasses.dataclass(frozen=True)
@@ -187,5 +198,6 @@ class ServingDataset:
     crop_periods: list[CropPeriod]
     yield_forecasts: list[YieldForecast]
     forecast_validation: list[ForecastValidation]
+    forecast_years: list[ForecastYear]
     sources: list[Source]
     publication: list[Publication]

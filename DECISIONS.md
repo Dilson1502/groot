@@ -47,7 +47,7 @@ errors of every model in 2013-2025 were already known.
 - **Model:** the ridge regression with the history, because it had the lowest
   squared error in future years for both crops and climate added nothing that
   can be proven. It only needs data that exist when the year starts.
-- **What is forecast:** the year after the last one with data, only in
+- **What is forecast first:** the year after the last one with data, only in
   municipalities with a yield in that last year, which are the ones where the
   model was tested.
 - **Range:** the forecast plus the 10th and the 90th percentiles of the errors
@@ -81,6 +81,33 @@ not proven. Two things changed because of it, on 2026-12-25:
   contains about 80% of the yields in both crops. Its central value still does
   not provably improve on repeating the previous year, so the original rule is
   not met.
+
+### Several years ahead
+
+Written on 2026-12-25, before computing any forecast beyond the next year. The
+owner asked for it because the plots last several years.
+
+- **Method:** the chosen one, without comparing others again. Each horizon, from
+  one to five years, has its own models: they learn the yield of a year with the
+  history that was known that many years before. No forecast feeds another one.
+- **Test:** the forecasts start from 2012 on. To forecast a year, the training
+  yields and the errors that move the limits are only those already known when
+  the forecast is made, with at least three years of errors. This leaves ten
+  tested years for the first horizon and two fewer for each one after it.
+- **Simple ranges to beat,** at the same horizon and in the same rows: the last
+  yield of the municipality plus the quantiles of its earlier errors, and the
+  quantiles of all the yields of the country known at the time.
+- **Rule, by crop:** a horizon is shown when it has at least four tested years,
+  the wide range contained at least 75% of the yields and its pinball loss is
+  lower than that of both simple ranges. The forecast stops at the first horizon
+  that fails. The fifth year cannot pass yet: it only has two tested years.
+- **The page** gives the reliability of each year next to its range. The first
+  year stays by decision of the owner even if it did not meet the rule.
+- **Result:** two years in coffee and four in cocoa. From the third year on, the
+  range of coffee is not better than that of the whole country. The next year of
+  coffee does not meet the rule either, because repeating the last yield loses
+  less; as it stays anyway, it does not stop the years after it. That detail was
+  settled after seeing the result.
 
 ## App
 

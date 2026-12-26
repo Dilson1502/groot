@@ -18,6 +18,7 @@ from src.services.experiments import base
 from src.services.experiments import climate_contribution
 from src.services.experiments import fixed_effects
 from src.services.experiments import forecast
+from src.services.experiments import horizons
 from src.services.experiments import location
 from src.services.experiments import other_data
 from src.services.experiments import placebo
@@ -44,6 +45,7 @@ EXPERIMENTS: tuple[base.Experiment, ...] = (
     other_data.NationalProduction(),
     location.LocationValidation(),
     forecast.NextYearForecast(),
+    horizons.SeveralYearsForecast(),
 )
 
 

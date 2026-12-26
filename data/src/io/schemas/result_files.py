@@ -18,6 +18,8 @@ FILES: Mapping[str, str] = types.MappingProxyType({
     "forecast_comparison": "forecast_comparison.csv",
     "forecast_validation": "forecast_validation.csv",
     "forecast_by_year": "forecast_by_year.csv",
+    "horizon_validation": "horizon_validation.csv",
+    "horizon_by_year": "horizon_by_year.csv",
     "excluded_records": "excluded_records.csv",
     "audit_by_year": "audit_by_year.csv",
     "outliers": "outliers.csv",
