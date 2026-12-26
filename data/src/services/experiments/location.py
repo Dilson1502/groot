@@ -99,15 +99,15 @@ class LocationValidation:
         Returns:
             Result tables, by name.
         """
-        relative = relative_yield.relative_yield(context.valid)
+        relative = relative_yield.compute_relative_yield(context.valid)
         rows = []
         for crop in context.tables:
             sites, columns = self._sites(context, crop)
             for trained_on, evaluated_on in _COMBINATIONS:
-                known = relative_yield.municipal_mean(
+                known = relative_yield.average_by_municipality(
                     relative, crop, trained_on
                 )
-                actual = relative_yield.municipal_mean(
+                actual = relative_yield.average_by_municipality(
                     relative, crop, evaluated_on
                 )
                 keys = {
@@ -177,7 +177,7 @@ class LocationValidation:
             (HELD_OUT_MUNICIPALITY, schemes.NewGroups(5, parts=10)),
             (HELD_OUT_DEPARTMENT, schemes.NewGroups(2, parts=None)),
         ):
-            splits = list(scheme.splits(rows))
+            splits = list(scheme.generate_splits(rows))
             predictions = joblib.Parallel(n_jobs=settings.WORKERS)(
                 joblib.delayed(_out_of_sample)(m, x, y_known, splits)
                 for m in models

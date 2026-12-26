@@ -1,4 +1,4 @@
-"""Tests of the downloader, without network."""
+"""Test the downloader, without network."""
 
 from collections.abc import Iterable
 import json
@@ -14,9 +14,15 @@ from src.io.schemas import downloads
 
 
 class _FakeClient(http.HttpClient):
-    """Delivers fixed content and counts the requests."""
+    """Deliver fixed content and count the requests."""
 
     def __init__(self, content: bytes = b"[1]", fails: bool = False) -> None:
+        """Create the client.
+
+        Args:
+            content: Content of every answer.
+            fails: Whether every request fails.
+        """
         super().__init__()
         self.requests = 0
         self._content = content
@@ -28,6 +34,19 @@ class _FakeClient(http.HttpClient):
         params: Iterable[tuple[str, str]] = (),
         validator: downloads.Validator = bool,
     ) -> bytes:
+        """Count the request and answer it without network.
+
+        Args:
+            url: Address, for the error.
+            params: Query parameters, which are not used.
+            validator: Check of the content, which is not used.
+
+        Returns:
+            The fixed content.
+
+        Raises:
+            DownloadError: If the client was created to fail.
+        """
         del params, validator
         self.requests += 1
         if self._fails:
@@ -36,12 +55,19 @@ class _FakeClient(http.HttpClient):
 
 
 class _FakeSource:
+    """List three files that never change."""
+
     name = "fake"
     essential = True
     threads = 9
     pause_s = 0.0
 
-    def tasks(self) -> list[downloads.DownloadTask]:
+    def list_tasks(self) -> list[downloads.DownloadTask]:
+        """List the files of the source.
+
+        Returns:
+            The files to download.
+        """
         return [
             downloads.DownloadTask(f"sub/{i}.json", "http://x", http.is_json)
             for i in range(3)
@@ -89,12 +115,22 @@ def test_is_json_rejects_service_errors(content: bytes, valid: bool) -> None:
 
 
 class _MonthlySource(_FakeSource):
-    """One file that changes every month and another that depends on a year."""
+    """List a file that changes every month and one that depends on a year."""
 
     def __init__(self, end: str = "2025") -> None:
+        """Create the source.
+
+        Args:
+            end: Last year that the second file asks for.
+        """
         self._end = end
 
-    def tasks(self) -> list[downloads.DownloadTask]:
+    def list_tasks(self) -> list[downloads.DownloadTask]:
+        """List the files of the source.
+
+        Returns:
+            The files to download.
+        """
         return [
             downloads.DownloadTask(
                 "month.json", "http://x", http.is_json, refreshable=True
@@ -116,6 +152,18 @@ def _run(
     end: str = "2025",
     refresh: bool = True,
 ) -> tuple[_FakeClient, downloader.Downloader]:
+    """Download the monthly source with a new client.
+
+    Args:
+        folder: Raw data folder.
+        content: Content of every answer.
+        fails: Whether every request fails.
+        end: Last year that the second file asks for.
+        refresh: Whether to request refreshable files again.
+
+    Returns:
+        The client and the downloader, after the run.
+    """
     client = _FakeClient(content, fails)
     runner = downloader.Downloader(folder, client, refresh)
     runner.run(_MonthlySource(end))
@@ -154,9 +202,9 @@ def test_a_failed_or_truncated_refresh_keeps_the_copy(
 def test_the_content_version_follows_the_data_and_not_the_date(
     tmp_path: pathlib.Path,
 ) -> None:
-    first = _run(tmp_path)[1].version().content
-    assert _run(tmp_path)[1].version().content == first
-    assert _run(tmp_path, b"[2]")[1].version().content != first
+    first = _run(tmp_path)[1].compute_version().content
+    assert _run(tmp_path)[1].compute_version().content == first
+    assert _run(tmp_path, b"[2]")[1].compute_version().content != first
 
 
 def test_climate_is_requested_up_to_the_last_yield_year(
@@ -178,8 +226,9 @@ def test_climate_is_requested_up_to_the_last_yield_year(
         ]),
         encoding="utf-8",
     )
-    (task,) = climate.NasaPower(tmp_path).tasks()
+    (task,) = climate.NasaPower(tmp_path).list_tasks()
     assert dict(task.params)["end"] == "2026"
     assert (
-        list(climate.Chirps(tmp_path).tasks())[-1].target == "chirps/202612.tif"
+        list(climate.Chirps(tmp_path).list_tasks())[-1].target
+        == "chirps/202612.tif"
     )

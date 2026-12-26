@@ -88,15 +88,23 @@ class ClimateContribution:
         Returns:
             Scheme and models, by name of the scheme.
         """
-        baselines, history = specs.baseline_specs(), specs.history_specs(table)
-        no_history = specs.no_history_specs(table)
-        climate_only = specs.climate_only_spec(table)
+        baselines, history = (
+            specs.list_baseline_specs(),
+            specs.list_history_specs(table),
+        )
+        no_history = specs.list_no_history_specs(table)
+        climate_only = specs.build_climate_only_spec(table)
         municipalities = schemes.NewGroups(5, parts=5)
         departments = schemes.NewGroups(2, parts=None)
         return {
             schemes.FUTURE_YEARS: (
                 schemes.FutureYears(),
-                [*baselines, *history, climate_only, specs.panel_spec(table)],
+                [
+                    *baselines,
+                    *history,
+                    climate_only,
+                    specs.build_panel_spec(table),
+                ],
             ),
             schemes.UNSEEN_MUNICIPALITY_WITH_HISTORY: (
                 municipalities,
@@ -134,7 +142,7 @@ class ClimateContribution:
         """
         subsets = {base.ALL: wide}
         if scheme == schemes.FUTURE_YEARS:
-            subsets = base.year_subsets(wide, adjusted)
+            subsets = base.split_by_years(wide, adjusted)
         return [
             {
                 "crop": crop,
@@ -142,7 +150,7 @@ class ClimateContribution:
                 "subset": subset,
                 "without": without,
                 "with_block": with_block,
-                **base.contribution_row(rows, without, with_block),
+                **base.build_contribution_row(rows, without, with_block),
             }
             for subset, rows in subsets.items()
             for without, with_block in _COMPARISONS[scheme]
@@ -172,14 +180,14 @@ class ClimateContribution:
             cases[f"{base.WITHOUT_ADJUSTED_YEARS} {base.RETRAINED}"] = adjusted
         rows = []
         for name, left_out in cases.items():
-            reduced = table.with_rows(
+            reduced = table.replace_rows(
                 table.rows[~table.rows["year"].isin(left_out)]
             )
             wide = evaluator.by_model(
                 evaluator.predict(
                     reduced.rows,
                     schemes.FutureYears(),
-                    specs.history_specs(reduced),
+                    specs.list_history_specs(reduced),
                 )
             )
             rows += [
@@ -189,7 +197,7 @@ class ClimateContribution:
                     "subset": name,
                     "without": without,
                     "with_block": with_block,
-                    **base.contribution_row(wide, without, with_block),
+                    **base.build_contribution_row(wide, without, with_block),
                 }
                 for without, with_block in _COMPARISONS[schemes.FUTURE_YEARS]
             ]
@@ -244,7 +252,7 @@ class HyperparameterSensitivity:
                 strict=True,
             )
             for (ridge_name, alpha), (lgbm_name, params) in variants:
-                models = specs.history_specs(
+                models = specs.list_history_specs(
                     table,
                     create_ridge=functools.partial(learners.Ridge, alpha),
                     create_lgbm=functools.partial(learners.Lgbm, params),
@@ -260,6 +268,8 @@ class HyperparameterSensitivity:
                         "variant": variant,
                         "without": without,
                         "with_block": with_block,
-                        **base.contribution_row(wide, without, with_block),
+                        **base.build_contribution_row(
+                            wide, without, with_block
+                        ),
                     })
         return {"hyperparameter_sensitivity": pd.DataFrame(rows)}

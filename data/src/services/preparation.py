@@ -1,4 +1,4 @@
-"""Turns the raw sources into the data used by the experiments and the app."""
+"""Turn the raw sources into the data used by the experiments and the app."""
 
 import logging
 
@@ -21,7 +21,7 @@ AUDIT_TABLES = (
 
 
 def prepare(data: sources.SourceData) -> modeling.PreparedData:
-    """Cleans and audits the yield records, and builds the modeling tables.
+    """Clean and audit the yield records, and build the modeling tables.
 
     Args:
         data: Raw data already parsed.
@@ -32,7 +32,7 @@ def prepare(data: sources.SourceData) -> modeling.PreparedData:
     cleaned = cleaning.clean(data.records)
     valid = cleaned.valid
     _LOG.info("Last year with complete EVA records: %d", valid["year"].max())
-    by_year = audit.by_year(valid)
+    by_year = audit.summarize_by_year(valid)
     comparison = national.compare_with_federation(
         data.records, data.federation_monthly_t
     )
@@ -63,8 +63,8 @@ def prepare(data: sources.SourceData) -> modeling.PreparedData:
             ]
         ],
         "audit_by_year": by_year,
-        "outliers": audit.outliers(valid),
-        "national_series": national.national_series(valid),
+        "outliers": audit.find_outliers(valid),
+        "national_series": national.compute_national_series(valid),
         "eva_vs_federation": comparison,
     }
     return modeling.PreparedData(context, tables, data.power, data.chirps)

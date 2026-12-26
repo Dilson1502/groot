@@ -1,4 +1,4 @@
-"""Rows of the database that the backend reads.
+"""Define the rows of the database that the backend reads.
 
 Each dataclass is a table of the `database` folder and its fields are the
 columns, in order.
@@ -10,7 +10,7 @@ import datetime
 
 @dataclasses.dataclass(frozen=True)
 class Municipality:
-    """Fixed attributes and temperature trend; `code` has five digits."""
+    """Hold fixed attributes and temperature trend; `code` has five digits."""
 
     code: str
     name: str
@@ -23,7 +23,7 @@ class Municipality:
 
 @dataclasses.dataclass(frozen=True)
 class MonthlyRainfall:
-    """Mean rainfall of a calendar month."""
+    """Hold the mean rainfall of a calendar month."""
 
     code: str
     month: int
@@ -32,7 +32,7 @@ class MonthlyRainfall:
 
 @dataclasses.dataclass(frozen=True)
 class CropRecord:
-    """Reliability of the history and suitability of a crop in a place."""
+    """Hold the quality of the history and the suitability for a crop."""
 
     code: str
     crop: str
@@ -46,7 +46,7 @@ class CropRecord:
 
 @dataclasses.dataclass(frozen=True)
 class YearlyYield:
-    """Yield of one year. Discarded records have a flag and no values."""
+    """Hold the yield of a year. Discarded records have a flag and no values."""
 
     code: str
     crop: str
@@ -58,7 +58,7 @@ class YearlyYield:
 
 @dataclasses.dataclass(frozen=True)
 class RelativeYield:
-    """Mean yield of a municipality against the national one in a period."""
+    """Compare the mean yield of a municipality with the national one."""
 
     code: str
     crop: str
@@ -68,7 +68,7 @@ class RelativeYield:
 
 @dataclasses.dataclass(frozen=True)
 class CropValidation:
-    """What the validation supports for a crop, and what climate adds."""
+    """Tell what the validation supports for a crop, and what climate adds."""
 
     crop: str
     zone_supported: bool
@@ -82,7 +82,7 @@ class CropValidation:
 
 @dataclasses.dataclass(frozen=True)
 class LocationAccuracy:
-    """Accuracy of the neighbors in places not seen in training."""
+    """Measure the accuracy of the neighbors in places not seen in training."""
 
     crop: str
     held_out: str
@@ -99,7 +99,7 @@ class LocationAccuracy:
 
 @dataclasses.dataclass(frozen=True)
 class CropPeriod:
-    """National yield and cuts between the zones of a period."""
+    """Hold the national yield and the cuts between the zones of a period."""
 
     crop: str
     period: str
@@ -110,7 +110,7 @@ class CropPeriod:
 
 @dataclasses.dataclass(frozen=True)
 class YieldForecast:
-    """Yield predicted for a year without data, and its two ranges."""
+    """Hold the yield predicted for a year without data, and its two ranges."""
 
     code: str
     crop: str
@@ -124,7 +124,7 @@ class YieldForecast:
 
 @dataclasses.dataclass(frozen=True)
 class ForecastValidation:
-    """Accuracy of the central value of the next year, in past years.
+    """Measure the central value of the next year, in past years.
 
     The interval is the one of the change in R² against repeating the previous
     year.
@@ -139,7 +139,7 @@ class ForecastValidation:
 
 @dataclasses.dataclass(frozen=True)
 class ForecastYear:
-    """How the ranges of a predicted year did in past years.
+    """Tell how the ranges of a predicted year did in past years.
 
     They were made as many years ahead as those of `year`. The coverage is the
     percentage of yields that fell inside their range; the inner one is that of
@@ -157,7 +157,7 @@ class ForecastYear:
 
 @dataclasses.dataclass(frozen=True)
 class ComparisonTest:
-    """What the forecast of a year can tell about two municipalities.
+    """Tell what the forecast of a year can say about two municipalities.
 
     The score is the one of the municipality with the higher central value in
     past years: 100 per win, 50 per tie. Guessing gives 50. `last_yield_score`
@@ -177,7 +177,7 @@ class ComparisonTest:
 
 @dataclasses.dataclass(frozen=True)
 class ComparisonOdds:
-    """How often the higher central value won, by size of the difference.
+    """Tell how often the higher central value won, by size of the difference.
 
     `min_gap_pct` is the lower end of the group: the difference between the two
     central values, as a percentage of their mean.
@@ -193,7 +193,7 @@ class ComparisonOdds:
 
 @dataclasses.dataclass(frozen=True)
 class Source:
-    """External source and the date of its last download."""
+    """Describe an external source and the date of its last download."""
 
     position: int
     id: str
@@ -203,7 +203,7 @@ class Source:
 
 @dataclasses.dataclass(frozen=True)
 class Publication:
-    """Single row with the parameters shared by every query.
+    """Hold, in a single row, the parameters shared by every query.
 
     `outline` has the rings of the country as JSON text. The database adds the
     time.
@@ -222,7 +222,7 @@ class Publication:
 
 @dataclasses.dataclass(frozen=True)
 class ServingDataset:
-    """Every table. The field names are the table names, in loading order."""
+    """Hold every table. The fields are the table names, in loading order."""
 
     municipalities: list[Municipality]
     monthly_rainfall: list[MonthlyRainfall]

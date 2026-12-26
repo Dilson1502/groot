@@ -63,7 +63,9 @@ class OtherOpenData:
                         self._models(table, create),
                     )
                 )
-                subsets = base.year_subsets(wide, context.adjusted_years[crop])
+                subsets = base.split_by_years(
+                    wide, context.adjusted_years[crop]
+                )
                 for subset, part in subsets.items():
                     rows += [
                         {
@@ -71,7 +73,7 @@ class OtherOpenData:
                             "subset": subset,
                             "model": model,
                             "block": name,
-                            **base.contribution_row(part, _WITHOUT, name),
+                            **base.build_contribution_row(part, _WITHOUT, name),
                         }
                         for name in available
                     ]
@@ -92,11 +94,11 @@ class OtherOpenData:
         """
         return [
             model_base.ModelSpec(
-                _WITHOUT, create, table.columns(blocks.HISTORY)
+                _WITHOUT, create, table.join_columns(blocks.HISTORY)
             )
         ] + [
             model_base.ModelSpec(
-                name, create, table.columns(blocks.HISTORY, key)
+                name, create, table.join_columns(blocks.HISTORY, key)
             )
             for key, name in _BLOCK_NAMES.items()
             if key in table.blocks
@@ -131,7 +133,7 @@ class NationalProduction:
         table = context.tables[settings.COFFEE]
         rows = table.rows.copy()
         for suffix, month in (("full", 12), ("partial", 9)):
-            change = national.expected_change(
+            change = national.estimate_change(
                 context.eva_national_t,
                 context.federation_monthly_t,
                 _FIRST_MATCHING_YEAR,
@@ -152,7 +154,9 @@ class NationalProduction:
                         "subset": subset,
                         "model": model,
                         "block": spec.name,
-                        **base.contribution_row(part, _WITHOUT, spec.name),
+                        **base.build_contribution_row(
+                            part, _WITHOUT, spec.name
+                        ),
                     }
                     for spec in specs[1:]
                 ]
@@ -171,7 +175,7 @@ class NationalProduction:
         Returns:
             Rows of each group, by name.
         """
-        subsets = base.year_subsets(wide, adjusted)
+        subsets = base.split_by_years(wide, adjusted)
         year = wide.index.get_level_values("year")
         everything = subsets.pop(base.ALL)
         return {**subsets, f"{base.ALL} {year.min()}-{year.max()}": everything}
@@ -205,8 +209,8 @@ class NationalProduction:
                 name, lambda: baselines.ColumnBaseline(column), (column,)
             )
 
-        history = table.columns(blocks.HISTORY)
-        climate = table.columns(blocks.CLIMATE)
+        history = table.join_columns(blocks.HISTORY)
+        climate = table.join_columns(blocks.CLIMATE)
         full, partial = (
             ("change_full", "lag1_full"),
             ("change_partial", "lag1_partial"),

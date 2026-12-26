@@ -1,4 +1,4 @@
-"""Features built only from the past of each municipality."""
+"""Build features only from the past of each municipality."""
 
 import numpy as np
 import pandas as pd
@@ -6,8 +6,8 @@ import pandas as pd
 LAGS = (1, 2, 3)
 
 
-def history(records: pd.DataFrame) -> pd.DataFrame:
-    """Summarizes the earlier years of the municipality of each record.
+def build_history(records: pd.DataFrame) -> pd.DataFrame:
+    """Summarize the earlier years of the municipality of each record.
 
     Args:
         records: Valid records of one crop (code, year, yield_t_ha,
@@ -18,8 +18,8 @@ def history(records: pd.DataFrame) -> pd.DataFrame:
     """
     by_key = records.set_index(["code", "year"])
 
-    def years_ago(column: str, lag: int) -> np.ndarray:
-        """Reads a column of an earlier year.
+    def read_years_ago(column: str, lag: int) -> np.ndarray:
+        """Read a column of an earlier year.
 
         Args:
             column: Column of `records`.
@@ -35,7 +35,7 @@ def history(records: pd.DataFrame) -> pd.DataFrame:
         return by_key[column].reindex(index).to_numpy()
 
     features = pd.DataFrame(
-        {f"lag{k}": years_ago("yield_t_ha", k) for k in LAGS},
+        {f"lag{k}": read_years_ago("yield_t_ha", k) for k in LAGS},
         index=records.index,
     )
     features["mean3"] = features[[f"lag{k}" for k in LAGS]].mean(axis=1)
@@ -50,16 +50,16 @@ def history(records: pd.DataFrame) -> pd.DataFrame:
     features["past_mean"] = past.mean().droplevel(0)
     features["past_std"] = past.std().droplevel(0)
     features["past_years"] = ordered.groupby("code").cumcount()
-    features["log_harvested_prev"] = np.log1p(years_ago("harvested_ha", 1))
-    features["log_planted_prev"] = np.log1p(years_ago("planted_ha", 1))
+    features["log_harvested_prev"] = np.log1p(read_years_ago("harvested_ha", 1))
+    features["log_planted_prev"] = np.log1p(read_years_ago("planted_ha", 1))
     return features
 
 
-def next_year(records: pd.DataFrame, year: int) -> pd.DataFrame:
-    """Summarizes the history that is known when a year without data starts.
+def build_next_year(records: pd.DataFrame, year: int) -> pd.DataFrame:
+    """Summarize the history that is known when a year without data starts.
 
     Args:
-        records: Valid records of one crop, with the columns of `history`.
+        records: Valid records of one crop, with the columns of `build_history`.
         year: Year to describe, later than every record.
 
     Returns:
@@ -72,18 +72,18 @@ def next_year(records: pd.DataFrame, year: int) -> pd.DataFrame:
         ["code", "year", "yield_t_ha", "harvested_ha", "planted_ha"]
     ]
     everything = pd.concat([known, upcoming], ignore_index=True)
-    features = history(everything)
+    features = build_history(everything)
     is_new = everything["year"] == year
     return pd.concat(
         [everything.loc[is_new, ["code", "year"]], features[is_new]], axis=1
     ).reset_index(drop=True)
 
 
-def ahead(records: pd.DataFrame, years_ahead: int) -> pd.DataFrame:
-    """Joins each year with the history that was known some years before.
+def build_ahead(records: pd.DataFrame, years_ahead: int) -> pd.DataFrame:
+    """Join each year with the history that was known some years before.
 
     Args:
-        records: Valid records of one crop, with the columns of `history`.
+        records: Valid records of one crop, with the columns of `build_history`.
         years_ahead: Years between the last known one and the described one; one
             is the next year.
 
@@ -95,7 +95,7 @@ def ahead(records: pd.DataFrame, years_ahead: int) -> pd.DataFrame:
     last = records["year"].max()
     features = pd.concat(
         [
-            next_year(records[records["year"] < y], y)
+            build_next_year(records[records["year"] < y], y)
             for y in range(records["year"].min() + 1, last + 2)
         ],
         ignore_index=True,

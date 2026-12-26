@@ -26,7 +26,7 @@ def _future_years_r2(rows: pd.DataFrame, columns: tuple[str, ...]) -> float:
         R² of all the test years together.
     """
     actual, predicted = [], []
-    for train, test in schemes.FutureYears().splits(rows):
+    for train, test in schemes.FutureYears().generate_splits(rows):
         model = learners.Lgbm()
         model.fit(
             rows.iloc[train][list(columns)],
@@ -64,7 +64,9 @@ class Placebo:
         """
         parts = []
         for crop, table in context.tables.items():
-            columns = table.columns(blocks.HISTORY, blocks.CLIMATE, blocks.ENSO)
+            columns = table.join_columns(
+                blocks.HISTORY, blocks.CLIMATE, blocks.ENSO
+            )
             versions = [table.rows] + [
                 shuffling.shuffle_years(table, seed)
                 for seed in range(self._repetitions)

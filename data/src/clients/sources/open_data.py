@@ -40,7 +40,7 @@ class CoreOpenData:
     threads = 4
     pause_s = 0.0
 
-    def tasks(self) -> Iterable[downloads.DownloadTask]:
+    def list_tasks(self) -> Iterable[downloads.DownloadTask]:
         """Lists one file per dataset.
 
         Yields:
@@ -77,7 +77,7 @@ class ComplementaryOpenData:
     threads = 3
     pause_s = 0.0
 
-    def tasks(self) -> Iterable[downloads.DownloadTask]:
+    def list_tasks(self) -> Iterable[downloads.DownloadTask]:
         """Lists one file per dataset.
 
         Yields:

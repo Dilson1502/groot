@@ -91,7 +91,7 @@ class Pipeline:
                 "preparation and audit",
                 (
                     self._prepared_path,
-                    *map(self._writer.path, preparation.AUDIT_TABLES),
+                    *map(self._writer.locate, preparation.AUDIT_TABLES),
                 ),
                 self._prepare,
                 analysis,
@@ -99,7 +99,7 @@ class Pipeline:
             *(
                 stages.Stage(
                     e.name,
-                    tuple(map(self._writer.path, e.tables)),
+                    tuple(map(self._writer.locate, e.tables)),
                     functools.partial(self._run_experiment, e),
                     analysis,
                 )

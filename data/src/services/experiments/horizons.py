@@ -34,7 +34,7 @@ class _Horizon:
         crop: Crop.
         years_ahead: Years between the last known one and the forecast one.
         records: Valid records of the crop.
-        rows: Result of `history.ahead`, with the location.
+        rows: Result of `history.build_ahead`, with the location.
         columns: Features.
         past: Quantiles of the rows of past years, before correcting them.
             They are missing where there was no forecast.
@@ -121,12 +121,14 @@ class SeveralYearsForecast:
             The horizon, with its quantiles.
         """
         valid = context.valid[context.valid["crop"] == crop]
-        rows = history.ahead(valid, years_ahead)
+        rows = history.build_ahead(valid, years_ahead)
         location = context.municipalities.set_index("code")[
             list(modeling_table.LOCATION_COLUMNS)
         ]
         rows = pd.concat([rows, context_blocks.fixed(location, rows)], axis=1)
-        columns = list(context.tables[crop].columns(modeling_table.HISTORY))
+        columns = list(
+            context.tables[crop].join_columns(modeling_table.HISTORY)
+        )
         year, known = rows["year"], rows["yield_t_ha"].notna()
         first = settings.FIRST_TEST_YEAR + years_ahead - 1
         tests = [
@@ -145,7 +147,7 @@ class SeveralYearsForecast:
             past[now] = values
         tested = np.isfinite(past).all(axis=1)
         limits = np.full(past.shape, np.nan)
-        limits[tested] = ranges.by_year(
+        limits[tested] = ranges.correct_by_year(
             rows.loc[tested, "yield_t_ha"].to_numpy(),
             past[tested],
             year[tested].to_numpy(),
@@ -169,7 +171,7 @@ class SeveralYearsForecast:
         """
         ready = np.isfinite(horizon.limits).all(axis=1)
         rows, limits = horizon.rows[ready], horizon.limits[ready]
-        flags = audit.flags(horizon.records, adjusted_years)
+        flags = audit.find_flags(horizon.records, adjusted_years)
         keys = zip(rows["code"], rows["year"], strict=True)
         return comparisons.test(
             pd.DataFrame({
@@ -204,7 +206,9 @@ class SeveralYearsForecast:
         last = np.repeat(
             rows[[_LAST_YIELD]].to_numpy(), len(quantiles.QUANTILES), axis=1
         )
-        repeated = ranges.by_year(actual, last, year, ranges.add_errors, ahead)
+        repeated = ranges.correct_by_year(
+            actual, last, year, ranges.add_errors, ahead
+        )
         national = _national_ranges(horizon.records, year, ahead)
         ready = np.isfinite(limits).all(axis=1)
         key = {"crop": horizon.crop, "years_ahead": ahead}
@@ -212,7 +216,7 @@ class SeveralYearsForecast:
             {
                 **key,
                 "year": int(y),
-                **ranges.hits(actual[year == y], limits[year == y]),
+                **ranges.count_hits(actual[year == y], limits[year == y]),
             }
             for y in np.unique(year[ready])
         ]
@@ -222,11 +226,13 @@ class SeveralYearsForecast:
                 **key,
                 "tested_years": len(by_year),
                 "first_test_year": by_year[0]["year"],
-                **ranges.hits(actual[ready], limits[ready]),
+                **ranges.count_hits(actual[ready], limits[ready]),
                 "worst_year": worst["year"],
                 "worst_coverage_pct": worst["coverage_pct"],
                 **{
-                    name: ranges.pinball_loss(actual[ready], values[ready])
+                    name: ranges.compute_pinball_loss(
+                        actual[ready], values[ready]
+                    )
                     for name, values in (
                         ("pinball_loss", limits),
                         ("pinball_last_yield", repeated),

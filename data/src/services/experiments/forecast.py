@@ -41,8 +41,8 @@ LGBM = "lgbm quantiles"
 LGBM_CONFORMAL = "lgbm quantiles + past errors"
 METHODS = {
     RIDGE: Method(quantiles.RepeatedPoint, ranges.add_errors),
-    LGBM: Method(quantiles.LgbmQuantiles, ranges.unchanged),
-    LGBM_CONFORMAL: Method(quantiles.LgbmQuantiles, ranges.conformal),
+    LGBM: Method(quantiles.LgbmQuantiles, ranges.keep_unchanged),
+    LGBM_CONFORMAL: Method(quantiles.LgbmQuantiles, ranges.correct_conformally),
 }
 # Chosen by the criterion that was set before comparing; see DECISIONS.md.
 CHOSEN = LGBM_CONFORMAL
@@ -93,7 +93,7 @@ class NextYearForecast:
         """
         comparison, validation, yearly = [], [], []
         for crop, table in context.tables.items():
-            columns = list(table.columns(modeling_table.HISTORY))
+            columns = list(table.join_columns(modeling_table.HISTORY))
             past = self._past_predictions(table.rows, columns)
             tested = {
                 name: self._corrected(table.rows, past[method.create], method)
@@ -129,7 +129,7 @@ class NextYearForecast:
             Quantiles of every row, by model. They are missing before the first
             test year.
         """
-        splits = list(schemes.FutureYears().splits(rows))
+        splits = list(schemes.FutureYears().generate_splits(rows))
         models = list(dict.fromkeys(m.create for m in METHODS.values()))
         parts = iter(
             joblib.Parallel(n_jobs=settings.WORKERS)(
@@ -165,7 +165,7 @@ class NextYearForecast:
         """
         tested = np.isfinite(predicted).all(axis=1)
         known = rows[tested]
-        limits = ranges.by_year(
+        limits = ranges.correct_by_year(
             known["yield_t_ha"].to_numpy(),
             predicted[tested],
             known["year"].to_numpy(),
@@ -192,7 +192,7 @@ class NextYearForecast:
         """
         groups = {
             name: group
-            for name, group in base.year_subsets(rows, ()).items()
+            for name, group in base.split_by_years(rows, ()).items()
             if not name.startswith("without")
         }
         return [
@@ -200,7 +200,7 @@ class NextYearForecast:
                 "crop": crop,
                 "method": method,
                 "subset": subset,
-                "pinball_loss": ranges.pinball_loss(
+                "pinball_loss": ranges.compute_pinball_loss(
                     group["actual"].to_numpy(),
                     group[QUANTILE_COLUMNS].to_numpy(),
                 ),
@@ -219,7 +219,7 @@ class NextYearForecast:
         Returns:
             Number of rows, percentages and mean width.
         """
-        return ranges.hits(
+        return ranges.count_hits(
             rows["actual"].to_numpy(), rows[QUANTILE_COLUMNS].to_numpy()
         )
 
@@ -237,13 +237,13 @@ class NextYearForecast:
             One row per group of years.
         """
         output = []
-        for subset, rows in base.year_subsets(tested, adjusted).items():
+        for subset, rows in base.split_by_years(tested, adjusted).items():
             mae = functools.partial(metrics.summary, rows["actual"].to_numpy())
             output.append({
                 "crop": crop,
                 "subset": subset,
                 **self._hits(rows),
-                **base.contribution_row(rows, _PREVIOUS_YEAR, _CENTER),
+                **base.build_contribution_row(rows, _PREVIOUS_YEAR, _CENTER),
                 "mae_without": mae(rows[_PREVIOUS_YEAR].to_numpy())["mae"],
                 "mae_with": mae(rows[_CENTER].to_numpy())["mae"],
             })

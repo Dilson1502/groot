@@ -35,7 +35,7 @@ class Share:
     ci_low: float
     ci_high: float
 
-    def columns(self, name: str) -> dict[str, float]:
+    def name_columns(self, name: str) -> dict[str, float]:
         """Names the values as columns of a table.
 
         Args:

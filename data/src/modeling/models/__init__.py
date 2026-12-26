@@ -1,1 +1,1 @@
-"""Models with a common interface."""
+"""Define models with a common interface."""

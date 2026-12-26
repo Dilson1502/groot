@@ -1,13 +1,15 @@
-"""Monthly climate data structures."""
+"""Define the structures of the monthly climate."""
 
 import dataclasses
 
 import numpy as np
 
+from src.config import units
+
 
 @dataclasses.dataclass(frozen=True)
 class MonthlyCube:
-    """Monthly values by municipality, variable and month.
+    """Hold monthly values by municipality, variable and month.
 
     Attributes:
         codes: Municipality codes, in the order of the first axis.
@@ -26,13 +28,16 @@ class MonthlyCube:
 
     @property
     def last_year(self) -> int:
-        """Year of the last month."""
-        return self.first_year + self.values.shape[2] // 12 - 1
+        """Give the year of the last month."""
+        years = self.values.shape[2] // units.MONTHS_PER_YEAR
+        return self.first_year + years - 1
 
-    def by_calendar_month(self) -> np.ndarray:
-        """Splits the time axis into year and calendar month.
+    def split_by_calendar_month(self) -> np.ndarray:
+        """Split the time axis into year and calendar month.
 
         Returns:
             View with four axes: municipality, variable, year and month.
         """
-        return self.values.reshape(*self.values.shape[:2], -1, 12)
+        return self.values.reshape(
+            *self.values.shape[:2], -1, units.MONTHS_PER_YEAR
+        )

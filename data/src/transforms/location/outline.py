@@ -1,16 +1,17 @@
-"""Converts TopoJSON geometries into coordinate rings."""
+"""Convert TopoJSON geometries into coordinate rings."""
 
 from typing import Any
 
 import numpy as np
 
 _COLOMBIA_ID = "170"
+_DECIMALS = 3
 
 
-def country_rings(
+def extract_country_rings(
     topology: dict[str, Any], country_id: str = _COLOMBIA_ID
 ) -> list[list[list[float]]]:
-    """Extracts a country from a Natural Earth topology.
+    """Extract a country from a Natural Earth topology.
 
     Args:
         topology: TopoJSON document.
@@ -21,13 +22,13 @@ def country_rings(
     """
     countries = topology["objects"]["countries"]["geometries"]
     country = next(c for c in countries if str(c.get("id")) == country_id)
-    return topojson_rings(topology, country)
+    return convert_to_rings(topology, country)
 
 
-def topojson_rings(
+def convert_to_rings(
     topology: dict[str, Any], geometry: dict[str, Any]
 ) -> list[list[list[float]]]:
-    """Converts a TopoJSON geometry into rings.
+    """Convert a TopoJSON geometry into rings.
 
     Each arc stores differences between integer points; a negative index (~i)
     means that arc i is traversed backwards.
@@ -42,8 +43,8 @@ def topojson_rings(
     scale = np.array(topology["transform"]["scale"])
     origin = np.array(topology["transform"]["translate"])
 
-    def arc(index: int) -> np.ndarray:
-        """Decodes an arc.
+    def decode_arc(index: int) -> np.ndarray:
+        """Decode an arc.
 
         Args:
             index: Position of the arc; negative when it is reversed.
@@ -63,7 +64,7 @@ def topojson_rings(
     rings = []
     for polygon in polygons:
         for ring in polygon:
-            parts = [arc(i) for i in ring]
+            parts = [decode_arc(i) for i in ring]
             points = np.concatenate([parts[0], *(p[1:] for p in parts[1:])])
-            rings.append(np.round(points, 3).tolist())
+            rings.append(np.round(points, _DECIMALS).tolist())
     return rings

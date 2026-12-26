@@ -28,7 +28,7 @@ def _coefficients(table: modeling.ModelingTable) -> list[dict[str, Any]]:
     Returns:
         One row per type of effects and variable.
     """
-    columns = list(model_specs.panel_columns(table))
+    columns = list(model_specs.select_panel_columns(table))
     rows = table.rows.set_index(["code", "year"])
     output = []
     for name, with_year in (
@@ -103,7 +103,7 @@ class NationalVersusLocal:
         Returns:
             One row per type of effects.
         """
-        columns = list(model_specs.panel_columns(table))
+        columns = list(model_specs.select_panel_columns(table))
         y = table.rows["yield_t_ha"].to_numpy()
         code, year = (
             table.rows["code"].to_numpy(),
@@ -116,8 +116,12 @@ class NationalVersusLocal:
         ]
         output = []
         for name, groups in effects.items():
-            actual = panel.within_r2(y, table.rows[columns].to_numpy(), groups)
-            chance = np.array([panel.within_r2(y, x, groups) for x in shuffled])
+            actual = panel.compute_within_r2(
+                y, table.rows[columns].to_numpy(), groups
+            )
+            chance = np.array([
+                panel.compute_within_r2(y, x, groups) for x in shuffled
+            ])
             output.append({
                 "crop": table.crop,
                 "fixed_effects": name,

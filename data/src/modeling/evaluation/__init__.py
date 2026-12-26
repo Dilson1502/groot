@@ -1,1 +1,1 @@
-"""Validation schemes and metrics."""
+"""Define validation schemes and metrics."""

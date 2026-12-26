@@ -52,7 +52,7 @@ def predict(
     Raises:
         ValueError: If any model leaves rows without a prediction.
     """
-    splits = list(scheme.splits(rows))
+    splits = list(scheme.generate_splits(rows))
     parts = joblib.Parallel(n_jobs=settings.WORKERS)(
         joblib.delayed(_fit_and_predict)(spec, rows, split)
         for spec in specs

@@ -1,4 +1,4 @@
-"""Runs download tasks with resuming, refreshing and a log of dates."""
+"""Run download tasks with resuming, refreshing and a log of dates."""
 
 from collections.abc import Sequence
 import concurrent.futures
@@ -18,12 +18,14 @@ from src.io.schemas import downloads
 
 _LOG = logging.getLogger(__name__)
 _MAX_PARALLEL = 5
-# A new version that is much smaller is usually an incomplete response.
+# Reject a new version that is much smaller: it is usually an incomplete
+# response.
 _MIN_SIZE_RATIO = 0.7
+_FILES_PER_LOG = 100
 
 
 class Downloader:
-    """Saves each task once and records when it was downloaded.
+    """Save each task once and record when it was downloaded.
 
     Attributes:
         stale: Files that could not be refreshed, with the reason.
@@ -35,7 +37,7 @@ class Downloader:
         client: http.HttpClient,
         refresh: bool = False,
     ) -> None:
-        """Creates the downloader and reads the log of earlier downloads.
+        """Create the downloader and read the log of earlier downloads.
 
         Args:
             folder: Raw data folder.
@@ -56,7 +58,7 @@ class Downloader:
         self._lock = threading.Lock()
 
     def run(self, source: base.Source) -> None:
-        """Downloads whatever is missing from a source.
+        """Download whatever is missing from a source.
 
         Args:
             source: Source to complete.
@@ -64,7 +66,7 @@ class Downloader:
         Raises:
             DownloadError: If any file could not be downloaded.
         """
-        pending = [t for t in source.tasks() if self._is_pending(t)]
+        pending = [t for t in source.list_tasks() if self._is_pending(t)]
         if not pending:
             _LOG.info("%s: complete", source.name)
             return
@@ -76,18 +78,18 @@ class Downloader:
                 f"{source.name}: {len(failures)} failures; first: {failures[0]}"
             )
 
-    def version(self) -> downloads.DataVersion:
-        """Summarizes the downloaded content and its dates.
+    def compute_version(self) -> downloads.DataVersion:
+        """Summarize the downloaded content and its dates.
 
         Returns:
             The version of the raw data.
         """
         return downloads.DataVersion(
-            self._digest("sha256"), self._digest("date")
+            self._compute_digest("sha256"), self._compute_digest("date")
         )
 
-    def _digest(self, field: str) -> str:
-        """Summarizes one field of every entry of the log.
+    def _compute_digest(self, field: str) -> str:
+        """Summarize one field of every entry of the log.
 
         Args:
             field: Field of the entries.
@@ -102,7 +104,7 @@ class Downloader:
         return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
     def _is_pending(self, task: downloads.DownloadTask) -> bool:
-        """Tells whether a task must be downloaded.
+        """Tell whether a task must be downloaded.
 
         Args:
             task: File to check.
@@ -113,7 +115,7 @@ class Downloader:
         return not self._is_usable(task) or (self._refresh and task.refreshable)
 
     def _is_usable(self, task: downloads.DownloadTask) -> bool:
-        """Tells whether the saved copy exists and answers the current query.
+        """Tell whether the saved copy exists and answer the current query.
 
         Args:
             task: File to check.
@@ -132,7 +134,7 @@ class Downloader:
     def _run_in_parallel(
         self, source: base.Source, pending: Sequence[downloads.DownloadTask]
     ) -> list[BaseException]:
-        """Downloads several files at once.
+        """Download several files at once.
 
         Args:
             source: Source that sets the threads and the pause.
@@ -152,13 +154,13 @@ class Downloader:
             ):
                 if error := future.exception():
                     failures.append(error)
-                if i % 100 == 0:
+                if i % _FILES_PER_LOG == 0:
                     _LOG.info("%s: %d/%d", source.name, i, len(pending))
                     self._save_log()
         return failures
 
     def _download(self, task: downloads.DownloadTask, pause_s: float) -> None:
-        """Downloads one file, or keeps the previous copy when it fails.
+        """Download one file, or keeps the previous copy when it fails.
 
         Args:
             task: File to download.
@@ -180,7 +182,7 @@ class Downloader:
         time.sleep(pause_s)
 
     def _request(self, task: downloads.DownloadTask) -> tuple[str, bytes]:
-        """Requests one file.
+        """Request one file.
 
         Args:
             task: File to request.
@@ -204,7 +206,7 @@ class Downloader:
     def _store(
         self, task: downloads.DownloadTask, url: str, content: bytes
     ) -> None:
-        """Saves the content of a file and records the download.
+        """Save the content of a file and records the download.
 
         Args:
             task: File downloaded.
@@ -213,7 +215,7 @@ class Downloader:
         """
         target = self._folder / task.target
         target.parent.mkdir(parents=True, exist_ok=True)
-        # Written aside and then renamed: an interruption leaves no partial
+        # Write aside and then rename, so that an interruption leaves no partial
         # files.
         partial = target.with_name(target.name + ".partial")
         partial.write_bytes(content)
@@ -230,7 +232,7 @@ class Downloader:
             }
 
     def _save_log(self) -> None:
-        """Writes the log to disk."""
+        """Write the log to disk."""
         with self._lock:
             text = json.dumps(
                 self._entries, ensure_ascii=False, indent=1, sort_keys=True

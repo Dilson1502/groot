@@ -56,7 +56,9 @@ class ModelingTableBuilder:
         power, first_year = self._data.power, int(records["year"].min())
         climate = self._by_phase(power, crop, first_year)
         enso = self._by_phase(
-            anomalies.oni_cube(self._data.oni, power.codes, power.last_year),
+            anomalies.build_oni_cube(
+                self._data.oni, power.codes, power.last_year
+            ),
             crop,
             first_year,
         )
@@ -64,7 +66,7 @@ class ModelingTableBuilder:
             list(LOCATION_COLUMNS)
         ]
         parts = {
-            HISTORY: history.history(records),
+            HISTORY: history.build_history(records),
             LOCATION: context_blocks.fixed(location, records),
             CLIMATE: context_blocks.align(climate, records),
             ENSO: context_blocks.align(enso, records),
@@ -94,7 +96,7 @@ class ModelingTableBuilder:
         Returns:
             Table indexed by code and year.
         """
-        return crop_phases.by_phase(
+        return crop_phases.aggregate_by_phase(
             cube,
             crop,
             self._data.harvest_calendars[crop],
@@ -108,7 +110,7 @@ class ModelingTableBuilder:
             Table indexed by code, with one column per variable.
         """
         power = self._data.power
-        mean, _ = anomalies.climatology(power)
+        mean, _ = anomalies.compute_climatology(power)
         return pd.DataFrame(
             mean.mean(axis=2),
             index=pd.Index(power.codes, name="code"),

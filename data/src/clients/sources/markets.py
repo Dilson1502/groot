@@ -1,4 +1,4 @@
-"""Market sources: Coffee Federation and World Bank prices.
+"""Describe the market sources: Coffee Federation and World Bank prices.
 
 Both publish a spreadsheet whose address changes, so it is read from their page.
 """
@@ -22,7 +22,7 @@ _WORLD_BANK_FALLBACK = (
 
 
 class CoffeeFederation:
-    """National coffee production, prices and planted area."""
+    """Provide the national coffee production, prices and planted area."""
 
     name = "Coffee Federation"
     essential = True
@@ -30,15 +30,15 @@ class CoffeeFederation:
     pause_s = 0.0
 
     def __init__(self, client: http.HttpClient) -> None:
-        """Creates the source.
+        """Create the source.
 
         Args:
             client: HTTP client, to find the current address.
         """
         self._client = client
 
-    def tasks(self) -> Iterable[downloads.DownloadTask]:
-        """Lists the only file of the source.
+    def list_tasks(self) -> Iterable[downloads.DownloadTask]:
+        """List the only file of the source.
 
         Yields:
             The files to download.
@@ -52,7 +52,7 @@ class CoffeeFederation:
 
 
 class WorldBankPrices:
-    """Monthly commodity prices (Pink Sheet)."""
+    """Provide the monthly commodity prices (Pink Sheet)."""
 
     name = "World Bank prices"
     essential = False
@@ -60,15 +60,15 @@ class WorldBankPrices:
     pause_s = 0.0
 
     def __init__(self, client: http.HttpClient) -> None:
-        """Creates the source.
+        """Create the source.
 
         Args:
             client: HTTP client, to find the current address.
         """
         self._client = client
 
-    def tasks(self) -> Iterable[downloads.DownloadTask]:
-        """Lists the only file of the source.
+    def list_tasks(self) -> Iterable[downloads.DownloadTask]:
+        """List the only file of the source.
 
         Yields:
             The files to download.
@@ -81,7 +81,7 @@ class WorldBankPrices:
         )
 
     def _find_url(self) -> str:
-        """Finds the current address of the workbook.
+        """Find the current address of the workbook.
 
         Returns:
             The address, or a fixed one when the page does not show it.

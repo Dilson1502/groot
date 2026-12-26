@@ -1,1 +1,1 @@
-"""Data pipeline: downloads, analysis and publishing."""
+"""Download, analyze and publish the data."""

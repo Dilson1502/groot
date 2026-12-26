@@ -19,28 +19,32 @@ _VERBS = frozenset(
     re.findall(
         r"\w+",
         """
-        accept add allow answer apply ask assess borrow build change check
-        choose classify clean clear close compare complete compute confirm
-        connect control convert coordinate copy count create decide define
-        delete deploy describe download draw drop edit encrypt end expect
-        explain express extract fail fetch fill find fix forecast forget
-        format get give go group hide hold identify ignore imitate import
-        insert install invite join keep leave let list load lock look make
-        mark measure move name never offer open order parse pick place
-        prepare press prevent print project provide publish put query rank
-        read reject remember remind remove replace report request require
-        return round run save search send separate serve set share shorten
-        show shrink simplify skip solve sort start stop store style submit
-        sum summarize take tell test title translate turn use wait warn
-        write
+        accept add adjust aggregate allow analyze answer apply ask assess assume
+        audit average borrow build change check choose classify clean clear
+        close combine compare complete compute confirm connect control convert
+        coordinate copy correct count cover create cut decide decode define
+        delete deliver deploy describe divide download draw drop edit encrypt
+        end estimate evaluate expect explain express extract fail fetch fill
+        find fit fix flag forecast forget format gather generate get give go
+        group hide hold identify ignore imitate import insert install invite
+        join keep label leave let list load locate lock look make mark measure
+        mix move name never normalize note offer open order pair parse pick
+        place predict prepare press prevent print produce project provide
+        publish put query quote rank read recognize reject remember remind
+        remove repeat replace report request require restore return reuse round
+        run save search select send separate serve set share shift shorten show
+        shrink shuffle simplify skip solve sort split standardize start stop
+        store style submit subtract sum summarize take tell test title train
+        transform translate treat turn use wait warn weight write
         """,
     )
 )
 # Accept the names of the functions that answer yes or no.
 _PREDICATES = frozenset({"can", "has", "is"})
 # Accept the names that a tool or a convention imposes: the entry points, the
-# steps of a migration and the builders of HTML and SVG elements.
-_FIXED_NAMES = frozenset({"main", "upgrade", "downgrade", "h", "s"})
+# steps of a migration, the builders of HTML and SVG elements, and the method of
+# `pathlib.Path` that other outputs imitate.
+_FIXED_NAMES = frozenset({"main", "upgrade", "downgrade", "h", "s", "exists"})
 # Skip orders for a tool and separators.
 _DIRECTIVES = re.compile(
     r"noqa|type:|pylint|shellcheck|eslint|prettier|@ts-|!/|syntax=|-{3}|#{3}"

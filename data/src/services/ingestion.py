@@ -1,4 +1,4 @@
-"""Downloads every source into the raw folder."""
+"""Download every source into the raw folder."""
 
 import logging
 
@@ -16,7 +16,7 @@ _LOG = logging.getLogger(__name__)
 def download_all(
     paths: settings.Paths, refresh: bool = False
 ) -> downloads.DataVersion:
-    """Completes the raw folder without repeating what is already there.
+    """Complete the raw folder without repeating what is already there.
 
     Args:
         paths: Project folders.
@@ -33,7 +33,7 @@ def download_all(
     client = http.HttpClient()
     runner = downloader.Downloader(paths.raw, client, refresh)
     unavailable = {}
-    for source in catalog.all_sources(paths.raw, client):
+    for source in catalog.list_sources(paths.raw, client):
         try:
             runner.run(source)
         except http.DownloadError as error:
@@ -49,4 +49,4 @@ def download_all(
         paths.raw / raw_files.UNAVAILABLE_SOURCES, unavailable, indent=1
     )
     json_files.write(paths.raw / raw_files.STALE_FILES, runner.stale, indent=1)
-    return runner.version()
+    return runner.compute_version()

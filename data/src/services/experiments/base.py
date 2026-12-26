@@ -1,4 +1,4 @@
-"""Experiment interface and the comparisons they share."""
+"""Define the interface of the experiments and the comparisons they share."""
 
 from typing import Protocol
 
@@ -14,20 +14,20 @@ RETRAINED = "(retrained)"
 
 
 class Experiment(Protocol):
-    """Produces result tables, keyed by table name."""
+    """Produce result tables, keyed by table name."""
 
     @property
     def name(self) -> str:
-        """Name shown in the log."""
+        """Give the name shown in the log."""
 
     @property
     def tables(self) -> tuple[str, ...]:
-        """Names of the tables it returns."""
+        """Name the tables that it returns."""
 
     def run(
         self, context: modeling.ExperimentContext
     ) -> dict[str, pd.DataFrame]:
-        """Runs the whole experiment.
+        """Run the whole experiment.
 
         Args:
             context: Prepared data.
@@ -37,10 +37,10 @@ class Experiment(Protocol):
         """
 
 
-def contribution_row(
+def build_contribution_row(
     wide: pd.DataFrame, without: str, with_block: str
 ) -> dict[str, float]:
-    """Measures what one model adds to another, as table columns.
+    """Measure what one model adds to another, as table columns.
 
     Args:
         wide: Result of `evaluator.by_model`.
@@ -67,10 +67,10 @@ def contribution_row(
     }
 
 
-def year_subsets(
+def split_by_years(
     wide: pd.DataFrame, adjusted_years: tuple[int, ...]
 ) -> dict[str, pd.DataFrame]:
-    """Cuts the same predictions by groups of years.
+    """Cut the same predictions by groups of years.
 
     Args:
         wide: Result of `evaluator.by_model`.

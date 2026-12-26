@@ -41,7 +41,7 @@ def read(raw: pathlib.Path) -> sources.SourceData:
     Returns:
         Every source, already parsed.
     """
-    last_year = eva.last_complete_year(raw)
+    last_year = eva.find_last_complete_year(raw)
     municipalities = municipalities_reader.read(raw)
     return sources.SourceData(
         records=eva.read(raw),

@@ -1,4 +1,4 @@
-"""Ways to split the data. Each scheme answers a different question."""
+"""Split the data in several ways, each for a different question."""
 
 from collections.abc import Iterator
 from typing import Protocol
@@ -15,14 +15,16 @@ UNSEEN_DEPARTMENT_WITH_HISTORY = "unseen department, with its own history"
 UNSEEN_DEPARTMENT_NO_HISTORY = "unseen department, without history"
 RANDOM_SPLIT = "random split"
 
+_RANDOM_PARTS = 5
+
 Split = tuple[np.ndarray, np.ndarray]
 
 
 class Scheme(Protocol):
-    """Generates pairs of positions (training, test)."""
+    """Generate pairs of positions (training, test)."""
 
-    def splits(self, rows: pd.DataFrame) -> Iterator[Split]:
-        """Goes through the splits of a table.
+    def generate_splits(self, rows: pd.DataFrame) -> Iterator[Split]:
+        """Go through the splits of a table.
 
         Args:
             rows: Table with code and year.
@@ -33,22 +35,22 @@ class Scheme(Protocol):
 
 
 class FutureYears:
-    """Trains only with years before the predicted one.
+    """Train only with years before the predicted one.
 
     Tests every year with data from `first` on: a new year is included on its
     own.
     """
 
     def __init__(self, first: int = settings.FIRST_TEST_YEAR) -> None:
-        """Creates the scheme.
+        """Create the scheme.
 
         Args:
             first: First test year.
         """
         self._first = first
 
-    def splits(self, rows: pd.DataFrame) -> Iterator[Split]:
-        """Goes through the test years.
+    def generate_splits(self, rows: pd.DataFrame) -> Iterator[Split]:
+        """Go through the test years.
 
         Args:
             rows: Table with code and year.
@@ -62,10 +64,10 @@ class FutureYears:
 
 
 class NewGroups:
-    """Leaves out whole groups: municipalities or departments."""
+    """Leave out whole groups: municipalities or departments."""
 
     def __init__(self, digits: int, parts: int | None) -> None:
-        """Creates the scheme.
+        """Create the scheme.
 
         Args:
             digits: Digits of the code that define the group (5 for the
@@ -75,8 +77,8 @@ class NewGroups:
         self._digits = digits
         self._parts = parts
 
-    def splits(self, rows: pd.DataFrame) -> Iterator[Split]:
-        """Goes through the parts.
+    def generate_splits(self, rows: pd.DataFrame) -> Iterator[Split]:
+        """Go through the parts.
 
         Args:
             rows: Table with code and year.
@@ -93,18 +95,18 @@ class NewGroups:
 
 
 class RandomSplit:
-    """Mixes all the rows. It only shows how misleading that is."""
+    """Mix all the rows, only to show how misleading that is."""
 
-    def __init__(self, parts: int = 5) -> None:
-        """Creates the scheme.
+    def __init__(self, parts: int = _RANDOM_PARTS) -> None:
+        """Create the scheme.
 
         Args:
             parts: Number of parts.
         """
         self._parts = parts
 
-    def splits(self, rows: pd.DataFrame) -> Iterator[Split]:
-        """Goes through the parts.
+    def generate_splits(self, rows: pd.DataFrame) -> Iterator[Split]:
+        """Go through the parts.
 
         Args:
             rows: Table with code and year.

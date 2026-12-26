@@ -1,1 +1,1 @@
-"""Models and their evaluation."""
+"""Define the models and evaluate them."""

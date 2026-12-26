@@ -1,1 +1,1 @@
-"""One class per external source."""
+"""Define one class per external source."""

@@ -1,4 +1,4 @@
-"""Corrects predicted quantiles with the errors of earlier years.
+"""Correct predicted quantiles with the errors of earlier years.
 
 Every function takes the predicted quantiles to correct, and the actual yields
 and predicted quantiles of earlier years. The columns are those of
@@ -9,6 +9,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from src.config import units
 from src.modeling.models import quantiles
 
 NOMINAL_PCT = 80
@@ -19,10 +20,10 @@ _CENTER = len(quantiles.QUANTILES) // 2
 Correction = Callable[[np.ndarray, np.ndarray, np.ndarray], np.ndarray]
 
 
-def unchanged(
+def keep_unchanged(
     predicted: np.ndarray, past_actual: np.ndarray, past_predicted: np.ndarray
 ) -> np.ndarray:
-    """Keeps the quantiles that the model gave.
+    """Keep the quantiles that the model gave.
 
     Args:
         predicted: Quantiles to correct.
@@ -39,7 +40,7 @@ def unchanged(
 def add_errors(
     predicted: np.ndarray, past_actual: np.ndarray, past_predicted: np.ndarray
 ) -> np.ndarray:
-    """Adds to each column the quantile of its earlier errors.
+    """Add to each column the quantile of its earlier errors.
 
     Args:
         predicted: Quantiles to correct.
@@ -56,10 +57,10 @@ def add_errors(
     return predicted + np.array(shift)
 
 
-def conformal(
+def correct_conformally(
     predicted: np.ndarray, past_actual: np.ndarray, past_predicted: np.ndarray
 ) -> np.ndarray:
-    """Moves each pair of limits so that it would have contained its share.
+    """Move each pair of limits so that it would have contained its share.
 
     It is conformalized quantile regression: the distance from each earlier
     yield to its limits, negative when it was inside, tells how much the range
@@ -88,14 +89,14 @@ def conformal(
     return np.sort(output, axis=1)
 
 
-def by_year(
+def correct_by_year(
     actual: np.ndarray,
     predicted: np.ndarray,
     years: np.ndarray,
     correct: Correction,
     years_ahead: int = 1,
 ) -> np.ndarray:
-    """Corrects each year only with what was known when it was forecast.
+    """Correct each year only with what was known when it was forecast.
 
     Args:
         actual: Observed yields.
@@ -117,8 +118,8 @@ def by_year(
     return np.maximum(output, 0)
 
 
-def hits(actual: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
-    """Counts the yields inside and outside their range.
+def count_hits(actual: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
+    """Count the yields inside and outside their range.
 
     Args:
         actual: Observed yields.
@@ -128,20 +129,21 @@ def hits(actual: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
         Number of rows, percentages and mean width.
     """
     low, inner_low, _, inner_high, high = predicted.T
-    below, above = 100 * (actual < low).mean(), 100 * (actual > high).mean()
+    below = units.PERCENT * (actual < low).mean()
+    above = units.PERCENT * (actual > high).mean()
     inside = (actual >= inner_low) & (actual <= inner_high)
     return {
         "n": len(actual),
-        "coverage_pct": 100 - below - above,
+        "coverage_pct": units.PERCENT - below - above,
         "below_pct": below,
         "above_pct": above,
-        "inner_coverage_pct": 100 * inside.mean(),
+        "inner_coverage_pct": units.PERCENT * inside.mean(),
         "mean_width": (high - low).mean(),
     }
 
 
-def pinball_loss(actual: np.ndarray, predicted: np.ndarray) -> float:
-    """Measures the error of the quantiles: wide and wrong ranges both cost.
+def compute_pinball_loss(actual: np.ndarray, predicted: np.ndarray) -> float:
+    """Measure the error of the quantiles: wide and wrong ranges both cost.
 
     Args:
         actual: Observed yields.

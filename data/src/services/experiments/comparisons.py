@@ -1,6 +1,6 @@
-"""Rules for saying which of two municipalities would yield more.
+"""Decide which of two municipalities would yield more.
 
-They were set before counting any pair; see DECISIONS.md.
+The rules were set before counting any pair; see DECISIONS.md.
 """
 
 from typing import Any
@@ -9,7 +9,7 @@ import pandas as pd
 
 from src.modeling.evaluation import pairs
 
-# The main count leaves out the copied and the adjusted figures.
+# Leave the copied and the adjusted figures out of the main count.
 OWN_FIGURES = "own figures"
 ALL_FIGURES = "all"
 
@@ -19,13 +19,14 @@ TIED = "tied"
 MIN_CLEAR_PCT = 70
 MIN_SLIGHT_PCT = 60
 
+# Expect this score from choosing at random.
 _GUESSING = 50
 
 
 def test(
     rows: pd.DataFrame, key: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Compares the municipalities of each past year.
+    """Compare the municipalities of each past year.
 
     Args:
         rows: Columns of `pairs.compare`, and whether the yield is an own figure
@@ -39,18 +40,18 @@ def test(
         OWN_FIGURES: pairs.compare(rows[rows["is_own"]]),
         ALL_FIGURES: pairs.compare(rows),
     }
-    supported = supports(counts)
+    supported = decide_support(counts)
     validation = [
         {
             **key,
             "figures": name,
             "tested_years": int(rows["year"].nunique()),
             "n_pairs": count.n_pairs,
-            **count.score.columns("score"),
+            **count.score.name_columns("score"),
             "last_yield_score": count.last_yield,
-            **count.change.columns("change"),
-            **count.floor.columns("floor"),
-            **count.ceiling.columns("ceiling"),
+            **count.change.name_columns("change"),
+            **count.floor.name_columns("floor"),
+            **count.ceiling.name_columns("ceiling"),
             **supported,
         }
         for name, count in counts.items()
@@ -63,8 +64,8 @@ def test(
             "n_pairs": group.n_pairs,
             "win_pct": group.win_pct,
             "tie_pct": group.tie_pct,
-            **group.score.columns("score"),
-            "verdict": verdict(group),
+            **group.score.name_columns("score"),
+            "verdict": decide_verdict(group),
         }
         for name, count in counts.items()
         for group in count.groups
@@ -72,8 +73,8 @@ def test(
     return validation, odds
 
 
-def supports(counts: dict[str, pairs.PairTest]) -> dict[str, bool]:
-    """Decides what can be said about two municipalities.
+def decide_support(counts: dict[str, pairs.PairTest]) -> dict[str, bool]:
+    """Decide what can be said about two municipalities.
 
     Args:
         counts: Result of the main count and of the one with every figure.
@@ -92,8 +93,8 @@ def supports(counts: dict[str, pairs.PairTest]) -> dict[str, bool]:
     }
 
 
-def verdict(group: pairs.GapGroup) -> str:
-    """Decides how sure the favorite of a group of pairs is.
+def decide_verdict(group: pairs.GapGroup) -> str:
+    """Decide how sure the favorite of a group of pairs is.
 
     Args:
         group: Pairs with a similar difference.

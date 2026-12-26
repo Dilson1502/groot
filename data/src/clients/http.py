@@ -1,6 +1,7 @@
-"""HTTP client with retries, and checks for the content it receives."""
+"""Request addresses with retries and check the content received."""
 
 from collections.abc import Iterable
+import http
 import json
 import re
 import threading
@@ -12,20 +13,37 @@ from src.io.schemas import downloads
 
 _USER_AGENT = "python-requests (agricultural analysis)"
 _CONNECT_TIMEOUT_S = 15
-_PERMANENT_ERRORS = (400, 401, 403, 404)
+_PERMANENT_ERRORS = (
+    http.HTTPStatus.BAD_REQUEST,
+    http.HTTPStatus.UNAUTHORIZED,
+    http.HTTPStatus.FORBIDDEN,
+    http.HTTPStatus.NOT_FOUND,
+)
+_ATTEMPTS = 5
+_WAIT_S = 2.0
+_TIMEOUT_S = 60.0
+# Recognize each format by its first bytes.
+_TIFF_MARKS = (b"II*\x00", b"MM\x00*")
+_EXCEL_MARK = b"PK"
+_HTML_MARK = b"<html"
+_HTML_SEARCH_BYTES = 500
+_MIN_TEXT_BYTES = 100
 
 
 class DownloadError(RuntimeError):
-    """The source did not deliver valid content after every attempt."""
+    """Tell that a source did not deliver valid content after every attempt."""
 
 
 class HttpClient:
-    """GET requests with retries and increasing waits."""
+    """Send GET requests with retries and increasing waits."""
 
     def __init__(
-        self, attempts: int = 5, wait_s: float = 2.0, timeout_s: float = 60.0
+        self,
+        attempts: int = _ATTEMPTS,
+        wait_s: float = _WAIT_S,
+        timeout_s: float = _TIMEOUT_S,
     ) -> None:
-        """Creates the client.
+        """Create the client.
 
         Args:
             attempts: Number of times each request is tried.
@@ -37,8 +55,8 @@ class HttpClient:
         self._timeout_s = timeout_s
         self._local = threading.local()
 
-    def _session(self) -> requests.Session:
-        """Gives each thread a session of its own.
+    def _get_session(self) -> requests.Session:
+        """Give each thread a session of its own.
 
         Returns:
             The session of the current thread.
@@ -54,7 +72,7 @@ class HttpClient:
         params: Iterable[tuple[str, str]] = (),
         validator: downloads.Validator = bool,
     ) -> bytes:
-        """Downloads an address and checks its content.
+        """Download an address and check its content.
 
         Args:
             url: Address.
@@ -72,7 +90,7 @@ class HttpClient:
             if attempt:
                 time.sleep(self._wait_s * 2 ** (attempt - 1))
             try:
-                response = self._session().get(
+                response = self._get_session().get(
                     url,
                     params=list(params),
                     timeout=(_CONNECT_TIMEOUT_S, self._timeout_s),
@@ -80,7 +98,8 @@ class HttpClient:
             except requests.RequestException as error:
                 reason = type(error).__name__
                 continue
-            if response.status_code == 200 and validator(response.content):
+            is_ok = response.status_code == http.HTTPStatus.OK
+            if is_ok and validator(response.content):
                 return response.content
             reason = f"HTTP {response.status_code}"
             if response.status_code in _PERMANENT_ERRORS:
@@ -88,7 +107,7 @@ class HttpClient:
         raise DownloadError(f"{url}: {reason or 'invalid content'}")
 
     def find_link(self, page: str, pattern: str) -> str:
-        """Finds the first link of a page that matches a pattern.
+        """Find the first link of a page that matches a pattern.
 
         Args:
             page: Address of the page.
@@ -108,7 +127,7 @@ class HttpClient:
 
 
 def is_json(content: bytes) -> bool:
-    """Checks that the content is JSON and not an error from the service.
+    """Check that the content is JSON and not an error from the service.
 
     Args:
         content: Content received.
@@ -126,7 +145,7 @@ def is_json(content: bytes) -> bool:
 
 
 def is_tiff(content: bytes) -> bool:
-    """Checks that the content is a TIFF image.
+    """Check that the content is a TIFF image.
 
     Args:
         content: Content received.
@@ -134,11 +153,11 @@ def is_tiff(content: bytes) -> bool:
     Returns:
         Whether it is usable.
     """
-    return content[:4] in (b"II*\x00", b"MM\x00*")
+    return content.startswith(_TIFF_MARKS)
 
 
 def is_excel(content: bytes) -> bool:
-    """Checks that the content is an Excel workbook.
+    """Check that the content is an Excel workbook.
 
     Args:
         content: Content received.
@@ -146,11 +165,11 @@ def is_excel(content: bytes) -> bool:
     Returns:
         Whether it is usable.
     """
-    return content[:2] == b"PK"
+    return content.startswith(_EXCEL_MARK)
 
 
 def is_text(content: bytes) -> bool:
-    """Checks that the content is plain text and not a web page.
+    """Check that the content is plain text and not a web page.
 
     Args:
         content: Content received.
@@ -158,4 +177,5 @@ def is_text(content: bytes) -> bool:
     Returns:
         Whether it is usable.
     """
-    return len(content) > 100 and b"<html" not in content[:500].lower()
+    start = content[:_HTML_SEARCH_BYTES].lower()
+    return len(content) > _MIN_TEXT_BYTES and _HTML_MARK not in start

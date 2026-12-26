@@ -1,1 +1,1 @@
-"""Stages and their execution."""
+"""Define the stages and run them."""
