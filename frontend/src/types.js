@@ -27,8 +27,13 @@
  */
 
 /**
- * @typedef {Point & Place & {code: string, crops: Crop[]}} Municipality
+ * @typedef {object} MunicipalityFacts
+ * @property {string} code Official five-digit code.
+ * @property {number|null} elevation_m Elevation of the seat.
+ * @property {Crop[]} crops Crops with yield records.
  */
+
+/** @typedef {Point & Place & MunicipalityFacts} Municipality */
 
 /**
  * @typedef {Place & {code: string, distance_km: number}} NearbyMunicipality
@@ -157,5 +162,11 @@
  */
 
 /** @typedef {Site & {crop: Crop}} ComparedSite */
+
+/**
+ * Writes a message in the current language. What is on screen is kept like
+ * this, to write it again when the language changes.
+ * @typedef {() => string} Message
+ */
 
 export {};

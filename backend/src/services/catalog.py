@@ -22,6 +22,7 @@ def list_municipalities(
             m.department,
             m.location.lat,
             m.location.lon,
+            m.elevation_m,
             tuple(c for c in dataset.Crop if m.grows(c)),
         )
         for m in data.municipalities

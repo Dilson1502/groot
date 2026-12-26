@@ -97,6 +97,7 @@ def test_lists_and_metadata(client: testclient.TestClient) -> None:
         "department": "X",
         "lat": 5.0,
         "lon": -75,
+        "elevation_m": 1500,
         "crops": ["coffee"],
     }
     assert client.get("/api/v1/metadata").json()["last_year"] == 2025

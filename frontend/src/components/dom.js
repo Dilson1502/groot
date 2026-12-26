@@ -1,11 +1,40 @@
 /**
- * @fileoverview Creates elements. Text always enters as text, never as HTML.
+ * @fileoverview Finds and creates elements. Text always enters as text, never as HTML.
  */
 
 /** @typedef {Node|string|null|undefined} Child */
 /** @typedef {Record<string, unknown>} Attributes */
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+/**
+ * Finds an element of the page.
+ * @param {string} id Identifier.
+ * @return {HTMLElement} The element.
+ */
+export function byId(id) {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`Missing element: ${id}`);
+  return node;
+}
+
+/**
+ * Finds a text field of the page.
+ * @param {string} id Identifier.
+ * @return {HTMLInputElement} The field.
+ */
+export function inputById(id) {
+  return /** @type {HTMLInputElement} */ (byId(id));
+}
+
+/**
+ * Finds a list of options of the page.
+ * @param {string} id Identifier.
+ * @return {HTMLSelectElement} The list.
+ */
+export function selectById(id) {
+  return /** @type {HTMLSelectElement} */ (byId(id));
+}
 
 /**
  * Sets attributes and appends children.

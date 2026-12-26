@@ -168,7 +168,8 @@ a {
   outline-offset: 2px;
 }
 
-.field input {
+.field input,
+.field select {
   width: 100%;
   padding: 0.6rem 0.75rem;
   font: inherit;
@@ -177,8 +178,22 @@ a {
   border: 1px solid var(--ink-soft);
   border-radius: 0.5rem;
 }
-.field input[aria-invalid='true'] {
+.field [aria-invalid='true'] {
   border-color: var(--alert);
+}
+.field select:disabled {
+  opacity: 0.6;
+}
+.exact-location {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem 0;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.exact-location legend {
+  font-weight: 600;
+  padding-inline: 0.35rem;
 }
 .field-short input {
   max-width: 10rem;
@@ -214,6 +229,7 @@ figcaption {
   font-weight: 600;
   margin-top: 0.75rem;
 }
+.help:empty,
 .notice:empty {
   display: none;
 }

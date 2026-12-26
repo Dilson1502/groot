@@ -51,6 +51,11 @@ taken.
 - **Municipality of some coordinates:** the one with the nearest seat, because
   the app does not include municipal borders. Near a border it may be another
   one, and the app says so.
+- **Default location of a municipality:** the coordinates of DIVIPOLA. They are
+  those of the municipal seat, not of the geographic center: on 2026-12-25 the
+  1,122 points were equal to the ones that DANE publishes for the seats in its
+  list of populated places (`xaxy-8nri`). The page says so, and does not present
+  the elevation of the seat as the one of the plot.
 - **Expected range:** from the 10th to the 90th percentile of the ten
   neighboring municipalities.
 - **Simplified outline:** points less than 10 km from a municipal seat are

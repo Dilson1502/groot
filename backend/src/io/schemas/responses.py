@@ -34,6 +34,7 @@ class MunicipalitySummary:
         department: Department.
         lat: Latitude of the seat.
         lon: Longitude of the seat.
+        elevation_m: Elevation of the seat, if known.
         crops: Crops with yield records.
     """
 
@@ -42,6 +43,7 @@ class MunicipalitySummary:
     department: str
     lat: float
     lon: float
+    elevation_m: int | None
     crops: tuple[str, ...]
 
 

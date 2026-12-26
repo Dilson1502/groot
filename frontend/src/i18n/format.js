@@ -46,7 +46,7 @@ export function titleCase(text) {
   const words = text.toLocaleLowerCase(PLACE_LOCALE).split(' ');
   const titled = words.map((word, i) => {
     if (i && minor.has(word)) return word;
-    return word.replace(/^[^\p{L}]*\p{L}/u, (start) =>
+    return word.replace(/(?:^[^\p{L}]*|\.)\p{L}/gu, (start) =>
       start.toLocaleUpperCase(PLACE_LOCALE),
     );
   });

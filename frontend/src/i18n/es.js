@@ -29,11 +29,14 @@ export const STATIC_TEXT = {
   cropLegend: 'Cultivo',
   coffeeOption: 'Café',
   cocoaOption: 'Cacao',
-  siteLabel: 'Coordenadas o municipio',
-  siteHelp:
-    'Latitud y longitud, o el nombre del municipio. También puedes tocar el ' +
-    'mapa.',
-  elevationLabel: 'Altitud del lote en metros (opcional)',
+  departmentLabel: 'Departamento',
+  departmentPlaceholder: 'Elige un departamento',
+  municipalityLabel: 'Municipio',
+  municipalityPlaceholder: 'Elige un municipio',
+  siteHelp: 'También puedes tocar el mapa.',
+  exactLocationLegend: 'Ubicación exacta (opcional)',
+  coordinatesLabel: 'Latitud y longitud',
+  elevationLabel: 'Altitud en metros',
   submit: 'Consultar',
   comparisonTitle: 'Comparar sitios',
   reliabilityTitle: '¿Qué tan confiable es?',
@@ -145,20 +148,25 @@ const SOURCE = {
 };
 
 export const FORM = {
-  emptySite: 'Escribe unas coordenadas o un municipio, o toca el mapa.',
-  unknownSite:
-    'No encontramos ese sitio. Escribe el municipio como aparece en la ' +
-    'lista, o latitud y longitud, por ejemplo 1.85, -76.05.',
+  emptySite: 'Elige un municipio, escribe unas coordenadas o toca el mapa.',
+  invalidCoordinates:
+    'No pudimos leer las coordenadas. Escribe latitud y longitud, por ' +
+    'ejemplo 1.85, -76.05.',
   /**
-   * Asks for the department.
-   * @param {Place[]} matches Municipalities with the same name.
-   * @return {string} The message.
+   * Tells what the default location is and where it comes from.
+   * @param {Place} municipality Chosen municipality.
+   * @param {boolean} withElevation Whether the elevation is the default too.
+   * @return {string} A paragraph.
    */
-  ambiguousSite(matches) {
-    const names = matches.map(placeName).join('; ');
+  defaultLocation(municipality, withElevation) {
+    const elevation = withElevation
+      ? ' La altitud es de SRTM, a través de OpenTopoData.'
+      : '';
     return (
-      `Hay ${matches.length} municipios con ese nombre. Agrega el ` +
-      `departamento: ${names}.`
+      'Por defecto usamos la cabecera municipal de ' +
+      `${placeName(municipality)}, que es su casco urbano y no tu lote. Las ` +
+      `coordenadas son de DIVIPOLA, del DANE.${elevation} Si conoces las de ` +
+      'tu lote, escríbelas aquí.'
     );
   },
   /**
@@ -340,8 +348,8 @@ export const RESULT = {
     const distance = formatNumber(municipality.distance_km);
     return (
       `La cabecera municipal más cercana es ${placeName(municipality)}, a ` +
-      `${distance} km. Si tu lote pertenece a otro municipio, búscalo por su ` +
-      'nombre.'
+      `${distance} km. Si tu lote pertenece a otro municipio, elígelo en ` +
+      'la lista.'
     );
   },
   addToComparison: 'Agregar a la comparación',

@@ -29,11 +29,14 @@ export const STATIC_TEXT = {
   cropLegend: 'Crop',
   coffeeOption: 'Coffee',
   cocoaOption: 'Cocoa',
-  siteLabel: 'Coordinates or municipality',
-  siteHelp:
-    'Latitude and longitude, or the name of the municipality. You can also ' +
-    'touch the map.',
-  elevationLabel: 'Elevation of the plot in meters (optional)',
+  departmentLabel: 'Department',
+  departmentPlaceholder: 'Choose a department',
+  municipalityLabel: 'Municipality',
+  municipalityPlaceholder: 'Choose a municipality',
+  siteHelp: 'You can also touch the map.',
+  exactLocationLegend: 'Exact location (optional)',
+  coordinatesLabel: 'Latitude and longitude',
+  elevationLabel: 'Elevation in meters',
   submit: 'Check',
   comparisonTitle: 'Compare sites',
   reliabilityTitle: 'How reliable is this?',
@@ -143,20 +146,25 @@ const SOURCE = {
 };
 
 export const FORM = {
-  emptySite: 'Enter coordinates or a municipality, or touch the map.',
-  unknownSite:
-    'We could not find that site. Enter the municipality as it appears in ' +
-    'the list, or latitude and longitude, for example 1.85, -76.05.',
+  emptySite: 'Choose a municipality, enter coordinates or touch the map.',
+  invalidCoordinates:
+    'We could not read the coordinates. Enter latitude and longitude, for ' +
+    'example 1.85, -76.05.',
   /**
-   * Asks for the department.
-   * @param {Place[]} matches Municipalities with the same name.
-   * @return {string} The message.
+   * Tells what the default location is and where it comes from.
+   * @param {Place} municipality Chosen municipality.
+   * @param {boolean} withElevation Whether the elevation is the default too.
+   * @return {string} A paragraph.
    */
-  ambiguousSite(matches) {
-    const names = matches.map(placeName).join('; ');
+  defaultLocation(municipality, withElevation) {
+    const elevation = withElevation
+      ? ' The elevation is from SRTM, through OpenTopoData.'
+      : '';
     return (
-      `There are ${matches.length} municipalities with that name. Add the ` +
-      `department: ${names}.`
+      `By default we use the municipal seat of ${placeName(municipality)}, ` +
+      'which is its main town and not your plot. The coordinates are from ' +
+      `DIVIPOLA, by DANE.${elevation} If you know those of your plot, enter ` +
+      'them here.'
     );
   },
   /**
@@ -337,7 +345,7 @@ export const RESULT = {
     return (
       `The nearest municipal seat is ${placeName(municipality)}, ` +
       `${distance} km away. If your plot belongs to another municipality, ` +
-      'search for it by name.'
+      'choose it in the list.'
     );
   },
   addToComparison: 'Add to the comparison',

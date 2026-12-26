@@ -22,7 +22,7 @@ import {
   readLanguage,
   storeLanguage,
 } from '../src/services/language_preference.js';
-import {MunicipalityIndex} from '../src/services/municipality_index.js';
+import {groupByDepartment} from '../src/services/municipality_list.js';
 import {periodLabels, yearlyRainfall} from '../src/services/summaries.js';
 
 /**
@@ -65,16 +65,27 @@ test('reads elevations and rejects impossible ones', () => {
   );
 });
 
-test('finds municipalities without accents and reports ambiguous names', () => {
-  const index = new MunicipalityIndex([
-    {name: 'BOLÍVAR', department: 'CAUCA'},
-    {name: 'BOLÍVAR', department: 'VALLE DEL CAUCA'},
+test('groups municipalities by department in Spanish alphabetical order', () => {
+  const groups = groupByDepartment([
     {name: 'PITALITO', department: 'HUILA'},
+    {name: 'BOLÍVAR', department: 'VALLE DEL CAUCA'},
+    {name: 'ÍQUIRA', department: 'HUILA'},
+    {name: 'BOLÍVAR', department: 'CAUCA'},
+    {name: 'GARZÓN', department: 'HUILA'},
   ]);
-  assert.equal(index.find('pitalito, Huila').length, 1);
-  assert.equal(index.find('Bolivar').length, 2);
-  assert.equal(index.find('Bolívar, Cauca')[0].department, 'CAUCA');
-  assert.deepEqual(index.find('Atlantis'), []);
+  assert.deepEqual([...groups.keys()], ['CAUCA', 'HUILA', 'VALLE DEL CAUCA']);
+  assert.deepEqual(
+    groups.get('HUILA')?.map((m) => m.name),
+    ['GARZÓN', 'ÍQUIRA', 'PITALITO'],
+  );
+});
+
+test('the default location names its sources, and the elevation only when used', () => {
+  const place = {name: 'PITALITO', department: 'HUILA'};
+  for (const {FORM} of Object.values(MESSAGES)) {
+    assert.match(FORM.defaultLocation(place, true), /Pitalito.*DANE.*SRTM/);
+    assert.doesNotMatch(FORM.defaultLocation(place, false), /SRTM/);
+  }
 });
 
 test('summarizes periods and rainfall', () => {
@@ -158,6 +169,7 @@ test('every text of the HTML exists', () => {
   const keys = [...html.matchAll(/data-text="(\w+)"/g)].map((m) => m[1]);
   assert.deepEqual(keys.sort(), Object.keys(STATIC_TEXT).sort());
   assert.equal(titleCase('VALLE DEL CAUCA'), 'Valle del Cauca');
+  assert.equal(titleCase('BOGOTÁ, D.C.'), 'Bogotá, D.C.');
 });
 
 /**

@@ -10,58 +10,26 @@ import {
 } from './clients/backend.js';
 import {reliabilityView, sourcesView} from './components/about_view.js';
 import {comparisonView} from './components/comparison_view.js';
-import {h} from './components/dom.js';
+import {byId, inputById} from './components/dom.js';
+import {LocationForm} from './components/location_form.js';
 import {CountryMap} from './components/map.js';
 import {resultView} from './components/result_view.js';
-import {placeName} from './i18n/format.js';
 import {messages, setLanguage} from './i18n/index.js';
 import {AddResult, ComparisonList, LIMIT} from './services/comparison_list.js';
-import {
-  MAX_ELEVATION_M,
-  parseCoordinates,
-  parseElevation,
-} from './services/coordinates.js';
 import {
   addressIn,
   isLanguage,
   readLanguage,
   storeLanguage,
 } from './services/language_preference.js';
-import {MunicipalityIndex} from './services/municipality_index.js';
 import {CROPS} from './services/summaries.js';
 
 /**
  * @import {
- *   Assessment, ComparedSite, Crop, Language, Metadata, Municipality, Point,
+ *   Assessment, ComparedSite, Crop, Language, Message, Metadata, Municipality,
  *   Site,
  * } from './types.js'
  */
-
-/**
- * Writes a message in the current language. What is on screen is kept like
- * this, to write it again when the language changes.
- * @typedef {() => string} Message
- */
-
-/**
- * Finds an element of the page.
- * @param {string} id Identifier.
- * @return {HTMLElement} The element.
- */
-function byId(id) {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`Missing element: ${id}`);
-  return node;
-}
-
-/**
- * Finds a text field of the page.
- * @param {string} id Identifier.
- * @return {HTMLInputElement} The field.
- */
-function inputById(id) {
-  return /** @type {HTMLInputElement} */ (byId(id));
-}
 
 /**
  * Explains a failure to the person.
@@ -85,9 +53,7 @@ class Application {
   constructor(municipalities, metadata, storage) {
     this.municipalities_ = municipalities;
     this.metadata_ = metadata;
-    this.index_ = new MunicipalityIndex(municipalities);
-    this.siteInput_ = inputById('site');
-    this.elevationInput_ = inputById('elevation');
+    this.location_ = new LocationForm(municipalities);
     /** @type {Site|null} */
     this.site_ = null;
     /** @type {Assessment|null} */
@@ -97,7 +63,8 @@ class Application {
     this.lastQuery_ = 0;
     this.comparison_ = new ComparisonList(storage);
     this.map_ = new CountryMap(byId('map'), metadata.outline, (point) => {
-      this.selectPoint_(point);
+      this.location_.setPoint(point);
+      this.query_();
     });
   }
 
@@ -106,10 +73,6 @@ class Application {
    * @return {Promise<void>} Resolves when the comparison is drawn.
    */
   start() {
-    const names = this.municipalities_.map((m) =>
-      h('option', {value: placeName(m)}),
-    );
-    byId('municipality-list').append(...names);
     byId('query-form').addEventListener('submit', (event) => {
       event.preventDefault();
       this.query_({moveFocus: true});
@@ -133,6 +96,7 @@ class Application {
     byId('sources').replaceChildren(...sourcesView(sources));
     byId('notice').textContent = this.error_?.() ?? '';
     byId('comparison-notice').textContent = '';
+    this.location_.draw();
     this.drawMunicipalities_();
     this.drawResult_();
     return this.drawComparison_();
@@ -148,17 +112,6 @@ class Application {
   }
 
   /**
-   * Queries a point of the map.
-   * @param {Point} point Touched point.
-   * @return {void}
-   * @private
-   */
-  selectPoint_({lat, lon}) {
-    this.siteInput_.value = `${lat}, ${lon}`;
-    this.query_();
-  }
-
-  /**
    * Queries the site of the form and shows the result.
    * @param {{moveFocus?: boolean}} options Whether to go to the result.
    * @return {Promise<void>} Resolves when the result is drawn.
@@ -167,9 +120,9 @@ class Application {
   async query_({moveFocus = false} = {}) {
     const query = ++this.lastQuery_;
     const crop = this.crop_;
-    const site = this.readSite_();
-    if (typeof site === 'function') {
-      this.showError_(site);
+    const site = this.location_.read();
+    if ('message' in site) {
+      this.showError_(site.message, site.field);
       return;
     }
     let assessment;
@@ -183,11 +136,11 @@ class Application {
     // A later query may have finished first: its result is the one that counts.
     if (query !== this.lastQuery_) return;
     if (!assessment) {
-      this.showError_(error);
+      this.showError_(error, byId('coordinates'));
       return;
     }
     byId('notice').textContent = '';
-    this.siteInput_.setAttribute('aria-invalid', 'false');
+    this.location_.markInvalid(null);
     this.error_ = null;
     this.site_ = site;
     this.assessment_ = assessment;
@@ -221,38 +174,17 @@ class Application {
   /**
    * Explains why there is no result.
    * @param {Message} message Explanation.
+   * @param {HTMLElement} field Field to correct.
    * @return {void}
    * @private
    */
-  showError_(message) {
+  showError_(message, field) {
     byId('notice').textContent = message();
-    this.siteInput_.setAttribute('aria-invalid', 'true');
+    this.location_.markInvalid(field);
     this.error_ = message;
     this.site_ = null;
     this.assessment_ = null;
     this.drawResult_();
-  }
-
-  /**
-   * Reads the form.
-   * @return {Site|Message} The site, or what is wrong with the form.
-   * @private
-   */
-  readSite_() {
-    const elevationText = this.elevationInput_.value.trim();
-    const elevation = elevationText ? parseElevation(elevationText) : null;
-    if (Number.isNaN(elevation)) {
-      return () => messages.FORM.invalidElevation(MAX_ELEVATION_M);
-    }
-    const text = this.siteInput_.value.trim();
-    if (!text) return () => messages.FORM.emptySite;
-    const point = parseCoordinates(text);
-    if (point) return {...point, elevation, name: `${point.lat}, ${point.lon}`};
-    const matches = this.index_.find(text);
-    if (matches.length > 1) return () => messages.FORM.ambiguousSite(matches);
-    if (!matches.length) return () => messages.FORM.unknownSite;
-    const [{lat, lon}] = matches;
-    return {lat, lon, elevation, name: placeName(matches[0])};
   }
 
   /**
