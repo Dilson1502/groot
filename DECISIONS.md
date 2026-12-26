@@ -59,6 +59,25 @@ errors of every model in 2013-2025 were already known.
   previous year, with an interval of the change in R² above zero. Otherwise the
   page says that there is no reliable forecast.
 
+After that test, neither crop met the rule: the range contained 73% of the
+yields in coffee and 79% in cocoa, and the improvement over the previous year is
+not proven. Two things changed because of it, on 2026-12-25:
+
+- **The forecast is shown anyway,** by decision of the owner of the project, who
+  wants people to see the possible values and judge the risk. The page therefore
+  gives the percentage that the range really contained in past years, its worst
+  year and the comparison with repeating the previous year, instead of
+  promising 80%. The original rule stays in the report, with its result.
+- **Models that predict the limits are compared.** The candidates give the
+  quantiles 10, 25, 50, 75 and 90: ridge plus the quantiles of its earlier
+  errors; LightGBM trained for each quantile, with the hyperparameters that the
+  project already used; and the same LightGBM with its limits moved by its
+  earlier errors, so that they contain what they should (conformalized quantile
+  regression). The one with the lowest mean pinball loss since 2016, adding both
+  crops relative to the first candidate, is used for both. This was written
+  before training the new ones. Choosing among three with the same years makes
+  the chosen one look slightly better than it is.
+
 ## App
 
 - **The rule to show a zone changed after seeing results.** The original one,
