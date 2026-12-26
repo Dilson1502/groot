@@ -87,22 +87,6 @@ def soil_medians(
     return matched.set_index("code")[variables].add_prefix("soil_")
 
 
-def coca(hectares: pd.Series, keys: pd.DataFrame) -> pd.DataFrame:
-    """Builds the area of coca of the previous year.
-
-    Args:
-        hectares: Hectares by code and year.
-        keys: Records with code and year.
-
-    Returns:
-        One column.
-    """
-    return pd.DataFrame(
-        {"coca_ha_prev": np.nan_to_num(_lagged(hectares, keys))},
-        index=keys.index,
-    )
-
-
 def credit(
     amounts: pd.Series, keys: pd.DataFrame, previous_area: pd.Series
 ) -> pd.DataFrame:

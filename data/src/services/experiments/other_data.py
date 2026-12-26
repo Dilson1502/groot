@@ -20,7 +20,6 @@ _BLOCK_NAMES = {
     blocks.CHIRPS: "CHIRPS rainfall",
     blocks.SUITABILITY: "UPRA suitability",
     blocks.SOILS: "Agrosavia soils",
-    blocks.COCA: "coca",
     blocks.CREDIT: "FINAGRO credit",
     blocks.PRICES: "prices",
     blocks.TECHNOLOGY: "coffee plantation technology",

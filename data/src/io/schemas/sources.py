@@ -24,7 +24,6 @@ class SourceData:
         plantation_technology: Coffee area by technology class.
         chirps: CHIRPS rainfall.
         soils: Soil analyses.
-        coca: Hectares of coca.
         credit: Farm credit, by crop.
         world_prices: International prices, one column per crop.
     """
@@ -40,6 +39,5 @@ class SourceData:
     plantation_technology: pd.DataFrame
     chirps: climate.MonthlyCube | None
     soils: pd.DataFrame | None
-    coca: pd.Series | None
     credit: Mapping[str, pd.Series] | None
     world_prices: pd.DataFrame | None

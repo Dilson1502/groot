@@ -157,7 +157,7 @@ For unseen municipalities, the model does know other municipalities in the same 
 
 ## 2. Other open data
 
-Change in R² in future years when each block is added, on its own, to the history. There are 34 comparisons: by chance, some may differ from zero.
+Change in R² in future years when each block is added, on its own, to the history. There are 30 comparisons: by chance, some may differ from zero.
 
 | Crop | Block | Model | Change | Reading |
 | --- | --- | --- | --- | --- |
@@ -171,8 +171,6 @@ Change in R² in future years when each block is added, on its own, to the histo
 | cocoa | FINAGRO credit | ridge | -0.004 (95% CI: -0.020 to 0.000) | not distinguishable from zero |
 | cocoa | UPRA suitability | lgbm | 0.003 (95% CI: -0.004 to 0.010) | not distinguishable from zero |
 | cocoa | UPRA suitability | ridge | 0.001 (95% CI: -0.003 to 0.004) | not distinguishable from zero |
-| cocoa | coca | lgbm | 0.000 (95% CI: -0.004 to 0.005) | not distinguishable from zero |
-| cocoa | coca | ridge | -0.001 (95% CI: -0.002 to 0.000) | not distinguishable from zero |
 | cocoa | mean climate of the site | lgbm | 0.001 (95% CI: -0.005 to 0.007) | not distinguishable from zero |
 | cocoa | mean climate of the site | ridge | 0.000 (95% CI: -0.002 to 0.002) | not distinguishable from zero |
 | cocoa | prices | lgbm | -0.004 (95% CI: -0.026 to 0.016) | not distinguishable from zero |
@@ -187,8 +185,6 @@ Change in R² in future years when each block is added, on its own, to the histo
 | coffee | FINAGRO credit | ridge | -0.013 (95% CI: -0.079 to 0.002) | not distinguishable from zero |
 | coffee | UPRA suitability | lgbm | -0.001 (95% CI: -0.008 to 0.005) | not distinguishable from zero |
 | coffee | UPRA suitability | ridge | 0.000 (95% CI: -0.003 to 0.003) | not distinguishable from zero |
-| coffee | coca | lgbm | -0.001 (95% CI: -0.013 to 0.007) | not distinguishable from zero |
-| coffee | coca | ridge | 0.000 (95% CI: -0.002 to 0.001) | not distinguishable from zero |
 | coffee | coffee plantation technology | lgbm | 0.002 (95% CI: -0.015 to 0.016) | not distinguishable from zero |
 | coffee | coffee plantation technology | ridge | 0.011 (95% CI: -0.028 to 0.054) | not distinguishable from zero |
 | coffee | mean climate of the site | lgbm | 0.000 (95% CI: -0.012 to 0.010) | not distinguishable from zero |

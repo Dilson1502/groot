@@ -1,4 +1,4 @@
-"""Reads territorial datasets: suitability, soils, coca and credit."""
+"""Reads territorial datasets: suitability, soils and credit."""
 
 import pathlib
 
@@ -82,26 +82,6 @@ def read_soils(raw: pathlib.Path) -> pd.DataFrame:
         soils[target] = value.where(~below_limit, value / 2)
     soils["ph"] = soils["ph"].where(soils["ph"].between(3, 10))
     return soils
-
-
-def read_coca(raw: pathlib.Path) -> pd.Series:
-    """Reads the area of coca; no record means zero.
-
-    Args:
-        raw: Raw data folder.
-
-    Returns:
-        Hectares by municipality and year.
-    """
-    table = raw_table.read(raw / raw_files.COCA)
-    years = [c for c in table.columns if c.startswith("_20")]
-    long = table.melt("codmpio", years, "year", "ha")
-    long["ha"] = pd.to_numeric(
-        long["ha"].astype(str).str.replace(",", "."), errors="coerce"
-    ).fillna(0.0)
-    long["year"] = long["year"].str[1:].astype(int)
-    long["code"] = long["codmpio"].str.zfill(5)
-    return long.groupby(["code", "year"])["ha"].sum()
 
 
 def read_credit(raw: pathlib.Path, crop: str) -> pd.Series:
