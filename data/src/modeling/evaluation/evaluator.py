@@ -1,14 +1,31 @@
 """Fits and evaluates models over the splits of a scheme."""
 
 from collections.abc import Sequence
+import dataclasses
+import itertools
 
-import joblib
 import numpy as np
 import pandas as pd
 
-from src.config import settings
+from src.modeling import parallel
+from src.modeling import training
 from src.modeling.evaluation import schemes
 from src.modeling.models import base
+
+
+@dataclasses.dataclass(frozen=True)
+class Evaluation:
+    """Models to evaluate on the same rows.
+
+    Attributes:
+        rows: Rows of the modeling table.
+        scheme: Validation scheme.
+        specs: Models.
+    """
+
+    rows: pd.DataFrame
+    scheme: schemes.Scheme
+    specs: Sequence[base.ModelSpec]
 
 
 def _fit_and_predict(
@@ -26,42 +43,51 @@ def _fit_and_predict(
     """
     train, test = split
     columns = list(spec.columns)
-    model = spec.create()
-    model.fit(rows.iloc[train][columns], rows["yield_t_ha"].to_numpy()[train])
+    predicted = training.fit_and_predict(
+        spec.create,
+        rows.iloc[train][columns],
+        rows["yield_t_ha"].to_numpy()[train],
+        rows.iloc[test][columns],
+    )
     output = rows.iloc[test][
         ["crop", "code", "year", "yield_t_ha", "lag1"]
     ].copy()
     output["model"] = spec.name
-    output["prediction"] = model.predict(rows.iloc[test][columns])
+    output["prediction"] = predicted
     return output
 
 
-def predict(
-    rows: pd.DataFrame, scheme: schemes.Scheme, specs: Sequence[base.ModelSpec]
-) -> pd.DataFrame:
-    """Predicts out of sample with each model, on the same rows.
+def predict(evaluations: Sequence[Evaluation]) -> list[pd.DataFrame]:
+    """Predicts out of sample with each model.
 
     Args:
-        rows: Rows of the modeling table.
-        scheme: Validation scheme.
-        specs: Models.
+        evaluations: What to evaluate. Together they take less time than one by
+            one.
 
     Returns:
-        One row per prediction.
+        One table per evaluation, with one row per prediction.
 
     Raises:
         ValueError: If any model leaves rows without a prediction.
     """
-    splits = list(scheme.splits(rows))
-    parts = joblib.Parallel(n_jobs=settings.WORKERS)(
-        joblib.delayed(_fit_and_predict)(spec, rows, split)
-        for spec in specs
-        for split in splits
+    calls = [
+        [
+            (spec, evaluation.rows, split)
+            for spec in evaluation.specs
+            for split in evaluation.scheme.splits(evaluation.rows)
+        ]
+        for evaluation in evaluations
+    ]
+    parts = iter(
+        parallel.starmap(_fit_and_predict, itertools.chain.from_iterable(calls))
     )
-    output = pd.concat(parts, ignore_index=True)
-    if not np.isfinite(output["prediction"]).all():
+    outputs = [
+        pd.concat(itertools.islice(parts, len(group)), ignore_index=True)
+        for group in calls
+    ]
+    if not all(np.isfinite(o["prediction"]).all() for o in outputs):
         raise ValueError("Some models have missing predictions")
-    return output
+    return outputs
 
 
 def by_model(predictions: pd.DataFrame) -> pd.DataFrame:

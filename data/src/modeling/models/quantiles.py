@@ -101,3 +101,11 @@ class LgbmQuantiles:
         return np.sort(
             np.column_stack([m.predict(x) for m in self._models]), axis=1
         )
+
+    def description(self) -> str:
+        """Describes the settings of the model of each quantile.
+
+        Returns:
+            The descriptions, in order.
+        """
+        return "\n".join(m.description() for m in self._models)

@@ -47,6 +47,16 @@ class Paths:
         return self.storage / "interim"
 
     @property
+    def prepared(self) -> pathlib.Path:
+        """File of the data that the preparation leaves."""
+        return self.interim / "prepared.pkl"
+
+    @property
+    def predictions(self) -> pathlib.Path:
+        """Folder of the predictions that are kept between runs."""
+        return self.interim / "predictions"
+
+    @property
     def results(self) -> pathlib.Path:
         """Folder of the result tables."""
         return self.delivery / "results"

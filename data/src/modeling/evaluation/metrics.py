@@ -1,5 +1,7 @@
 """Error metrics and bootstrap intervals over years and municipalities."""
 
+import functools
+
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -68,6 +70,32 @@ def _sum_by_cell(
     return flat.reshape(shape)
 
 
+@functools.lru_cache(maxsize=8)
+def _draws(years: int, codes: int, repetitions: int) -> tuple[np.ndarray, ...]:
+    """Draws how many times each year and municipality is repeated.
+
+    The draws only depend on the numbers, which are the same in most
+    comparisons, so they are kept.
+
+    Args:
+        years: Number of years.
+        codes: Number of municipalities.
+        repetitions: Number of bootstrap draws.
+
+    Returns:
+        One matrix for the years and another for the municipalities, with one
+        row per draw. They cannot be modified.
+    """
+    rng = np.random.default_rng(settings.SEED)
+    draws = tuple(
+        rng.multinomial(n, np.full(n, 1 / n), size=repetitions).astype(float)
+        for n in (years, codes)
+    )
+    for matrix in draws:
+        matrix.setflags(write=False)
+    return draws
+
+
 def contribution(
     actual: np.ndarray,
     without: np.ndarray,
@@ -97,11 +125,7 @@ def contribution(
     year_pos, unique_years = pd.factorize(years)
     code_pos, unique_codes = pd.factorize(codes)
     shape = (len(unique_years), len(unique_codes))
-    rng = np.random.default_rng(settings.SEED)
-    year_draws, code_draws = (
-        rng.multinomial(n, np.full(n, 1 / n), size=repetitions).astype(float)
-        for n in shape
-    )
+    year_draws, code_draws = _draws(*shape, repetitions)
 
     def weighted(values: np.ndarray) -> np.ndarray:
         """Adds up the values in each bootstrap draw.

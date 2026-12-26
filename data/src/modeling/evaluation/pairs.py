@@ -229,6 +229,9 @@ def compare(rows: pd.DataFrame, repetitions: int = _REPETITIONS) -> PairTest:
         rng.multinomial(n, np.full(n, 1 / n), size=repetitions).astype(float)
         for n in (len(years), len(codes))
     )
+    # Every sum of a row is a whole number below 2 ** 24, so single precision,
+    # which is twice as fast, is exact here.
+    single_draws = code_draws.astype(np.float32)
     resampled = 2 * _GROUPS + 3
     draws = np.zeros((resampled, repetitions))
     total = np.zeros(resampled + 2 * _GROUPS)
@@ -237,8 +240,10 @@ def compare(rows: pd.DataFrame, repetitions: int = _REPETITIONS) -> PairTest:
         matrices = _year_matrices(rows[is_year])
         total += matrices.sum(axis=(1, 2))
         weights = code_draws[:, code_pos[is_year]]
+        single = single_draws[:, code_pos[is_year]]
         for i, matrix in enumerate(matrices[:resampled]):
-            sums = np.sum((weights @ matrix) * weights, axis=1)
+            rows_sum = single @ matrix.astype(np.float32)
+            sums = np.sum(rows_sum * weights, axis=1)
             draws[i] += year_draws[:, position] * sums
     return _summarize(total, draws)
 

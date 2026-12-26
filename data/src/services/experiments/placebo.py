@@ -1,11 +1,11 @@
 """Placebo: the same model with the climate of shuffled years."""
 
-import joblib
 import numpy as np
 import pandas as pd
 
-from src.config import settings
 from src.io.schemas import modeling
+from src.modeling import parallel
+from src.modeling import training
 from src.modeling.evaluation import metrics
 from src.modeling.evaluation import schemes
 from src.modeling.models import learners
@@ -15,25 +15,33 @@ from src.transforms.features import modeling_table as blocks
 _REPETITIONS = 30
 
 
-def _future_years_r2(rows: pd.DataFrame, columns: tuple[str, ...]) -> float:
+def _future_years_r2(table: modeling.ModelingTable, seed: int | None) -> float:
     """Evaluates LightGBM in future years.
 
     Args:
-        rows: Rows of the modeling table.
-        columns: Features.
+        table: Modeling table.
+        seed: Seed that shuffles the years of the climate, or None for the real
+            climate.
 
     Returns:
         R² of all the test years together.
     """
+    rows = table.rows if seed is None else shuffling.shuffle_years(table, seed)
+    features = rows[
+        list(table.columns(blocks.HISTORY, blocks.CLIMATE, blocks.ENSO))
+    ]
+    y = rows["yield_t_ha"].to_numpy()
     actual, predicted = [], []
     for train, test in schemes.FutureYears().splits(rows):
-        model = learners.Lgbm()
-        model.fit(
-            rows.iloc[train][list(columns)],
-            rows["yield_t_ha"].to_numpy()[train],
+        predicted.append(
+            training.fit_and_predict(
+                learners.Lgbm,
+                features.iloc[train],
+                y[train],
+                features.iloc[test],
+            )
         )
-        predicted.append(model.predict(rows.iloc[test][list(columns)]))
-        actual.append(rows["yield_t_ha"].to_numpy()[test])
+        actual.append(y[test])
     return metrics.r2(np.concatenate(actual), np.concatenate(predicted))
 
 
@@ -62,18 +70,19 @@ class Placebo:
         Returns:
             Result tables, by name.
         """
-        parts = []
-        for crop, table in context.tables.items():
-            columns = table.columns(blocks.HISTORY, blocks.CLIMATE, blocks.ENSO)
-            versions = [table.rows] + [
-                shuffling.shuffle_years(table, seed)
-                for seed in range(self._repetitions)
-            ]
-            values = joblib.Parallel(n_jobs=settings.WORKERS)(
-                joblib.delayed(_future_years_r2)(v, columns) for v in versions
-            )
-            seeds = pd.array([None, *range(self._repetitions)], dtype="Int64")
-            parts.append(
-                pd.DataFrame({"crop": crop, "seed": seeds, "r2": values})
-            )
-        return {"placebo": pd.concat(parts, ignore_index=True)}
+        cases = [
+            (crop, seed)
+            for crop in context.tables
+            for seed in (None, *range(self._repetitions))
+        ]
+        values = parallel.starmap(
+            _future_years_r2,
+            ((context.tables[crop], seed) for crop, seed in cases),
+        )
+        crops, seeds = zip(*cases, strict=True)
+        output = pd.DataFrame({
+            "crop": crops,
+            "seed": pd.array(seeds, dtype="Int64"),
+            "r2": values,
+        })
+        return {"placebo": output}

@@ -11,29 +11,6 @@ import time
 from typing import Protocol
 
 _LOG = logging.getLogger(__name__)
-# The text of the research document is a Markdown template.
-_CODE_SUFFIXES = (".md", ".py", ".sql")
-
-
-def code_fingerprint(package: pathlib.Path, exclude: Sequence[str] = ()) -> str:
-    """Summarizes the code, to detect results of an earlier version.
-
-    Args:
-        package: Package folder.
-        exclude: Subfolders or files, relative to the package, that do not
-            affect the stage.
-
-    Returns:
-        Hexadecimal digest.
-    """
-    digest = hashlib.sha256()
-    files = (f for f in package.rglob("*") if f.suffix in _CODE_SUFFIXES)
-    for file in sorted(files):
-        relative = file.relative_to(package)
-        if not any(relative.is_relative_to(path) for path in exclude):
-            digest.update(relative.as_posix().encode())
-            digest.update(file.read_bytes().replace(b"\r\n", b"\n"))
-    return digest.hexdigest()
 
 
 class Output(Protocol):
@@ -59,14 +36,17 @@ class Stage:
         name: Name shown in the log.
         outputs: What the stage produces.
         action: Work to do.
-        fingerprint: Version of the code and data for which the outputs are
+        version: Version of the code and of the data for which the outputs are
             valid.
+        inputs: Files of earlier stages that it reads. A stage is repeated when
+            their content changes, not when they are written again.
     """
 
     name: str
     outputs: tuple[Output, ...]
     action: Callable[[], None]
-    fingerprint: str
+    version: str
+    inputs: tuple[pathlib.Path, ...] = ()
 
 
 class StageRunner:
@@ -83,7 +63,7 @@ class StageRunner:
         self._force = force
 
     def run(self, stages: Sequence[Stage]) -> None:
-        """Runs the pending stages; repeating one repeats the following ones.
+        """Runs the stages whose code, data or outputs are not the known ones.
 
         Args:
             stages: Stages in order.
@@ -92,15 +72,15 @@ class StageRunner:
             RuntimeError: If a stage ends without writing all its outputs.
         """
         self._stamps.mkdir(parents=True, exist_ok=True)
-        repeat = self._force
         for stage in stages:
-            if not repeat and self._is_done(stage):
+            if not self._force and self._is_done(stage):
                 _LOG.info("%s: already done", stage.name)
                 continue
-            repeat = True
             _LOG.info("%s: starting", stage.name)
             start = time.monotonic()
             self._stamp(stage).unlink(missing_ok=True)
+            # Read before the work, in case something changes meanwhile.
+            fingerprint = self._fingerprint(stage)
             stage.action()
             missing = [o.name for o in stage.outputs if not o.exists()]
             if missing:
@@ -108,7 +88,11 @@ class StageRunner:
                     f"{stage.name} finished without writing {missing}"
                 )
             self._stamp(stage).write_text(
-                json.dumps({"fingerprint": stage.fingerprint}), encoding="utf-8"
+                json.dumps({
+                    "fingerprint": fingerprint,
+                    "outputs": self._written(stage),
+                }),
+                encoding="utf-8",
             )
             _LOG.info(
                 "%s: done in %.0f s", stage.name, time.monotonic() - start
@@ -128,6 +112,9 @@ class StageRunner:
     def _is_done(self, stage: Stage) -> bool:
         """Tells whether a stage finished with the same code and data.
 
+        Its files must also be the ones that it wrote: Git replaces the
+        delivered tables when the branch changes.
+
         Args:
             stage: Stage.
 
@@ -137,7 +124,51 @@ class StageRunner:
         stamp = self._stamp(stage)
         if not stamp.exists() or not all(o.exists() for o in stage.outputs):
             return False
-        return (
-            json.loads(stamp.read_text(encoding="utf-8"))["fingerprint"]
-            == stage.fingerprint
-        )
+        known = json.loads(stamp.read_text(encoding="utf-8"))
+        return known == {
+            "fingerprint": self._fingerprint(stage),
+            "outputs": self._written(stage),
+        }
+
+    def _fingerprint(self, stage: Stage) -> str:
+        """Summarizes everything that decides the outputs of a stage.
+
+        Args:
+            stage: Stage, whose inputs are already written.
+
+        Returns:
+            Hexadecimal digest.
+        """
+        parts = [
+            stage.version,
+            *(f"{p.name}:{_digest(p)}" for p in stage.inputs),
+        ]
+        return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+
+    def _written(self, stage: Stage) -> dict[str, str]:
+        """Summarizes the files that a stage produced.
+
+        Args:
+            stage: Finished stage.
+
+        Returns:
+            Digest of each file, by name.
+        """
+        return {
+            o.name: _digest(o)
+            for o in stage.outputs
+            if isinstance(o, pathlib.Path)
+        }
+
+
+def _digest(file: pathlib.Path) -> str:
+    """Summarizes the content of a file.
+
+    Args:
+        file: File.
+
+    Returns:
+        Hexadecimal digest.
+    """
+    with file.open("rb") as content:
+        return hashlib.file_digest(content, "sha256").hexdigest()

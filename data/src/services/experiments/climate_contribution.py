@@ -59,16 +59,30 @@ class ClimateContribution:
         Returns:
             Result tables, by name.
         """
+        evaluations = {
+            (crop, name): evaluation
+            for crop, table in context.tables.items()
+            for name, evaluation in (
+                *self._plan(table).items(),
+                *self._retrained(table, context.adjusted_years[crop]).items(),
+            )
+        }
+        outputs = evaluator.predict(list(evaluations.values()))
         predictions, contributions = [], []
-        for crop, table in context.tables.items():
-            adjusted = context.adjusted_years[crop]
-            for name, (scheme, models) in self._plan(table).items():
-                output = evaluator.predict(table.rows, scheme, models)
-                predictions.append(output.assign(scheme=name))
-                if name in _COMPARISONS:
-                    wide = evaluator.by_model(output)
-                    contributions += self._compare(crop, name, wide, adjusted)
-            contributions += self._retrained(crop, table, adjusted)
+        for (crop, name), output in zip(evaluations, outputs, strict=True):
+            wide = evaluator.by_model(output)
+            if name.endswith(base.RETRAINED):
+                contributions += self._compare(
+                    crop, schemes.FUTURE_YEARS, {name: wide}
+                )
+                continue
+            predictions.append(output.assign(scheme=name))
+            if name == schemes.FUTURE_YEARS:
+                subsets = base.year_subsets(wide, context.adjusted_years[crop])
+            else:
+                subsets = {base.ALL: wide}
+            if name in _COMPARISONS:
+                contributions += self._compare(crop, name, subsets)
         everything = pd.concat(predictions, ignore_index=True)
         return {
             "predictions": everything[_PREDICTION_COLUMNS],
@@ -79,21 +93,21 @@ class ClimateContribution:
     @staticmethod
     def _plan(
         table: modeling.ModelingTable,
-    ) -> dict[str, tuple[schemes.Scheme, list[model_base.ModelSpec]]]:
+    ) -> dict[str, evaluator.Evaluation]:
         """Decides which models are evaluated in each scheme.
 
         Args:
             table: Modeling table.
 
         Returns:
-            Scheme and models, by name of the scheme.
+            What to evaluate, by name of the scheme.
         """
         baselines, history = specs.baseline_specs(), specs.history_specs(table)
         no_history = specs.no_history_specs(table)
         climate_only = specs.climate_only_spec(table)
         municipalities = schemes.NewGroups(5, parts=5)
         departments = schemes.NewGroups(2, parts=None)
-        return {
+        plan: dict[str, tuple[schemes.Scheme, list[model_base.ModelSpec]]] = {
             schemes.FUTURE_YEARS: (
                 schemes.FutureYears(),
                 [*baselines, *history, climate_only, specs.panel_spec(table)],
@@ -116,25 +130,58 @@ class ClimateContribution:
                 [*baselines, *history, climate_only],
             ),
         }
+        return {
+            name: evaluator.Evaluation(table.rows, scheme, models)
+            for name, (scheme, models) in plan.items()
+        }
+
+    @staticmethod
+    def _retrained(
+        table: modeling.ModelingTable, adjusted: tuple[int, ...]
+    ) -> dict[str, evaluator.Evaluation]:
+        """Repeats future years without the doubtful years in training either.
+
+        Args:
+            table: Modeling table.
+            adjusted: Years with a uniform adjustment.
+
+        Returns:
+            What to evaluate, by name of the case, which ends in
+            `base.RETRAINED`.
+        """
+        first_new = settings.LAST_YEAR_OLD_SERIES + 1
+        cases: dict[str, tuple[int, ...]] = {
+            f"without {first_new} {base.RETRAINED}": (first_new,)
+        }
+        if adjusted:
+            cases[f"{base.WITHOUT_ADJUSTED_YEARS} {base.RETRAINED}"] = adjusted
+        output = {}
+        for name, left_out in cases.items():
+            reduced = table.with_rows(
+                table.rows[~table.rows["year"].isin(left_out)]
+            )
+            output[name] = evaluator.Evaluation(
+                reduced.rows,
+                schemes.FutureYears(),
+                specs.history_specs(reduced),
+            )
+        return output
 
     @staticmethod
     def _compare(
-        crop: str, scheme: str, wide: pd.DataFrame, adjusted: tuple[int, ...]
+        crop: str, scheme: str, subsets: dict[str, pd.DataFrame]
     ) -> list[dict[str, Any]]:
         """Compares the models without and with climate.
 
         Args:
             crop: Crop.
             scheme: Name of the scheme.
-            wide: Result of `evaluator.by_model`.
-            adjusted: Years with a uniform adjustment.
+            subsets: Groups of years of the result of `evaluator.by_model`, by
+                name.
 
         Returns:
             One row per group of years and pair of models.
         """
-        subsets = {base.ALL: wide}
-        if scheme == schemes.FUTURE_YEARS:
-            subsets = base.year_subsets(wide, adjusted)
         return [
             {
                 "crop": crop,
@@ -147,53 +194,6 @@ class ClimateContribution:
             for subset, rows in subsets.items()
             for without, with_block in _COMPARISONS[scheme]
         ]
-
-    def _retrained(
-        self,
-        crop: str,
-        table: modeling.ModelingTable,
-        adjusted: tuple[int, ...],
-    ) -> list[dict[str, Any]]:
-        """Repeats future years without the doubtful years in training either.
-
-        Args:
-            crop: Crop.
-            table: Modeling table.
-            adjusted: Years with a uniform adjustment.
-
-        Returns:
-            One row per case and pair of models.
-        """
-        first_new = settings.LAST_YEAR_OLD_SERIES + 1
-        cases: dict[str, tuple[int, ...]] = {
-            f"without {first_new} {base.RETRAINED}": (first_new,)
-        }
-        if adjusted:
-            cases[f"{base.WITHOUT_ADJUSTED_YEARS} {base.RETRAINED}"] = adjusted
-        rows = []
-        for name, left_out in cases.items():
-            reduced = table.with_rows(
-                table.rows[~table.rows["year"].isin(left_out)]
-            )
-            wide = evaluator.by_model(
-                evaluator.predict(
-                    reduced.rows,
-                    schemes.FutureYears(),
-                    specs.history_specs(reduced),
-                )
-            )
-            rows += [
-                {
-                    "crop": crop,
-                    "scheme": schemes.FUTURE_YEARS,
-                    "subset": name,
-                    "without": without,
-                    "with_block": with_block,
-                    **base.contribution_row(wide, without, with_block),
-                }
-                for without, with_block in _COMPARISONS[schemes.FUTURE_YEARS]
-            ]
-        return rows
 
     @staticmethod
     def _metrics(predictions: pd.DataFrame) -> pd.DataFrame:
@@ -236,30 +236,38 @@ class HyperparameterSensitivity:
         Returns:
             Result tables, by name.
         """
-        rows = []
-        for crop, table in context.tables.items():
-            variants = zip(
+        cases = [
+            (crop, table, ridge, lgbm)
+            for crop, table in context.tables.items()
+            for ridge, lgbm in zip(
                 learners.RIDGE_VARIANTS.items(),
                 learners.LGBM_VARIANTS.items(),
                 strict=True,
             )
-            for (ridge_name, alpha), (lgbm_name, params) in variants:
-                models = specs.history_specs(
+        ]
+        outputs = evaluator.predict([
+            evaluator.Evaluation(
+                table.rows,
+                schemes.FutureYears(),
+                specs.history_specs(
                     table,
                     create_ridge=functools.partial(learners.Ridge, alpha),
                     create_lgbm=functools.partial(learners.Lgbm, params),
-                )
-                wide = evaluator.by_model(
-                    evaluator.predict(table.rows, schemes.FutureYears(), models)
-                )
-                for variant, (without, with_block) in zip(
-                    (ridge_name, lgbm_name), _OVER_HISTORY, strict=True
-                ):
-                    rows.append({
-                        "crop": crop,
-                        "variant": variant,
-                        "without": without,
-                        "with_block": with_block,
-                        **base.contribution_row(wide, without, with_block),
-                    })
+                ),
+            )
+            for _, table, (_, alpha), (_, params) in cases
+        ])
+        rows = []
+        for (crop, _, ridge, lgbm), output in zip(cases, outputs, strict=True):
+            wide = evaluator.by_model(output)
+            for (variant, _), (without, with_block) in zip(
+                (ridge, lgbm), _OVER_HISTORY, strict=True
+            ):
+                rows.append({
+                    "crop": crop,
+                    "variant": variant,
+                    "without": without,
+                    "with_block": with_block,
+                    **base.contribution_row(wide, without, with_block),
+                })
         return {"hyperparameter_sensitivity": pd.DataFrame(rows)}

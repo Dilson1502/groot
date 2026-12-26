@@ -48,33 +48,33 @@ class OtherOpenData:
         Returns:
             Result tables, by name.
         """
+        cases = [
+            (crop, model, self._models(table, create))
+            for crop, table in context.tables.items()
+            for model, create in _LEARNERS.items()
+        ]
+        outputs = evaluator.predict([
+            evaluator.Evaluation(
+                context.tables[crop].rows, schemes.FutureYears(), models
+            )
+            for crop, _, models in cases
+        ])
         rows = []
-        for crop, table in context.tables.items():
-            available = [
-                name
-                for key, name in _BLOCK_NAMES.items()
-                if key in table.blocks
+        for (crop, model, models), output in zip(cases, outputs, strict=True):
+            subsets = base.year_subsets(
+                evaluator.by_model(output), context.adjusted_years[crop]
+            )
+            rows += [
+                {
+                    "crop": crop,
+                    "subset": subset,
+                    "model": model,
+                    "block": spec.name,
+                    **base.contribution_row(part, _WITHOUT, spec.name),
+                }
+                for subset, part in subsets.items()
+                for spec in models[1:]
             ]
-            for model, create in _LEARNERS.items():
-                wide = evaluator.by_model(
-                    evaluator.predict(
-                        table.rows,
-                        schemes.FutureYears(),
-                        self._models(table, create),
-                    )
-                )
-                subsets = base.year_subsets(wide, context.adjusted_years[crop])
-                for subset, part in subsets.items():
-                    rows += [
-                        {
-                            "crop": crop,
-                            "subset": subset,
-                            "model": model,
-                            "block": name,
-                            **base.contribution_row(part, _WITHOUT, name),
-                        }
-                        for name in available
-                    ]
         return {"other_data": pd.DataFrame(rows)}
 
     @staticmethod
@@ -140,11 +140,18 @@ class NationalProduction:
             rows[f"change_{suffix}"] = rows["year"].map(change)
             rows[f"lag1_{suffix}"] = rows["lag1"] * rows[f"change_{suffix}"]
         scheme = schemes.FutureYears(first=_FIRST_MATCHING_YEAR + 1)
+        models = self._models(table)
+        predictions = evaluator.predict([
+            evaluator.Evaluation(rows, scheme, specs)
+            for specs in models.values()
+        ])
         output = []
-        for model, specs in self._models(table).items():
-            wide = evaluator.by_model(evaluator.predict(rows, scheme, specs))
+        for (model, specs), predicted in zip(
+            models.items(), predictions, strict=True
+        ):
             subsets = self._subsets(
-                wide, context.adjusted_years[settings.COFFEE]
+                evaluator.by_model(predicted),
+                context.adjusted_years[settings.COFFEE],
             )
             for subset, part in subsets.items():
                 output += [

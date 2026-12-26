@@ -3,6 +3,7 @@
 from collections.abc import Callable
 import dataclasses
 from typing import Protocol
+from typing import runtime_checkable
 
 import numpy as np
 import pandas as pd
@@ -27,6 +28,18 @@ class Model(Protocol):
 
         Returns:
             One yield in t/ha per row.
+        """
+
+
+@runtime_checkable
+class Repeatable(Model, Protocol):
+    """A slow model that always gives the same predictions for the same data."""
+
+    def description(self) -> str:
+        """Describes every setting that can change its predictions.
+
+        Returns:
+            Equal texts only for models with equal settings.
         """
 
 

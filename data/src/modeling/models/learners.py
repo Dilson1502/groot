@@ -128,3 +128,11 @@ class Lgbm:
             One yield in t/ha per row.
         """
         return np.asarray(self._model.predict(x.to_numpy(float)))
+
+    def description(self) -> str:
+        """Describes the settings, also the ones that LightGBM has by default.
+
+        Returns:
+            Every parameter with its value.
+        """
+        return repr(sorted(self._model.get_params().items()))

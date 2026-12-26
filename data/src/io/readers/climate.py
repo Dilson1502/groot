@@ -1,6 +1,10 @@
 """Reads the climate sources into monthly cubes."""
 
 import calendar
+from collections.abc import Callable
+from collections.abc import Iterator
+from collections.abc import Sequence
+import concurrent.futures
 import json
 import pathlib
 
@@ -81,6 +85,34 @@ def _months_until(last_year: int) -> list[str]:
     ]
 
 
+def _in_threads[T](
+    read: Callable[[pathlib.Path], T], files: Sequence[pathlib.Path]
+) -> Iterator[T]:
+    """Reads several files at once: most of the time is spent outside Python.
+
+    Args:
+        read: Function that reads one file.
+        files: Files to read.
+
+    Yields:
+        What each file has, in their order.
+    """
+    with concurrent.futures.ThreadPoolExecutor(settings.WORKERS) as pool:
+        yield from pool.map(read, files)
+
+
+def _read_text(file: pathlib.Path) -> str:
+    """Reads a text file.
+
+    Args:
+        file: File.
+
+    Returns:
+        Its text.
+    """
+    return file.read_text(encoding="utf-8")
+
+
 def read_power(raw: pathlib.Path, last_year: int) -> climate.MonthlyCube:
     """Reads NASA POWER; rainfall is converted to mm per month.
 
@@ -95,10 +127,8 @@ def read_power(raw: pathlib.Path, last_year: int) -> climate.MonthlyCube:
     months = _months_until(last_year)
     variables = raw_files.POWER_VARIABLES
     values = np.empty((len(files), len(variables), len(months)))
-    for i, file in enumerate(files):
-        series = json.loads(file.read_text(encoding="utf-8"))["properties"][
-            "parameter"
-        ]
+    for i, text in enumerate(_in_threads(_read_text, files)):
+        series = json.loads(text)["properties"]["parameter"]
         for j, variable in enumerate(variables):
             values[i, j] = [series[variable].get(m, _MISSING) for m in months]
     values[values == _MISSING] = np.nan
@@ -168,9 +198,8 @@ def read_chirps(
         municipalities["lon"].to_numpy(),
         municipalities["lat"].to_numpy(),
     )
-    values = np.stack([_read_pixels(f, lon, lat) for f in files], axis=1)[
-        :, None, :
-    ]
+    pixels = _in_threads(lambda file: _read_pixels(file, lon, lat), files)
+    values = np.stack(list(pixels), axis=1)[:, None, :]
     values[values < 0] = np.nan
     return climate.MonthlyCube(
         tuple(municipalities["code"]),
