@@ -247,10 +247,23 @@ help to decide.
   deployed, not with the previous tag: a failed release is not forgotten.
 - **GitHub Actions applies the migrations,** before the backend and with the
   public address of the database, over TLS. A failure stops the release.
-- **The pipeline does not run in the cloud.** It downloads 2 GB and takes 20
+- **The pipeline does not run in the cloud.** It downloads 2 GB and takes 22
   minutes. A script copies the tables of the local database, instead of running
   the pipeline against production: its finished stages are remembered per
   computer, so it could skip the load of the second database.
+- **Each stage knows what it depends on.** Its version summarizes the module that
+  runs it and everything that it imports, found by reading the imports, plus
+  Python and every installed library, its data and the files of earlier stages
+  that it reads. Nobody keeps a list that could be out of date, and an import
+  that cannot be followed is an error. Comments, docstrings and format are left
+  out, because they cannot change a figure. A stage is also repeated when its
+  tables are not the ones that it wrote, as after changing the branch in Git.
+- **The predictions of the slow models are kept,** never the models. Their name
+  summarizes the code of the model, its settings, the libraries and every value
+  of the training and the predicted rows, so they are the same that training
+  again would give. It avoids repeating a training that two experiments share,
+  or all of them after a change in how the results are measured. `FORCE=1`
+  deletes them first.
 - **Railway is configured in its page, not in files.** Its `railway.toml` is
   deprecated and new services cannot use it.
 - **The coordinates travel in the body,** with POST, although the assessment
