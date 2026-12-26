@@ -1,17 +1,15 @@
 """Assembles the stages of the analysis."""
 
+from collections.abc import Callable
 import functools
 import pathlib
-import pickle
-
-import pandas as pd
 
 from src.clients import database
 from src.config import settings
+from src.io import raw_files
 from src.io.readers import result_tables as result_reader
-from src.io.readers import source_data
+from src.io.readers import source_code
 from src.io.schemas import downloads
-from src.io.schemas import modeling
 from src.io.writers import result_tables as result_writer
 from src.services import preparation
 from src.services.experiments import base
@@ -22,19 +20,12 @@ from src.services.experiments import horizons
 from src.services.experiments import location
 from src.services.experiments import other_data
 from src.services.experiments import placebo
-from src.services.pipeline import stages
-from src.services.publishing import serving_dataset
+from src.services.pipeline import stages as stages_lib
+from src.services.pipeline.steps import experiment as experiment_step
+from src.services.pipeline.steps import load as load_step
+from src.services.pipeline.steps import prepare as prepare_step
+from src.services.pipeline.steps import report as report_step
 from src.services.publishing.report import writer as report_writer
-
-_PACKAGE = pathlib.Path(__file__).resolve().parents[2]
-# Code that cannot change the result of the experiments.
-_NOT_ANALYSIS = (
-    "clients",
-    "main.py",
-    "io/schemas/serving.py",
-    "services/pipeline",
-    "services/publishing",
-)
 
 EXPERIMENTS: tuple[base.Experiment, ...] = (
     climate_contribution.ClimateContribution(),
@@ -47,6 +38,23 @@ EXPERIMENTS: tuple[base.Experiment, ...] = (
     forecast.NextYearForecast(),
     horizons.SeveralYearsForecast(),
 )
+
+
+def code_version(step: Callable[..., None], *arguments: object) -> str:
+    """Summarizes the code that a step runs, and the libraries.
+
+    Args:
+        step: Function that does the work.
+        *arguments: What it receives. The code of their classes counts too.
+
+    Returns:
+        Text that changes when any of it does.
+    """
+    modules = {step.__module__, *(type(a).__module__ for a in arguments)}
+    return " ".join([
+        source_code.fingerprint(*sorted(modules)),
+        source_code.libraries(),
+    ])
 
 
 class Pipeline:
@@ -69,94 +77,93 @@ class Pipeline:
         self._version = version
         self._target = target
         self._writer = result_writer.ResultTableWriter(paths.results)
-        self._prepared_path = paths.interim / "prepared.pkl"
 
-    def stages(self) -> list[stages.Stage]:
+    def stages(self) -> list[stages_lib.Stage]:
         """Lists the stages in order.
 
         Returns:
-            The stages, with the version for which they are valid.
+            The stages, with what each one depends on.
         """
-        # A stage stays valid while neither its code nor its data change.
-        analysis = (
-            f"{stages.code_fingerprint(_PACKAGE, exclude=_NOT_ANALYSIS)} "
-            f"{self._version.content}"
-        )
-        publishing = (
-            f"{stages.code_fingerprint(_PACKAGE)} {self._version.content} "
-            f"{self._version.dates}"
-        )
+        paths, tables = self._paths, self._table_files
+        delivered = result_reader.files(paths.results)
+        raw = f"{self._version.content} {self._version.dates}"
         return [
-            stages.Stage(
+            self._stage(
                 "preparation and audit",
-                (
-                    self._prepared_path,
-                    *map(self._writer.path, preparation.AUDIT_TABLES),
-                ),
-                self._prepare,
-                analysis,
+                (paths.prepared, *tables(preparation.AUDIT_TABLES)),
+                prepare_step.run,
+                data=self._version.content,
             ),
             *(
-                stages.Stage(
+                self._stage(
                     e.name,
-                    tuple(map(self._writer.path, e.tables)),
-                    functools.partial(self._run_experiment, e),
-                    analysis,
+                    tables(e.tables),
+                    experiment_step.run,
+                    e,
+                    inputs=(paths.prepared,),
+                    # Its settings, such as the number of repetitions.
+                    data=repr(sorted(vars(e).items())),
                 )
                 for e in EXPERIMENTS
             ),
-            stages.Stage(
+            self._stage(
                 "database load",
                 (self._target,),
-                self._load_database,
-                publishing,
+                load_step.run,
+                self._target,
+                inputs=(paths.prepared, *delivered),
+                data=raw,
             ),
-            stages.Stage(
+            self._stage(
                 "report",
-                report_writer.outputs(self._paths),
-                self._write_report,
-                publishing,
+                report_writer.outputs(paths),
+                report_step.run,
+                inputs=(
+                    *delivered,
+                    paths.raw / raw_files.UNAVAILABLE_SOURCES,
+                    paths.raw / raw_files.STALE_FILES,
+                ),
+                data=raw,
             ),
         ]
 
-    @functools.cached_property
-    def _prepared(self) -> modeling.PreparedData:
-        # Own file, written by the preparation stage in this same folder.
-        """Data written by the preparation stage."""
-        with self._prepared_path.open("rb") as file:
-            return pickle.load(file)
-
-    def _prepare(self) -> None:
-        """Prepares the data and writes the audit tables."""
-        prepared = preparation.prepare(source_data.read(self._paths.raw))
-        self._writer.write(prepared.audit)
-        with self._prepared_path.open("wb") as file:
-            pickle.dump(prepared, file)
-
-    def _run_experiment(self, experiment: base.Experiment) -> None:
-        """Runs an experiment and writes its tables.
+    def _stage(
+        self,
+        name: str,
+        outputs: tuple[stages_lib.Output, ...],
+        step: Callable[..., None],
+        *arguments: object,
+        data: str,
+        inputs: tuple[pathlib.Path, ...] = (),
+    ) -> stages_lib.Stage:
+        """Describes a stage, whose code is found from what it runs.
 
         Args:
-            experiment: Experiment to run.
-        """
-        self._writer.write(experiment.run(self._prepared.context))
-
-    def _load_database(self) -> None:
-        """Loads the processed data into the database."""
-        self._target.replace(
-            serving_dataset.build(
-                self._prepared, self._tables(), self._paths.raw
-            )
-        )
-
-    def _write_report(self) -> None:
-        """Writes the report and the document of the research."""
-        report_writer.write(self._paths, self._tables())
-
-    def _tables(self) -> dict[str, pd.DataFrame]:
-        """Reads the delivered tables back.
+            name: Name shown in the log.
+            outputs: What it produces.
+            step: Function that does the work. It receives the folders first.
+            *arguments: The rest of what it receives.
+            data: Version of what it uses that is neither code nor `inputs`.
+            inputs: Files of earlier stages that it reads.
 
         Returns:
-            The tables, by name.
+            The stage.
         """
-        return result_reader.read_all(self._paths.results)
+        return stages_lib.Stage(
+            name,
+            outputs,
+            functools.partial(step, self._paths, *arguments),
+            f"{code_version(step, self._paths, *arguments)} {data}",
+            inputs,
+        )
+
+    def _table_files(self, names: tuple[str, ...]) -> tuple[pathlib.Path, ...]:
+        """Locates some result tables.
+
+        Args:
+            names: Names of the tables.
+
+        Returns:
+            Their files.
+        """
+        return tuple(map(self._writer.path, names))

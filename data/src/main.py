@@ -5,11 +5,14 @@ import logging
 
 from src.clients import database
 from src.config import settings
+from src.io import prediction_store
 from src.services import ingestion
 from src.services.pipeline import pipeline
 from src.services.pipeline import stages
 
 _LOG = logging.getLogger("pipeline")
+# The analysis is repeated at least once a month, with the new data.
+_DAYS_WITHOUT_USE = 60
 
 
 def main() -> None:
@@ -27,9 +30,10 @@ def main() -> None:
     version = ingestion.download_all(paths, refresh=settings.flag("REFRESH"))
     if arguments.download_only:
         return
-    runner = stages.StageRunner(
-        paths.interim / "stages", force=settings.flag("FORCE")
-    )
+    force = settings.flag("FORCE")
+    predictions = prediction_store.PredictionStore(paths.predictions)
+    predictions.delete_unused(0 if force else _DAYS_WITHOUT_USE)
+    runner = stages.StageRunner(paths.interim / "stages", force)
     target = database.ServingDatabase(settings.database_url())
     runner.run(pipeline.Pipeline(paths, version, target).stages())
     _LOG.info("Analysis complete")
