@@ -2,7 +2,7 @@
 
 Reproducible project that studies the municipal yield of coffee and cocoa with
 open data: how much climate adds, which other data help, whether location helps
-to choose where to sow, and between which limits the next year may fall. The
+to choose where to sow, and between which limits the next years may fall. The
 answers are in [RESULTS.md](RESULTS.md) and the choices made, in
 [DECISIONS.md](DECISIONS.md).
 

@@ -81,14 +81,13 @@
 
 /**
  * @typedef {object} YieldForecast
+ * @property {number} year Predicted year.
  * @property {number} low_t_ha Lower limit.
  * @property {number} inner_low_t_ha Lower end of the inner band.
  * @property {number} yield_t_ha Central value.
  * @property {number} inner_high_t_ha Upper end of the inner band.
  * @property {number} high_t_ha Upper limit.
  */
-
-/** @typedef {YieldForecast & {year: number}} DatedForecast */
 
 /**
  * @typedef {object} AssessmentFacts
@@ -100,8 +99,8 @@
  * @property {number[]|null} monthly_rainfall_mm Mean rainfall of each month.
  * @property {Warming|null} warming Observed warming.
  * @property {CropRecord|null} crop_record What is known of the crop there.
- * @property {YieldForecast|null} forecast Yield predicted there, or null
- *     when the last year has no yield.
+ * @property {YieldForecast[]} forecast Yields predicted there, by year. It is
+ *     empty when the last year has no yield.
  */
 
 /**
@@ -142,13 +141,18 @@
  */
 
 /**
- * @typedef {object} ForecastValidation
+ * @typedef {object} ForecastYear
  * @property {number} year Predicted year.
- * @property {number} first_test_year First year of the test.
+ * @property {number} tested_years Past years of its test.
  * @property {number} coverage_pct Yields between the limits, in %.
  * @property {number} inner_coverage_pct Yields in the inner band, in %.
  * @property {number} worst_year Year with the fewest between the limits.
  * @property {number} worst_coverage_pct Yields between them then, in %.
+ */
+
+/**
+ * @typedef {object} ForecastValidation
+ * @property {ForecastYear[]} years Test of each predicted year.
  * @property {number} r2_previous_year R² of repeating the previous year.
  * @property {number} r2_model R² of the forecast.
  * @property {number} ci_low Lower end of the interval of the change in R².
@@ -190,6 +194,12 @@
  */
 
 /** @typedef {Site & {crop: Crop}} ComparedSite */
+
+/**
+ * Site of the comparison. The slot is its color, which it keeps when others are
+ * removed.
+ * @typedef {ComparedSite & {slot: number}} StoredSite
+ */
 
 /**
  * Writes a message in the current language. What is on screen is kept like

@@ -175,7 +175,7 @@ function climateCard(assessment, metadata) {
 }
 
 /**
- * Shows the limits predicted for the next year.
+ * Shows the limits predicted for each year and how often they were right.
  * @param {Assessment} assessment Answer of the API.
  * @param {ForecastValidation|null} validation Test of the forecast.
  * @return {Node[]} Paragraphs that go before the chart.
@@ -183,11 +183,21 @@ function climateCard(assessment, metadata) {
 function forecastSummary(assessment, validation) {
   const {forecast, municipality, crop_record: record} = assessment;
   if (!validation) return [];
-  const {year} = validation;
-  if (!forecast) return [h('p', {}, messages.FORECAST.missing(year))];
+  const {years} = validation;
+  if (!forecast.length) {
+    return [h('p', {}, messages.FORECAST.missing(years[0].year))];
+  }
+  const rows = forecast.map((values, i) =>
+    messages.FORECAST.row(values, years[i]),
+  );
   return [
-    h('p', {class: 'forecast-range'}, messages.FORECAST.range(forecast, year)),
-    h('p', {}, messages.FORECAST.center(forecast, municipality)),
+    h('p', {class: 'forecast-range'}, messages.FORECAST.range(forecast[0])),
+    h('p', {}, messages.FORECAST.center(forecast[0], municipality)),
+    h(
+      'div',
+      {class: 'table-scroll table-tight'},
+      table(messages.FORECAST.headers, rows),
+    ),
     ...(record?.history.at(-1)?.flag === 'copied'
       ? [h('p', {class: 'note'}, messages.FORECAST.copied)]
       : []),
@@ -207,6 +217,7 @@ function forecastReliability(validation) {
       h('strong', {}, messages.FORECAST.reliability),
       messages.FORECAST.coverage(validation),
     ),
+    h('p', {}, messages.FORECAST.yearsAhead),
     h('p', {}, messages.FORECAST.againstPreviousYear(validation)),
     h('p', {class: 'note'}, messages.FORECAST.method),
   ];
@@ -226,12 +237,10 @@ function historyCard(assessment, metadata) {
     const title = messages.CHARTS.historyTitle(crop, municipality);
     const changeYear = metadata.last_year_old_series + 1;
     const validation = metadata.crops[crop].forecast;
-    const dated =
-      validation && forecast ? {...forecast, year: validation.year} : null;
     content = [
       ...forecastSummary(assessment, validation),
-      historyChart(record.history, title, metadata, dated),
-      ...(validation && forecast ? forecastReliability(validation) : []),
+      historyChart(record.history, title, metadata, forecast),
+      ...(validation && forecast.length ? forecastReliability(validation) : []),
       h(
         'p',
         {},

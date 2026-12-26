@@ -12,6 +12,11 @@
   --zone-medium: #3a8455;
   --zone-high: #175232;
   --country: #dfe6de;
+  /* Told apart with color blindness too, as are the ones of the dark theme. */
+  --site-0: #257de0;
+  --site-1: #f47230;
+  --site-2: #00b894;
+  --site-3: #8a2f7d;
   color-scheme: light dark;
 }
 
@@ -29,6 +34,10 @@
     --zone-medium: #6db585;
     --zone-high: #b4e2c1;
     --country: #2a312c;
+    --site-0: #338ced;
+    --site-1: #e76624;
+    --site-2: #00a888;
+    --site-3: #a3489a;
   }
 }
 
@@ -346,6 +355,9 @@ tbody th {
   white-space: nowrap;
   padding-right: 0.85rem;
 }
+.table-tight :is(th, td):last-child {
+  padding-right: 0;
+}
 
 .suitability {
   list-style: none;
@@ -431,6 +443,47 @@ tbody th {
   font-size: 11px;
   font-weight: 600;
 }
+.site-0 {
+  --site: var(--site-0);
+}
+.site-1 {
+  --site: var(--site-1);
+}
+.site-2 {
+  --site: var(--site-2);
+}
+.site-3 {
+  --site: var(--site-3);
+}
+.site-line {
+  fill: none;
+  stroke: var(--site);
+  stroke-width: 2;
+}
+.site-center {
+  stroke-dasharray: 4 3;
+}
+.site-band {
+  fill: var(--site);
+  fill-opacity: 0.14;
+  stroke: var(--site);
+  stroke-opacity: 0.5;
+}
+.site-mark {
+  fill: var(--site);
+  stroke: var(--panel);
+}
+.site-title {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.comparison-chart {
+  margin-bottom: 1rem;
+}
+.comparison-chart .chart {
+  max-width: 40rem;
+}
 .hit-area {
   fill: transparent;
 }
@@ -450,6 +503,7 @@ tbody th {
   gap: 0.5rem;
   align-items: center;
 }
+.site-title .sample,
 .chart .sample {
   width: 0.9rem;
   height: 0.9rem;

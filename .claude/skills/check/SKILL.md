@@ -42,11 +42,12 @@ description: Verify a change in this repository before a commit. Use after editi
    `docker compose up -d --build --no-deps backend frontend`, open
    http://localhost:8080 and check that the browser console has no errors:
    - coffee at `1.85, -76.05`: zone, tables and charts, and the forecast with
-     its limits after the history;
+     its limits after the history, one row per year with its reliability;
    - coffee at `-1.5, -71.5`: too far to classify;
    - `-76.05, 1.85`: the message suggests the right order;
    - cocoa at any site: the reason why there is no class;
-   - five sites in the comparison: the fifth explains the limit;
+   - five sites in the comparison: the chart overlaps the first four, each with
+     its color, and the fifth explains the limit;
    - the other language, with a result on screen: nothing stays untranslated;
    - 390 px wide, without horizontal scrolling, and in dark mode.
 

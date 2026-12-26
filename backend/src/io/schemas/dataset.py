@@ -78,9 +78,10 @@ class CropRecord:
 
 @dataclasses.dataclass(frozen=True)
 class YieldForecast:
-    """Yield predicted for the first year without data.
+    """Yield predicted for a year without data.
 
     Attributes:
+        year: Predicted year.
         low_t_ha: Lower end of the wide range.
         inner_low_t_ha: Lower end of the narrow range.
         yield_t_ha: Central value.
@@ -88,6 +89,7 @@ class YieldForecast:
         high_t_ha: Upper end of the wide range.
     """
 
+    year: int
     low_t_ha: float
     inner_low_t_ha: float
     yield_t_ha: float
@@ -108,7 +110,8 @@ class Municipality:
         monthly_rainfall_mm: Mean rainfall of each month.
         warming_c_per_decade: Trend of the temperature.
         crops: What is known about each crop.
-        forecasts: Predicted yield of each crop reported in the last year.
+        forecasts: Predicted yields of each crop reported in the last year, in
+            order of year.
     """
 
     code: str
@@ -119,7 +122,7 @@ class Municipality:
     monthly_rainfall_mm: tuple[int, ...] | None
     warming_c_per_decade: float | None
     crops: Mapping[str, CropRecord]
-    forecasts: Mapping[str, YieldForecast]
+    forecasts: Mapping[str, tuple[YieldForecast, ...]]
 
     def grows(self, crop: Crop) -> bool:
         """Tells whether there is any yield record of a crop.
@@ -149,28 +152,41 @@ class SourceInfo:
 
 
 @dataclasses.dataclass(frozen=True)
-class ForecastValidation:
-    """How the forecast of a crop did in past years.
+class ForecastYear:
+    """How the ranges of a predicted year did in past years.
 
     Attributes:
-        year: Predicted year.
-        first_test_year: First year of the test.
+        year: Predicted year. The test was made as many years ahead.
+        tested_years: Past years of the test.
         coverage_pct: Percentage of yields inside the wide range in the test.
         inner_coverage_pct: Percentage inside the narrow range.
         worst_year: Year in which the wide range contained the fewest.
         worst_coverage_pct: Percentage that it contained in that year.
+    """
+
+    year: int
+    tested_years: int
+    coverage_pct: float
+    inner_coverage_pct: float
+    worst_year: int
+    worst_coverage_pct: float
+
+
+@dataclasses.dataclass(frozen=True)
+class ForecastValidation:
+    """How the forecast of a crop did in past years.
+
+    The figures of the central value are those of the next year.
+
+    Attributes:
+        years: Test of each predicted year, in order.
         r2_previous_year: R² of repeating the previous year.
         r2_model: R² of the forecast.
         ci_low: Lower end of the interval of the change in R².
         ci_high: Upper end of the interval of the change in R².
     """
 
-    year: int
-    first_test_year: int
-    coverage_pct: float
-    inner_coverage_pct: float
-    worst_year: int
-    worst_coverage_pct: float
+    years: tuple[ForecastYear, ...]
     r2_previous_year: float
     r2_model: float
     ci_low: float

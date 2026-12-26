@@ -5,9 +5,11 @@
 import {messages} from '../i18n/index.js';
 import {siteId} from '../services/comparison_list.js';
 import {periodLabels, PERIODS, yearlyRainfall} from '../services/summaries.js';
+import {isKnown} from './charts.js';
+import {comparisonChart, siteSample} from './comparison_chart.js';
 import {h} from './dom.js';
 
-/** @import {Assessment, ComparedSite, Metadata, Period} from '../types.js' */
+/** @import {Assessment, Metadata, Period, StoredSite} from '../types.js' */
 
 /**
  * Describes the zone of a site in one period.
@@ -38,8 +40,13 @@ function facts(assessment, metadata) {
   const labels = periodLabels(metadata);
   const shares = record?.suitability_pct;
   const {missing} = messages.COMPARISON;
+  const tests = metadata.crops[assessment.crop].forecast?.years ?? [];
   return [
     ...PERIODS.map((p) => [labels[p], zoneText(assessment, p)]),
+    ...assessment.forecast.map((values, i) => [
+      messages.COMPARISON.forecast(values.year),
+      messages.COMPARISON.forecastValue(values, tests[i]),
+    ]),
     [
       messages.COMPARISON.suitability,
       shares
@@ -65,7 +72,7 @@ function facts(assessment, metadata) {
 
 /**
  * Shows the compared sites.
- * @param {Array<{site: ComparedSite, assessment: Assessment}>} entries Sites
+ * @param {Array<{site: StoredSite, assessment: Assessment}>} entries Sites
  *     with their answers.
  * @param {Metadata} metadata Years covered by the data.
  * @param {(id: string) => void} onRemove Receives the identifier of the site.
@@ -85,10 +92,33 @@ export function comparisonView(entries, metadata, onRemove) {
     return h(
       'li',
       {class: 'card'},
-      h('h3', {}, messages.RESULT.title(site.crop, site.name)),
+      h(
+        'h3',
+        {class: 'site-title'},
+        siteSample(site.slot),
+        messages.RESULT.title(site.crop, site.name),
+      ),
       h('dl', {}, rows),
       h('button', button, messages.COMPARISON.remove),
     );
   });
-  return h('ul', {class: 'sites'}, items);
+  const list = h('ul', {class: 'sites'}, items);
+  const series = entries.flatMap(({site, assessment}) => {
+    const known = assessment.crop_record?.history.filter(isKnown) ?? [];
+    const name = messages.RESULT.title(site.crop, site.name);
+    const {forecast} = assessment;
+    return known.length ? [{name, slot: site.slot, known, forecast}] : [];
+  });
+  if (!series.length) return list;
+  return h(
+    'div',
+    {},
+    h(
+      'div',
+      {class: 'card comparison-chart'},
+      comparisonChart(series, metadata),
+      h('p', {class: 'note'}, messages.COMPARISON.chartNote),
+    ),
+    list,
+  );
 }

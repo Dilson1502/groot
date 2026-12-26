@@ -7,7 +7,7 @@ import {formatDate, numberFormatter, placeName, titleCase} from './format.js';
 
 /**
  * @import {
- *   Accuracy, Contribution, Crop, ElevationRange, ForecastValidation, Metadata, NearbyMunicipality,
+ *   Accuracy, Contribution, Crop, ElevationRange, ForecastValidation, ForecastYear, Metadata, NearbyMunicipality,
  *   Period, PeriodZone, Place, Point, Quality, SuitabilityClass, Warming,
  *   YieldClass, YieldForecast,
  * } from '../types.js'
@@ -25,7 +25,7 @@ export const STATIC_TEXT = {
   heading: '¿Cómo rinde esta zona?',
   intro:
     'Rendimiento histórico de café y cacao por municipio en Colombia, y su ' +
-    'predicción para el próximo año, para quien va a sembrar y su técnico.',
+    'predicción para los próximos años, para quien va a sembrar y su técnico.',
   cropLegend: 'Cultivo',
   coffeeOption: 'Café',
   cocoaOption: 'Cacao',
@@ -60,6 +60,16 @@ export const formatNumber = numberFormatter(LOCALE);
  */
 function tons(value) {
   return `${formatNumber(value, 2)} t/ha`;
+}
+
+/**
+ * Writes two yields without their unit.
+ * @param {number} low Lower one.
+ * @param {number} high Higher one.
+ * @return {string} The range.
+ */
+export function formatRange(low, high) {
+  return `${formatNumber(low, 2)} a ${formatNumber(high, 2)}`;
 }
 
 /**
@@ -468,12 +478,27 @@ export const HISTORY_CARD = {
 export const FORECAST = {
   /**
    * Writes the wide range.
-   * @param {YieldForecast} forecast Forecast.
-   * @param {number} year Predicted year.
+   * @param {YieldForecast} forecast Forecast of a year.
    * @return {string} Both limits.
    */
-  range({low_t_ha: low, high_t_ha: high}, year) {
+  range({year, low_t_ha: low, high_t_ha: high}) {
     return `${year}: entre ${formatNumber(low, 2)} y ${tons(high)}`;
+  },
+  headers: ['Año', 'Límites', 'Centro', 'Acierto', 'Peor año'],
+  /**
+   * Builds the row of a year.
+   * @param {YieldForecast} forecast Forecast of the year.
+   * @param {ForecastYear} test Test of its limits.
+   * @return {string[]} Cells.
+   */
+  row(forecast, test) {
+    return [
+      String(forecast.year),
+      formatRange(forecast.low_t_ha, forecast.high_t_ha),
+      formatNumber(forecast.yield_t_ha, 2),
+      `${formatNumber(test.coverage_pct)}%`,
+      `${formatNumber(test.worst_coverage_pct)}%`,
+    ];
   },
   /**
    * Writes the central value and the narrow range.
@@ -495,18 +520,24 @@ export const FORECAST = {
    * @param {ForecastValidation} validation Test of the forecast.
    * @return {string} A paragraph.
    */
-  coverage(validation) {
-    const {first_test_year: first, year, worst_year: worstYear} = validation;
-    const wide = formatNumber(validation.coverage_pct);
-    const narrow = formatNumber(validation.inner_coverage_pct);
-    const worst = formatNumber(validation.worst_coverage_pct);
+  coverage({years}) {
+    const list = years.map((test) => {
+      const share = formatNumber(test.coverage_pct);
+      return (
+        `${test.year}, ${share}% (${test.tested_years} años pasados ` +
+        `probados; el peor, ${test.worst_year})`
+      );
+    });
     return (
-      `Al predecir cada año de ${first} a ${year - 1} solo con los años ` +
-      `anteriores, el dato real quedó entre los dos límites el ${wide}% de ` +
-      `las veces, y en la banda interior el ${narrow}%. En el peor año, ` +
-      `${worstYear}, quedó entre los límites solo el ${worst}%.`
+      'Al predecir años pasados solo con lo que se sabía en ese momento, el ' +
+      'dato real quedó entre los dos límites este porcentaje de las veces: ' +
+      `${list.join('; ')}.`
     );
   },
+  yearsAhead:
+    'El porcentaje se mantiene parecido porque, en promedio, los límites se ' +
+    'abren con cada año, no porque se sepa más. No mostramos más años porque no pasaron ' +
+    'nuestra prueba con datos pasados.',
   /**
    * Compares the central value with repeating the previous year.
    * @param {ForecastValidation} validation Test of the forecast.
@@ -521,7 +552,8 @@ export const FORECAST = {
   method:
     'Los límites los calcula un modelo de aprendizaje automático (LightGBM), ' +
     'entrenado con el historial de todos los municipios y corregido con sus ' +
-    'errores de años anteriores. No predice la cosecha de tu lote.',
+    'errores de años anteriores. No predice la cosecha de tu lote, y una ' +
+    'siembra nueva tarda años en producir.',
   copied:
     'El último dato repite el del año anterior. Si los límites están muy ' +
     'juntos, puede ser por los datos copiados y no por más certeza.',
@@ -581,6 +613,31 @@ export const CHARTS = {
 };
 
 export const COMPARISON = {
+  chartTitle: 'Rendimiento y predicción de los sitios, t/ha',
+  chartNote:
+    'Cada línea es el promedio del municipio. La zona de color va entre los ' +
+    'límites de la predicción y la línea punteada es su valor central. Si dos ' +
+    'zonas se cruzan, no se sabe cuál municipio rendirá más.',
+  year: 'Año',
+  /**
+   * Names the forecast of a year.
+   * @param {number} year Predicted year.
+   * @return {string} The label.
+   */
+  forecast(year) {
+    return `Predicción ${year}`;
+  },
+  /**
+   * Writes the limits of a forecast and how often they were right.
+   * @param {YieldForecast} forecast Forecast of a year.
+   * @param {ForecastYear|undefined} test Test of its limits.
+   * @return {string} Limits and percentage.
+   */
+  forecastValue({low_t_ha: low, high_t_ha: high}, test) {
+    if (!test) return `${formatRange(low, high)} t/ha`;
+    const share = formatNumber(test.coverage_pct);
+    return `${formatRange(low, high)} t/ha (acierta el ${share}%)`;
+  },
   empty: 'Consulta un sitio y usa «Agregar a la comparación» para verlo aquí.',
   duplicate: 'Ese sitio ya está en la comparación.',
   /**

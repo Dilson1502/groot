@@ -27,7 +27,9 @@ def test_classifies_a_zone_in_every_period(
     assert body["zone"]["new"]["mean_t_ha"] == pytest.approx(1.32)
     assert body["neighbor_elevation"] == {"min_m": 1500, "max_m": 1509}
     assert body["crop_record"]["history"][0]["flag"] == "no_harvest"
-    assert body["forecast"] == {
+    assert [year["year"] for year in body["forecast"]] == [2026, 2027]
+    assert body["forecast"][0] == {
+        "year": 2026,
         "low_t_ha": 0.8,
         "inner_low_t_ha": 1,
         "yield_t_ha": 1.1,
@@ -39,9 +41,11 @@ def test_classifies_a_zone_in_every_period(
 def test_the_forecast_comes_with_its_test_in_past_years(
     client: testclient.TestClient,
 ) -> None:
-    assert _assess(client, 5.2, -75, "coffee").json()["forecast"]
+    predicted = _assess(client, 5.2, -75, "coffee").json()["forecast"]
     validation = client.get("/api/v1/metadata").json()["crops"]["coffee"]
-    assert validation["forecast"]["coverage_pct"] == 79
+    tested = validation["forecast"]["years"]
+    assert [y["coverage_pct"] for y in tested] == [79, 78]
+    assert [y["year"] for y in tested] == [y["year"] for y in predicted]
 
 
 def test_does_not_classify_far_from_the_data(
