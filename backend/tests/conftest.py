@@ -39,7 +39,9 @@ def _municipality(i: int) -> dataset.Municipality:
         crops={"coffee": record},
         forecasts={
             "coffee": (
-                dataset.YieldForecast(2026, 0.8, 1, 1.1, 1.2, 1.4),
+                dataset.YieldForecast(
+                    2026, 0.8, 1, 1.1 + max(i - 4, 0) / 100, 1.2, 1.4
+                ),
                 dataset.YieldForecast(2027, 0.7, 0.9, 1.1, 1.3, 1.5),
             )
         },

@@ -12,6 +12,23 @@ from src.transforms import zones
 _Ranked = Sequence[tuple[float, dataset.Municipality]]
 
 
+def _choose(
+    ranked: _Ranked, code: str | None
+) -> tuple[float, dataset.Municipality] | None:
+    """Finds the municipality that the assessment describes.
+
+    Args:
+        ranked: Distances and municipalities, from nearest to farthest.
+        code: Code of the chosen one, or None to take the nearest.
+
+    Returns:
+        Its distance and the municipality, or None when the code is unknown.
+    """
+    if code is None:
+        return ranked[0]
+    return next((item for item in ranked if item[1].code == code), None)
+
+
 def _describe(
     item: tuple[float, dataset.Municipality],
 ) -> responses.NearbyMunicipality:
@@ -69,14 +86,22 @@ def _neighbor_elevation(
 
 
 def assess(
-    site: dataset.Point, crop: dataset.Crop, data: dataset.Dataset
+    site: dataset.Point,
+    crop: dataset.Crop,
+    data: dataset.Dataset,
+    municipality_code: str | None = None,
 ) -> responses.SiteAssessment | responses.InvalidSite:
     """Summarizes what happened around a site.
+
+    The zone is that of the site. The history, the forecast and the climate are
+    those of the chosen municipality, even if another seat is nearer.
 
     Args:
         site: Site to assess.
         crop: Crop.
         data: Current dataset.
+        municipality_code: Municipality of the site. Without it, the one with
+            the nearest seat is used.
 
     Returns:
         The assessment, or why the site is rejected.
@@ -85,15 +110,12 @@ def assess(
     if problem:
         return problem
     metadata = data.metadata
-    ranked = sorted(
-        (
-            (geography.distance_km(site, m.location), m)
-            for m in data.municipalities
-        ),
-        key=lambda item: (item[0], item[1].code),
-    )
+    ranked = geography.by_distance(site, data.municipalities)
+    chosen = _choose(ranked, municipality_code)
+    if chosen is None:
+        return responses.InvalidSite(site_validation.UNKNOWN_MUNICIPALITY, None)
     with_crop = [item for item in ranked if item[1].grows(crop)]
-    municipality = ranked[0][1]
+    municipality = chosen[1]
     status = _status(with_crop[0][0], crop, metadata)
     zone: dict[str, responses.PeriodZone | None] | None = None
     if status is responses.Status.CLASSIFIED:
@@ -107,7 +129,7 @@ def assess(
         crop=crop,
         site=site,
         status=status,
-        municipality=_describe(ranked[0]),
+        municipality=_describe(chosen),
         nearest_with_crop=_describe(with_crop[0]),
         zone=zone,
         neighbor_elevation=(
