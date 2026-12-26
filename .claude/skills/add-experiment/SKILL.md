@@ -34,4 +34,4 @@ seeing any result.
 6. Add a section to `services/publishing/report/sections.py`. Every figure and
    every conclusion comes from the table, so that it changes with the data.
 7. Add its columns and rows to `data/tests/test_outputs.py`.
-8. Follow the `check` skill. Report null results as they are.
+8. Follow the `check` and `audit-results` skills. Report null results as they are.

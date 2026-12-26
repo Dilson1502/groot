@@ -93,17 +93,16 @@ minutes, so run it in the background and read `data/logs/pipeline.log`.
 
 Each one has a skill in `.claude/skills` with the steps:
 
-- `check`: verify a change before a commit.
+- `check`: verify a change before a commit, and review it against the rules of
+  this file that no tool can check.
+- `audit-results`: check that the tables, the report and the page support what
+  they say.
 - `add-data-source`: add an external dataset, from the download to the models.
 - `add-experiment`: add a model, a comparison or a result table.
 - `change-served-data`: take a new value from the pipeline to the page.
 - `update-article`: bring the research article up to date, in both languages.
   The checks list the sections whose code changed.
 - `monthly-update`: refresh the data and review what changed.
-
-Two agents in `.claude/agents` review without editing: `style-reviewer` (rules
-of this file that no tool can check) and `results-auditor` (whether the tables,
-the report and the page support what they say).
 
 ## Git
 

@@ -92,7 +92,7 @@ them has changed. That folder can be deleted at any time.
 | `docs/` | Results, research and decisions, and the delivered tables in `docs/results/` |
 | `scripts/` | Checks of style, types, language, results and whole app, and the load of production |
 | `.github/` | Continuous integration and deployment |
-| `.claude/` | Skills and agents that help Claude Code to contribute |
+| `.claude/` | Skills that help Claude Code to contribute |
 
 The first four folders have their own `Dockerfile` and `tests/`, and
 `docker-compose.yml` joins them. In `data/` and `backend/`, `src/` is split by
