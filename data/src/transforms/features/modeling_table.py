@@ -18,11 +18,10 @@ HISTORY, LOCATION, CLIMATE, ENSO, CLIMATOLOGY = (
     "enso",
     "climatology",
 )
-CHIRPS, SUITABILITY, SOILS, COCA, CREDIT, PRICES, TECHNOLOGY = (
+CHIRPS, SUITABILITY, SOILS, CREDIT, PRICES, TECHNOLOGY = (
     "chirps",
     "suitability",
     "soils",
-    "coca",
     "credit",
     "prices",
     "technology",
@@ -137,8 +136,6 @@ class ModelingTableBuilder:
                 context_blocks.soil_medians(data.soils, data.municipalities),
                 records,
             )
-        if data.coca is not None:
-            parts[COCA] = context_blocks.coca(data.coca, records)
         if data.credit is not None:
             area = records.set_index(["code", "year"])["harvested_ha"]
             previous_area = area.reindex(

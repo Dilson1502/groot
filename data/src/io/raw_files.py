@@ -9,7 +9,6 @@ SUITABILITY = {
     "cocoa": "suitability_cocoa.json",
 }
 SOILS = "soils.json"
-COCA = "coca.json"
 CREDIT = "credit.json"
 FEDERATION = "coffee_federation.xlsx"
 WORLD_PRICES = "world_bank_prices.xlsx"

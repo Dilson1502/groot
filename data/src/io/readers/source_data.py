@@ -60,7 +60,6 @@ def read(raw: pathlib.Path) -> sources.SourceData:
             lambda: climate.read_chirps(raw, municipalities, last_year),
         ),
         soils=_optional("soils", lambda: territory.read_soils(raw)),
-        coca=_optional("coca", lambda: territory.read_coca(raw)),
         credit=_optional(
             "credit",
             lambda: {c: territory.read_credit(raw, c) for c in settings.CROPS},

@@ -70,9 +70,9 @@ class CoreOpenData:
 
 
 class ComplementaryOpenData:
-    """Soil analyses, coca area and farm credit."""
+    """Soil analyses and farm credit."""
 
-    name = "soils, coca and credit"
+    name = "soils and credit"
     essential = False
     threads = 3
     pause_s = 0.0
@@ -91,7 +91,6 @@ class ComplementaryOpenData:
             "magnesio_intercambiable,potasio_intercambiable,fecha_de_an_lisis",
             order="secuencial",
         )
-        yield _query(raw_files.COCA, "acs4-3wgp")
         yield _query(
             raw_files.CREDIT,
             "jjvv-55ck",
