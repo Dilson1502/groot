@@ -1,4 +1,4 @@
-"""Everything the preparation step reads from the raw folder."""
+"""Define what the preparation step reads from the raw folder."""
 
 from collections.abc import Mapping
 import dataclasses
@@ -10,7 +10,7 @@ from src.io.schemas import climate
 
 @dataclasses.dataclass(frozen=True)
 class SourceData:
-    """Raw data already parsed. Optional sources may be None.
+    """Hold the raw data already parsed. Optional sources may be None.
 
     Attributes:
         records: Yield records of both EVA series, before cleaning.
@@ -24,7 +24,6 @@ class SourceData:
         plantation_technology: Coffee area by technology class.
         chirps: CHIRPS rainfall.
         soils: Soil analyses.
-        coca: Hectares of coca.
         credit: Farm credit, by crop.
         world_prices: International prices, one column per crop.
     """
@@ -40,6 +39,5 @@ class SourceData:
     plantation_technology: pd.DataFrame
     chirps: climate.MonthlyCube | None
     soils: pd.DataFrame | None
-    coca: pd.Series | None
     credit: Mapping[str, pd.Series] | None
     world_prices: pd.DataFrame | None

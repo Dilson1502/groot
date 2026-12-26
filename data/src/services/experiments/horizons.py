@@ -65,7 +65,9 @@ def _describe(
         Result of `history.build_ahead`, with the location.
     """
     rows = history.build_ahead(records, years_ahead)
-    return pd.concat([rows, context_blocks.fixed(location, rows)], axis=1)
+    return pd.concat(
+        [rows, context_blocks.repeat_fixed(location, rows)], axis=1
+    )
 
 
 def _split_past_tests(

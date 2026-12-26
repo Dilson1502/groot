@@ -1,4 +1,4 @@
-"""Other open data that could help the prediction, one block per function.
+"""Build blocks of other open data that could help the prediction.
 
 Each function receives the keys (code, year) and returns columns aligned with
 them. Data that change over time enter with a lag of one year: that is what is
@@ -8,10 +8,12 @@ known before harvest.
 import numpy as np
 import pandas as pd
 
+from src.config import units
 from src.transforms import text
 
 _MIN_SOIL_SAMPLES = 5
-# Department names used by the Federation that differ from the official ones.
+_PRICE_YEARS = 3
+# Translate the department names of the Federation that are not official.
 _FEDERATION_DEPARTMENTS = {
     "GUAJIRA": "LA GUAJIRA",
     "N SANTANDER": "NORTE DE SANTANDER",
@@ -19,8 +21,10 @@ _FEDERATION_DEPARTMENTS = {
 }
 
 
-def align(table: pd.DataFrame, records: pd.DataFrame) -> pd.DataFrame:
-    """Takes the rows of a (code, year) table that match each record.
+def align_with_records(
+    table: pd.DataFrame, records: pd.DataFrame
+) -> pd.DataFrame:
+    """Take the rows of a (code, year) table that match each record.
 
     Args:
         table: Table indexed by code and year.
@@ -33,8 +37,10 @@ def align(table: pd.DataFrame, records: pd.DataFrame) -> pd.DataFrame:
     return table.reindex(keys).set_index(records.index)
 
 
-def _lagged(series: pd.Series, keys: pd.DataFrame, lag: int = 1) -> np.ndarray:
-    """Reads the values of earlier years.
+def _read_lagged(
+    series: pd.Series, keys: pd.DataFrame, lag: int = 1
+) -> np.ndarray:
+    """Read the values of earlier years.
 
     Args:
         series: Values by code and year.
@@ -48,8 +54,8 @@ def _lagged(series: pd.Series, keys: pd.DataFrame, lag: int = 1) -> np.ndarray:
     return series.reindex(index).to_numpy()
 
 
-def fixed(table: pd.DataFrame, keys: pd.DataFrame) -> pd.DataFrame:
-    """Repeats the fixed attributes of a municipality every year.
+def repeat_fixed(table: pd.DataFrame, keys: pd.DataFrame) -> pd.DataFrame:
+    """Repeat the fixed attributes of a municipality every year.
 
     Args:
         table: Table indexed by code.
@@ -61,10 +67,10 @@ def fixed(table: pd.DataFrame, keys: pd.DataFrame) -> pd.DataFrame:
     return table.reindex(keys["code"]).set_index(keys.index)
 
 
-def soil_medians(
+def compute_soil_medians(
     soils: pd.DataFrame, municipalities: pd.DataFrame
 ) -> pd.DataFrame:
-    """Computes municipal medians of the soil analyses, matched by name.
+    """Compute municipal medians of the soil analyses, matched by name.
 
     Args:
         soils: Soil analyses with department and name.
@@ -87,26 +93,10 @@ def soil_medians(
     return matched.set_index("code")[variables].add_prefix("soil_")
 
 
-def coca(hectares: pd.Series, keys: pd.DataFrame) -> pd.DataFrame:
-    """Builds the area of coca of the previous year.
-
-    Args:
-        hectares: Hectares by code and year.
-        keys: Records with code and year.
-
-    Returns:
-        One column.
-    """
-    return pd.DataFrame(
-        {"coca_ha_prev": np.nan_to_num(_lagged(hectares, keys))},
-        index=keys.index,
-    )
-
-
-def credit(
+def build_credit(
     amounts: pd.Series, keys: pd.DataFrame, previous_area: pd.Series
 ) -> pd.DataFrame:
-    """Builds the credit of the previous year per hectare.
+    """Build the credit of the previous year per hectare.
 
     It is missing before the source starts.
 
@@ -120,7 +110,7 @@ def credit(
     """
     first = amounts.index.get_level_values("year").min()
     per_ha = (
-        np.nan_to_num(_lagged(amounts, keys))
+        np.nan_to_num(_read_lagged(amounts, keys))
         / previous_area.clip(lower=1).to_numpy()
     )
     covered = (keys["year"] - 1 >= first).to_numpy()
@@ -129,8 +119,10 @@ def credit(
     )
 
 
-def prices(monthly: dict[str, pd.Series], keys: pd.DataFrame) -> pd.DataFrame:
-    """Compares last year's price with the mean of the three before it.
+def compare_prices(
+    monthly: dict[str, pd.Series], keys: pd.DataFrame
+) -> pd.DataFrame:
+    """Compare last year's price with the mean of the three before it.
 
     Args:
         monthly: Monthly prices, by name.
@@ -143,17 +135,17 @@ def prices(monthly: dict[str, pd.Series], keys: pd.DataFrame) -> pd.DataFrame:
     for name, series in monthly.items():
         year = pd.PeriodIndex(series.index).year
         yearly = series.groupby(year).mean().map(np.log)
-        relative = yearly - yearly.shift(1).rolling(3).mean()
+        relative = yearly - yearly.shift(1).rolling(_PRICE_YEARS).mean()
         columns[f"price_{name}_prev"] = relative.reindex(
             keys["year"] - 1
         ).to_numpy()
     return pd.DataFrame(columns, index=keys.index)
 
 
-def plantation_technology(
+def build_plantation_technology(
     areas: pd.DataFrame, municipalities: pd.DataFrame, keys: pd.DataFrame
 ) -> pd.DataFrame:
-    """Builds the departmental share of traditional and aged coffee.
+    """Build the departmental share of traditional and aged coffee.
 
     Args:
         areas: Area by department, year and technology class.
@@ -166,7 +158,7 @@ def plantation_technology(
     areas = areas.copy()
     names = areas["department"].map(text.normalize_name)
     codes = {
-        text.normalize_name(d): c[:2]
+        text.normalize_name(d): c[: units.DEPARTMENT_DIGITS]
         for c, d in zip(
             municipalities["code"], municipalities["department"], strict=True
         )
@@ -178,7 +170,10 @@ def plantation_technology(
         values="thousand_ha",
     )
     total = table["Total"].where(table["Total"] > 0)
-    index = pd.MultiIndex.from_arrays([keys["code"].str[:2], keys["year"] - 1])
+    index = pd.MultiIndex.from_arrays([
+        keys["code"].str[: units.DEPARTMENT_DIGITS],
+        keys["year"] - 1,
+    ])
     shares = {
         "traditional_share_prev": table["Tradicional"] / total,
         "aged_share_prev": table["Tecnificado envejecido"] / total,

@@ -60,8 +60,8 @@ compose up --build`: the backend loads the new data on its own.
 With `REFRESH=1` the pipeline does the following, without code changes:
 
 1. Requests again the sources that publish new versions: yields (EVA), Coffee
-   Federation, ONI, prices, credit, coca, soils, suitability, harvest calendar
-   and municipalities. When one fails or arrives truncated, the previous copy is
+   Federation, ONI, prices, credit, soils, suitability, harvest calendar and
+   municipalities. When one fails or arrives truncated, the previous copy is
    kept and the report says so.
 2. Takes as final year the last one that the EVA have complete. A new year
    triggers the download of its climate and is added to the tests.

@@ -1,10 +1,11 @@
-"""Reads territorial datasets: suitability, soils, coca and credit."""
+"""Read territorial datasets: suitability, soils and credit."""
 
 import pathlib
 
 import pandas as pd
 
 from src.config import settings
+from src.config import units
 from src.io import raw_files
 from src.io.readers import raw_table
 
@@ -27,8 +28,14 @@ SOIL_VARIABLES = {
 }
 
 
+# Take this share of the detection limit for the values below it.
+_BELOW_LIMIT_SHARE = 0.5
+# Leave out the pH values outside this range.
+_PH_RANGE = (3, 10)
+
+
 def read_suitability(raw: pathlib.Path, crop: str) -> pd.DataFrame:
-    """Reads how much of each municipality is in every UPRA class.
+    """Read how much of each municipality is in every UPRA class.
 
     Args:
         raw: Raw data folder.
@@ -54,12 +61,12 @@ def read_suitability(raw: pathlib.Path, crop: str) -> pd.DataFrame:
         aggfunc="sum",
         fill_value=0.0,
     ).reindex(columns=list(SUITABILITY_CLASSES.values()), fill_value=0.0)
-    shares = areas.div(areas.sum(axis=1), axis=0).mul(100)
+    shares = areas.div(areas.sum(axis=1), axis=0).mul(units.PERCENT)
     return shares.add_prefix("suitability_").rename_axis("code")
 
 
 def read_soils(raw: pathlib.Path) -> pd.DataFrame:
-    """Reads the soil analyses.
+    """Read the soil analyses.
 
     Values below the detection limit ("<3,87") are taken as half of that limit.
 
@@ -79,33 +86,13 @@ def read_soils(raw: pathlib.Path) -> pd.DataFrame:
         )
         below_limit = text.str.startswith("<")
         value = pd.to_numeric(text.str.lstrip("<>"), errors="coerce")
-        soils[target] = value.where(~below_limit, value / 2)
-    soils["ph"] = soils["ph"].where(soils["ph"].between(3, 10))
+        soils[target] = value.where(~below_limit, value * _BELOW_LIMIT_SHARE)
+    soils["ph"] = soils["ph"].where(soils["ph"].between(*_PH_RANGE))
     return soils
 
 
-def read_coca(raw: pathlib.Path) -> pd.Series:
-    """Reads the area of coca; no record means zero.
-
-    Args:
-        raw: Raw data folder.
-
-    Returns:
-        Hectares by municipality and year.
-    """
-    table = raw_table.read(raw / raw_files.COCA)
-    years = [c for c in table.columns if c.startswith("_20")]
-    long = table.melt("codmpio", years, "year", "ha")
-    long["ha"] = pd.to_numeric(
-        long["ha"].astype(str).str.replace(",", "."), errors="coerce"
-    ).fillna(0.0)
-    long["year"] = long["year"].str[1:].astype(int)
-    long["code"] = long["codmpio"].str.zfill(5)
-    return long.groupby(["code", "year"])["ha"].sum()
-
-
 def read_credit(raw: pathlib.Path, crop: str) -> pd.Series:
-    """Reads the FINAGRO credit paid out.
+    """Read the FINAGRO credit paid out.
 
     Args:
         raw: Raw data folder.
@@ -117,9 +104,12 @@ def read_credit(raw: pathlib.Path, crop: str) -> pd.Series:
     table = raw_table.read(raw / raw_files.CREDIT)
     table = table[table["cadena"] == _CREDIT_CHAIN[crop]]
     return pd.Series(
-        table["valor"].astype(float).to_numpy() / 1e6,
+        table["valor"].astype(float).to_numpy() / units.MILLION,
         index=pd.MultiIndex.from_arrays(
-            [table["cod_municipio"].str.zfill(5), table["anio"].astype(int)],
+            [
+                table["cod_municipio"].str.zfill(units.MUNICIPALITY_DIGITS),
+                table["anio"].astype(int),
+            ],
             names=["code", "year"],
         ),
     )

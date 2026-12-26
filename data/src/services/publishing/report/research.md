@@ -85,7 +85,6 @@ a farm or a plot.
 | DIVIPOLA | DANE | Codes, names and coordinates of the municipal seats | `gdxc-w37w` |
 | Soil analyses | AGROSAVIA | Laboratory results: pH, organic matter and nutrients | `ch4u-f3i5` |
 | Farm credit | FINAGRO | Credit paid out for each crop, since 2020 | `jjvv-55ck` |
-| Coca area | Ministry of Justice | Hectares detected by municipality and year | `acs4-3wgp` |
 | Coffee statistics | Coffee Federation (FNC) | Monthly national production, domestic price, and area by department and technology | [Page](https://federaciondecafeteros.org/wp/estadisticas-cafeteras/) |
 | World prices | World Bank | Monthly prices of arabica coffee and cocoa | [Page](https://www.worldbank.org/en/research/commodity-markets) |
 | POWER | NASA | Monthly climate at each municipal seat, in cells of about 50 km | [API](https://power.larc.nasa.gov/docs/services/api/) |
@@ -117,8 +116,8 @@ roots.
   least 80% of the records of the year before. Climate is only downloaded up to
   that year.
 - **Missing sources.** The analysis stops without the yields, the climate of
-  NASA or the coordinates. It can go on without soils, coca, credit, world
-  prices or CHIRPS, and the report names the missing ones.
+  NASA or the coordinates. It can go on without soils, credit, world prices or
+  CHIRPS, and the report names the missing ones.
 
 {download_problems}
 
@@ -197,7 +196,6 @@ can learn from the data:
   of the limit. A pH outside 3 to 10 becomes missing. Each municipality gets the
   median of its samples only when it has at least five. They are matched by
   name, without accents or capitals, because that source has no codes.
-- **Coca:** a municipality without a record has zero hectares.
 - **Suitability:** hectares become the percentage of the area in each class.
 - **Coffee Federation:** thousands of 60 kg bags become tons. Its department
   names are matched with the official ones.
@@ -220,8 +218,8 @@ unlikely to.
   deviation of the same month and place in 1991-2006. Those years are earlier
   than the yields, so they reveal nothing about them.
 - **El Niño and La Niña:** the ONI, grouped by the same phases.
-- **Data that change every year,** such as credit, coca, prices and technology,
-  enter with the value of the year before.
+- **Data that change every year,** such as credit, prices and technology, enter
+  with the value of the year before.
 - **Rows:** only municipalities with a yield in the year before. Every model is
   compared on the same rows, {pairs} between both crops.
 
@@ -551,7 +549,6 @@ history.
 | CHIRPS rainfall | 3 | Rainfall in the three phases |
 | Suitability | 5 | Percentage of the area in each class of UPRA: high, medium, low, unsuitable and excluded |
 | Soils | 7 | Median of pH, organic matter, phosphorus, aluminum, calcium, magnesium and potassium |
-| Coca | 1 | Hectares of the year before |
 | Credit | 1 | Credit of the year before for each harvested hectare |
 | Prices | 2 in coffee, 1 in cocoa | World price of the year before against the mean of the three years before it, as a difference of logarithms. In coffee, also the domestic price |
 | Technology | 2, only in coffee | Share of traditional and of aged plantations in the department, the year before |

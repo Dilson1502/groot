@@ -1,4 +1,4 @@
-"""Builds the modeling table: one row per crop, municipality and year."""
+"""Build the modeling table: one row per crop, municipality and year."""
 
 import pandas as pd
 
@@ -18,11 +18,10 @@ HISTORY, LOCATION, CLIMATE, ENSO, CLIMATOLOGY = (
     "enso",
     "climatology",
 )
-CHIRPS, SUITABILITY, SOILS, COCA, CREDIT, PRICES, TECHNOLOGY = (
+CHIRPS, SUITABILITY, SOILS, CREDIT, PRICES, TECHNOLOGY = (
     "chirps",
     "suitability",
     "soils",
-    "coca",
     "credit",
     "prices",
     "technology",
@@ -31,10 +30,10 @@ LOCATION_COLUMNS = ("lat", "lon", "elevation")
 
 
 class ModelingTableBuilder:
-    """Joins history, climate and context in a single table per crop."""
+    """Join history, climate and context in a single table per crop."""
 
     def __init__(self, data: sources.SourceData) -> None:
-        """Creates the builder.
+        """Create the builder.
 
         Args:
             data: Raw data already parsed.
@@ -42,7 +41,7 @@ class ModelingTableBuilder:
         self._data = data
 
     def build(self, valid: pd.DataFrame, crop: str) -> modeling.ModelingTable:
-        """Builds the table of one crop.
+        """Build the table of one crop.
 
         Args:
             valid: Cleaned yield records of every crop.
@@ -54,8 +53,8 @@ class ModelingTableBuilder:
         """
         records = valid[valid["crop"] == crop].reset_index(drop=True)
         power, first_year = self._data.power, int(records["year"].min())
-        climate = self._by_phase(power, crop, first_year)
-        enso = self._by_phase(
+        climate = self._aggregate_by_phase(power, crop, first_year)
+        enso = self._aggregate_by_phase(
             anomalies.build_oni_cube(
                 self._data.oni, power.codes, power.last_year
             ),
@@ -67,14 +66,16 @@ class ModelingTableBuilder:
         ]
         parts = {
             HISTORY: history.build_history(records),
-            LOCATION: context_blocks.fixed(location, records),
-            CLIMATE: context_blocks.align(climate, records),
-            ENSO: context_blocks.align(enso, records),
-            CLIMATOLOGY: context_blocks.fixed(self._climatology(), records),
-            **self._context(crop, records, first_year),
+            LOCATION: context_blocks.repeat_fixed(location, records),
+            CLIMATE: context_blocks.align_with_records(climate, records),
+            ENSO: context_blocks.align_with_records(enso, records),
+            CLIMATOLOGY: context_blocks.repeat_fixed(
+                self._average_climate(), records
+            ),
+            **self._build_context(crop, records, first_year),
         }
         blocks = {name: tuple(part.columns) for name, part in parts.items()}
-        # The history block includes coordinates and elevation by definition.
+        # Include coordinates and elevation in the history, by definition.
         blocks[HISTORY] += LOCATION_COLUMNS
         rows = pd.concat(
             [records[["crop", "code", "year", "yield_t_ha"]], *parts.values()],
@@ -83,10 +84,10 @@ class ModelingTableBuilder:
         rows = rows[rows["lag1"].notna()].reset_index(drop=True)
         return modeling.ModelingTable(crop, rows, blocks, climate.join(enso))
 
-    def _by_phase(
+    def _aggregate_by_phase(
         self, cube: climate_schemas.MonthlyCube, crop: str, first_year: int
     ) -> pd.DataFrame:
-        """Aggregates a cube by crop phase.
+        """Aggregate a cube by crop phase.
 
         Args:
             cube: Monthly climate.
@@ -103,8 +104,8 @@ class ModelingTableBuilder:
             range(first_year, cube.last_year + 1),
         )
 
-    def _climatology(self) -> pd.DataFrame:
-        """Averages the climate of the baseline period.
+    def _average_climate(self) -> pd.DataFrame:
+        """Average the climate of the baseline period.
 
         Returns:
             Table indexed by code, with one column per variable.
@@ -117,10 +118,10 @@ class ModelingTableBuilder:
             columns=[f"level_{v}" for v in power.variables],
         )
 
-    def _context(
+    def _build_context(
         self, crop: str, records: pd.DataFrame, first_year: int
     ) -> dict[str, pd.DataFrame]:
-        """Builds the complementary blocks.
+        """Build the complementary blocks.
 
         Args:
             crop: Crop.
@@ -132,15 +133,17 @@ class ModelingTableBuilder:
         """
         data = self._data
         parts = {
-            SUITABILITY: context_blocks.fixed(data.suitability[crop], records)
+            SUITABILITY: context_blocks.repeat_fixed(
+                data.suitability[crop], records
+            )
         }
         if data.soils is not None:
-            parts[SOILS] = context_blocks.fixed(
-                context_blocks.soil_medians(data.soils, data.municipalities),
+            parts[SOILS] = context_blocks.repeat_fixed(
+                context_blocks.compute_soil_medians(
+                    data.soils, data.municipalities
+                ),
                 records,
             )
-        if data.coca is not None:
-            parts[COCA] = context_blocks.coca(data.coca, records)
         if data.credit is not None:
             area = records.set_index(["code", "year"])["harvested_ha"]
             previous_area = area.reindex(
@@ -149,20 +152,20 @@ class ModelingTableBuilder:
                     records["year"] - 1,
                 ])
             )
-            parts[CREDIT] = context_blocks.credit(
+            parts[CREDIT] = context_blocks.build_credit(
                 data.credit[crop], records, previous_area
             )
         if data.world_prices is not None:
             monthly = {"world": data.world_prices[crop]}
             if crop == settings.COFFEE:
                 monthly["domestic"] = data.domestic_price
-            parts[PRICES] = context_blocks.prices(monthly, records)
+            parts[PRICES] = context_blocks.compare_prices(monthly, records)
         if data.chirps is not None:
-            parts[CHIRPS] = context_blocks.align(
-                self._by_phase(data.chirps, crop, first_year), records
+            parts[CHIRPS] = context_blocks.align_with_records(
+                self._aggregate_by_phase(data.chirps, crop, first_year), records
             )
         if crop == settings.COFFEE:
-            parts[TECHNOLOGY] = context_blocks.plantation_technology(
+            parts[TECHNOLOGY] = context_blocks.build_plantation_technology(
                 data.plantation_technology, data.municipalities, records
             )
         return parts

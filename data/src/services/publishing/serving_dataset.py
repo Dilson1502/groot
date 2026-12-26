@@ -46,12 +46,12 @@ _SOURCES = (
     ("eva_new", raw_files.EVA_NEW, _OPEN_DATA + "uejq-wxrr"),
     (
         "suitability_coffee",
-        raw_files.SUITABILITY["coffee"],
+        raw_files.SUITABILITY[settings.COFFEE],
         _OPEN_DATA + "kwvf-nwea",
     ),
     (
         "suitability_cocoa",
-        raw_files.SUITABILITY["cocoa"],
+        raw_files.SUITABILITY[settings.COCOA],
         _OPEN_DATA + "jdjx-qer4",
     ),
     ("municipalities", raw_files.MUNICIPALITIES, _OPEN_DATA + "gdxc-w37w"),
