@@ -16,8 +16,8 @@ import {shareBar} from './marks.js';
 
 /**
  * @import {
- *   Assessment, ClassifiedAssessment, ForecastValidation, Metadata, SheetContent,
- *   Site, SuitabilityClass,
+ *   Assessment, ClassifiedAssessment, ComparisonTest, ForecastValidation,
+ *   Metadata, SheetContent, Site, SuitabilityClass,
  * } from '../types.js'
  */
 
@@ -286,6 +286,32 @@ export function comparisonSheet(assessments) {
   return {
     title: TABLE.title,
     content: [scrollingTable([TABLE.headers[0], ...names], rows, 'ranges')],
+  };
+}
+
+/**
+ * Tells how often the forecast knew which municipality would yield more.
+ * @param {ComparisonTest} test Test of the comparison.
+ * @param {number} testedYears Past years of the test.
+ * @return {SheetContent} The details.
+ */
+export function oddsSheet(test, testedYears) {
+  const {ODDS} = messages;
+  const rows = test.odds.map((group, i) => [
+    ODDS.gap(group.min_gap_pct, test.odds[i + 1]?.min_gap_pct ?? null),
+    messages.formatPercent(group.win_pct),
+    messages.formatPercent(group.tie_pct),
+  ]);
+  return {
+    title: ODDS.title,
+    content: [
+      paragraph(ODDS.intro(testedYears)),
+      scrollingTable(ODDS.headers, rows),
+      paragraph(ODDS.simpleRule(test)),
+      ...(test.favorite_supported ? [] : [paragraph(ODDS.notSupported)]),
+      ...(test.floor_supported ? [paragraph(ODDS.floor, 'soft')] : []),
+      ...(test.ceiling_supported ? [paragraph(ODDS.ceiling, 'soft')] : []),
+    ],
   };
 }
 

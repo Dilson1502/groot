@@ -16,6 +16,20 @@ _ACCURACY = {
     "spearman_ci_high": 0.5,
 }
 
+_COMPARISON = dataset.ComparisonTest(
+    favorite_supported=True,
+    floor_supported=True,
+    ceiling_supported=False,
+    score=64,
+    ci_low=58,
+    ci_high=70,
+    last_yield_score=61,
+    odds=(
+        dataset.ComparisonOdds(0, 52, 5, "tied"),
+        dataset.ComparisonOdds(40, 75, 2, "clear"),
+    ),
+)
+
 
 def _municipality(i: int) -> dataset.Municipality:
     """One of ten municipalities in a row, with growing relative yields."""
@@ -59,8 +73,8 @@ def _dataset(supported: bool) -> dataset.Dataset:
         tercile_cuts=dict.fromkeys(("old", "new", "all"), (0.9, 1)),
         forecast=dataset.ForecastValidation(
             years=(
-                dataset.ForecastYear(2026, 10, 79, 48, 2019, 60),
-                dataset.ForecastYear(2027, 8, 78, 47, 2020, 57),
+                dataset.ForecastYear(2026, 10, 79, 48, 2019, 60, _COMPARISON),
+                dataset.ForecastYear(2027, 8, 78, 47, 2020, 57, None),
             ),
             r2_previous_year=0.2,
             r2_model=0.3,

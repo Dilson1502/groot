@@ -9,6 +9,7 @@ import pandas as pd
 from src.config import settings
 from src.io.schemas import serving
 from src.services.experiments import base
+from src.services.experiments import comparisons
 
 # The nominal 80% minus a margin of five points, set before the first test.
 MIN_COVERAGE_PCT = 75
@@ -112,6 +113,85 @@ def years(
             worst_coverage_pct=round(r.worst_coverage_pct, 1),
         )
         for r in rows
+    ]
+
+
+def _shown_comparisons(
+    tables: dict[str, pd.DataFrame], name: str
+) -> pd.DataFrame:
+    """Keeps the main count of the years that are shown.
+
+    Args:
+        tables: Delivered tables, by name.
+        name: Table of the comparisons.
+
+    Returns:
+        Its rows.
+    """
+    horizons = tables["horizon_validation"]
+    shown = horizons.loc[horizons["shown"], ["crop", "years_ahead"]]
+    table = tables[name]
+    own = table[table["figures"] == comparisons.OWN_FIGURES]
+    return own.merge(shown, on=["crop", "years_ahead"])
+
+
+def comparison_tests(
+    tables: dict[str, pd.DataFrame], last_year: int
+) -> list[serving.ComparisonTest]:
+    """Builds what can be said about two municipalities.
+
+    Args:
+        tables: Delivered tables, by name.
+        last_year: Last year with data.
+
+    Returns:
+        One row per crop and predicted year.
+    """
+    rows: Iterable[Any] = _shown_comparisons(
+        tables, "comparison_validation"
+    ).itertuples()
+    return [
+        serving.ComparisonTest(
+            crop=r.crop,
+            year=last_year + r.years_ahead,
+            favorite_supported=r.favorite_supported,
+            floor_supported=r.floor_supported,
+            ceiling_supported=r.ceiling_supported,
+            score=round(r.score, 1),
+            ci_low=round(r.score_ci_low, 1),
+            ci_high=round(r.score_ci_high, 1),
+            last_yield_score=round(r.last_yield_score, 1),
+        )
+        for r in rows
+    ]
+
+
+def comparison_odds(
+    tables: dict[str, pd.DataFrame], last_year: int
+) -> list[serving.ComparisonOdds]:
+    """Builds how often the higher central value won.
+
+    Args:
+        tables: Delivered tables, by name.
+        last_year: Last year with data.
+
+    Returns:
+        One row per crop, predicted year and group with pairs.
+    """
+    rows: Iterable[Any] = _shown_comparisons(
+        tables, "comparison_odds"
+    ).itertuples()
+    return [
+        serving.ComparisonOdds(
+            crop=r.crop,
+            year=last_year + r.years_ahead,
+            min_gap_pct=r.min_gap_pct,
+            win_pct=round(r.win_pct, 1),
+            tie_pct=round(r.tie_pct, 1),
+            verdict=r.verdict,
+        )
+        for r in rows
+        if r.n_pairs
     ]
 
 

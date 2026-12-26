@@ -1,6 +1,10 @@
 /** @fileoverview Tests of the page logic: node --test frontend/tests/app.test.mjs */
 
-/** @import {Crop, Municipality, Point, YearRecord} from '../src/types.js' */
+/**
+ * @import {
+ *   ComparisonTest, Crop, Municipality, Point, YearRecord, YieldForecast,
+ * } from '../src/types.js'
+ */
 
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -34,9 +38,9 @@ import {
 } from '../src/services/municipality_list.js';
 import {Selection} from '../src/services/selection.js';
 import {
+  compareForecasts,
   countOwnYears,
   periodLabels,
-  rangeOverlap,
   timesInTen,
   yearlyRainfall,
 } from '../src/services/summaries.js';
@@ -290,15 +294,85 @@ test('damaged or outdated storage does not break the page', () => {
   assert.deepEqual(valid.of('cocoa'), []);
 });
 
-test('tells whether all, some or no ranges overlap', () => {
-  const [low, middle, high] = [
-    {low_t_ha: 0.5, high_t_ha: 1},
-    {low_t_ha: 0.9, high_t_ha: 1.5},
-    {low_t_ha: 1.4, high_t_ha: 2},
-  ];
-  assert.equal(rangeOverlap([low, middle]), 'all');
-  assert.equal(rangeOverlap([low, middle, high]), 'some');
-  assert.equal(rangeOverlap([low, high]), 'none');
+/**
+ * Creates the forecast of a municipality.
+ * @param {string} name Name.
+ * @param {number} low Lower limit.
+ * @param {number} center Central value.
+ * @param {number} high Upper limit.
+ * @return {{name: string, forecast: YieldForecast}} The forecast.
+ */
+function predicted(name, low, center, high) {
+  const inner = {inner_low_t_ha: center, inner_high_t_ha: center};
+  return {
+    name,
+    forecast: {
+      ...inner,
+      year: 2026,
+      low_t_ha: low,
+      yield_t_ha: center,
+      high_t_ha: high,
+    },
+  };
+}
+
+/** @type {ComparisonTest} */
+const COMPARISON_TEST = {
+  favorite_supported: true,
+  floor_supported: true,
+  ceiling_supported: true,
+  score: 64,
+  last_yield_score: 61,
+  odds: [
+    {min_gap_pct: 0, win_pct: 52, tie_pct: 5, verdict: 'tied'},
+    {min_gap_pct: 10, win_pct: 69.9, tie_pct: 3, verdict: 'slight'},
+    {min_gap_pct: 40, win_pct: 80, tie_pct: 1, verdict: 'clear'},
+  ],
+};
+
+test('the comparison names the favorite, the safest and the highest', () => {
+  const safe = predicted('A', 0.9, 1, 1.2);
+  const strong = predicted('B', 0.5, 1.2, 2);
+  const {favorite, safest, highest} = compareForecasts(
+    [safe, strong],
+    COMPARISON_TEST,
+  );
+  // 69.9% is not 7 out of 10.
+  assert.deepEqual(favorite, {
+    first: 'B',
+    second: 'A',
+    isTied: false,
+    times: 6,
+  });
+  assert.deepEqual(safest, {name: 'A', value: 0.9});
+  assert.deepEqual(highest, {name: 'B', value: 2});
+  const near = predicted('C', 0.9, 1.19, 2);
+  const close = compareForecasts([safe, strong, near], COMPARISON_TEST);
+  assert.equal(close.favorite?.second, 'C');
+  assert.ok(close.favorite?.isTied);
+  // Two that look the same are not told apart.
+  assert.equal(close.safest, null);
+  assert.equal(close.highest, null);
+});
+
+test('the comparison only says what passed the test', () => {
+  const pair = [predicted('A', 0.9, 1, 1.2), predicted('B', 0.5, 2, 3)];
+  const nothing = {favorite: null, safest: null, highest: null};
+  const failed = {
+    ...COMPARISON_TEST,
+    favorite_supported: false,
+    floor_supported: false,
+    ceiling_supported: false,
+  };
+  assert.deepEqual(compareForecasts(pair, failed), nothing);
+  assert.deepEqual(compareForecasts(pair, null), nothing);
+  assert.deepEqual(compareForecasts([pair[0]], COMPARISON_TEST), nothing);
+});
+
+test('the comparison reads well in Spanish before an "i"', () => {
+  const {tied} = MESSAGES.es.COMPARISON;
+  assert.match(tied('Garzón', 'Íquira'), /Garzón e Íquira /);
+  assert.match(tied('Íquira', 'Garzón'), /Íquira y Garzón /);
 });
 
 test('the history breaks its line, and only own figures count', () => {
@@ -393,6 +467,7 @@ test('the forecast says how often it was right and what is not proven', () => {
       inner_coverage_pct: 41,
       worst_year: 2017,
       worst_coverage_pct: 39,
+      comparison: null,
     })),
     r2_previous_year: 0.26,
     r2_model: 0.22,

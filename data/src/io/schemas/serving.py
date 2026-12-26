@@ -156,6 +156,42 @@ class ForecastYear:
 
 
 @dataclasses.dataclass(frozen=True)
+class ComparisonTest:
+    """What the forecast of a year can tell about two municipalities.
+
+    The score is the one of the municipality with the higher central value in
+    past years: 100 per win, 50 per tie. Guessing gives 50. `last_yield_score`
+    is that of choosing the one with the higher last known yield.
+    """
+
+    crop: str
+    year: int
+    favorite_supported: bool
+    floor_supported: bool
+    ceiling_supported: bool
+    score: float
+    ci_low: float
+    ci_high: float
+    last_yield_score: float
+
+
+@dataclasses.dataclass(frozen=True)
+class ComparisonOdds:
+    """How often the higher central value won, by size of the difference.
+
+    `min_gap_pct` is the lower end of the group: the difference between the two
+    central values, as a percentage of their mean.
+    """
+
+    crop: str
+    year: int
+    min_gap_pct: int
+    win_pct: float
+    tie_pct: float
+    verdict: str
+
+
+@dataclasses.dataclass(frozen=True)
 class Source:
     """External source and the date of its last download."""
 
@@ -199,5 +235,7 @@ class ServingDataset:
     yield_forecasts: list[YieldForecast]
     forecast_validation: list[ForecastValidation]
     forecast_years: list[ForecastYear]
+    comparison_tests: list[ComparisonTest]
+    comparison_odds: list[ComparisonOdds]
     sources: list[Source]
     publication: list[Publication]
