@@ -39,6 +39,26 @@ taken.
 - **Location intervals** resample departments, because nearby municipalities are
   alike.
 
+## Forecast
+
+Written before computing any range or its accuracy. The model was not blind: the
+errors of every model in 2013-2025 were already known.
+
+- **Model:** the ridge regression with the history, because it had the lowest
+  squared error in future years for both crops and climate added nothing that
+  can be proven. It only needs data that exist when the year starts.
+- **What is forecast:** the year after the last one with data, only in
+  municipalities with a yield in that last year, which are the ones where the
+  model was tested.
+- **Range:** the forecast plus the 10th and the 90th percentiles of the errors
+  made in earlier test years, by crop. It should contain 80% of the yields. The
+  range of a tested year only uses errors of the years before it, and at least
+  three of them, so the ranges are tested since 2016.
+- **Rule to show it, by crop:** the range contains at least 75% of the yields in
+  all the tested years and also since 2019, and the forecast beats repeating the
+  previous year, with an interval of the change in R² above zero. Otherwise the
+  page says that there is no reliable forecast.
+
 ## App
 
 - **The rule to show a zone changed after seeing results.** The original one,
