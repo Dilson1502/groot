@@ -392,7 +392,7 @@ flowchart LR
 
 - **No model runs in the application.** The forecasts only change when the data
   change, so the pipeline calculates them once and stores them. An answer is
-  fast, and it is always one that was tested.
+  fast, and it comes from a method that was tested.
 - **The data are replaced at once.** Someone who is reading sees the old version
   or the new one, never a mix.
 - **Mistakes are explained.** If a point is not in Colombia, the application
