@@ -6,7 +6,7 @@
 
 3. **Does location help to choose where to sow?** Test: decide with 2007-2018 from the ten neighboring municipalities and look at what happened in 2019-2025. In coffee, only as rough guidance: it ranks zones but misses the level. Rank correlation 0.36 (95% CI: 0.19 to 0.48), R² -0.09; the municipalities marked as high yielded 1.04 times the national mean and those marked as low, 0.89. In cocoa, the neighbors do not help to choose. Rank correlation 0.11 (95% CI: -0.02 to 0.21), R² -0.41; the municipalities marked as high yielded 1.03 times the national mean and those marked as low, 0.97. The best of the other models (ridge: coordinates and elevation) barely ranks: 0.18 (95% CI: 0.09 to 0.24), with 1.03 against 0.94. It is a weak signal, picked among several models, and is not enough to choose a site.
 
-4. **Can the next years be forecast?** Only as a range. Test: predict each year with the earlier ones and give a range that should contain 80% of the yields. In coffee, it contained 80% of the yields, and 39% in the worst year (2017); the central value does not provably improve on repeating the previous year (change in R² -0.041 (95% CI: -0.174 to 0.158)). In cocoa, it contained 79% of the yields, and 47% in the worst year (2019); the central value does not provably improve on repeating the previous year (change in R² 0.045 (95% CI: -0.016 to 0.123)). The years ahead that can be shown, with the share of yields that their ranges contained: 2 in coffee (between 80% and 81%); 4 in cocoa (between 78% and 83%).
+4. **Can the next years be forecast?** Only as a range. Test: predict each year with the earlier ones and give a range that should contain 80% of the yields. In coffee, it contained 80% of the yields, and 39% in the worst year (2017); the central value does not provably improve on repeating the previous year (change in R² -0.041 (95% CI: -0.174 to 0.158)). In cocoa, it contained 79% of the yields, and 47% in the worst year (2019); the central value does not provably improve on repeating the previous year (change in R² 0.045 (95% CI: -0.016 to 0.123)). The years ahead that can be shown, with the share of yields that their ranges contained: 2 in coffee (between 80% and 81%); 4 in cocoa (between 78% and 83%). Between two municipalities, choosing the one with the higher central value for the next year scores, where guessing gives 50 and always being right gives 100: 66 in coffee (it can be used to name a favorite); 60 in cocoa (it can be used to name a favorite).
 
 R² measures how much of the yield differences is predicted: 1 is perfect and 0 is the same as always predicting the mean. 95% CI is the confidence interval. A contribution only counts as proven when its interval does not include zero.
 
@@ -408,6 +408,77 @@ The same method, with its own models for each number of years ahead and only wit
 | cocoa | 5 | 2 | 83 | 83 (2025) | 0.52 | 0.0579 | 0.0690 | 0.0594 | no | no |
 
 A year is shown when it has at least 4 tested years, its range contained at least 75% of the yields, its pinball loss is lower than that of both simple ranges and the years before it are shown too. The next year is always shown, as explained above.
+
+**Which of two municipalities would yield more.** Every two municipalities of the same tested year are compared. The favorite is the one with the higher central value: it scores 100 when it yields more, 50 when they tie and 0 otherwise, so guessing gives 50. "own figures" leaves out the pairs with a yield copied from the previous year or adjusted like the rest of the country. The simple rule chooses the one with the higher last known yield:
+
+| Crop | Years ahead | Figures | Tested years | Pairs | Score | Simple rule | Change | Favorite named |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| coffee | 1 | own figures | 10 | 991172 | 66.1 (95% CI: 62.8 to 70.0) | 67.5 | -1.4 (95% CI: -3.7 to 0.4) | yes |
+| coffee | 1 | all | 10 | 1894746 | 74.8 (95% CI: 68.4 to 81.2) | 79.0 | -4.2 (95% CI: -6.4 to -1.9) | yes |
+| coffee | 2 | own figures | 8 | 809897 | 62.8 (95% CI: 60.4 to 65.0) | 63.0 | -0.2 (95% CI: -4.1 to 2.9) | yes |
+| coffee | 2 | all | 8 | 1515442 | 64.2 (95% CI: 61.4 to 67.8) | 66.5 | -2.2 (95% CI: -5.8 to 1.1) | yes |
+| cocoa | 1 | own figures | 10 | 348589 | 60.5 (95% CI: 54.6 to 69.6) | 60.7 | -0.2 (95% CI: -0.7 to 0.4) | yes |
+| cocoa | 1 | all | 10 | 1462046 | 76.4 (95% CI: 69.4 to 82.1) | 77.1 | -0.7 (95% CI: -1.2 to -0.3) | yes |
+| cocoa | 2 | own figures | 8 | 280634 | 55.2 (95% CI: 51.8 to 61.3) | 55.8 | -0.6 (95% CI: -2.0 to 0.6) | yes |
+| cocoa | 2 | all | 8 | 1163797 | 66.5 (95% CI: 59.8 to 73.1) | 68.0 | -1.5 (95% CI: -2.5 to -0.5) | yes |
+| cocoa | 3 | own figures | 6 | 171347 | 55.8 (95% CI: 52.7 to 59.9) | 54.8 | 0.9 (95% CI: -1.3 to 2.6) | yes |
+| cocoa | 3 | all | 6 | 876790 | 59.6 (95% CI: 55.6 to 64.2) | 62.0 | -2.4 (95% CI: -5.3 to 0.3) | yes |
+| cocoa | 4 | own figures | 4 | 64993 | 56.7 (95% CI: 52.8 to 61.4) | 57.9 | -1.2 (95% CI: -5.2 to 1.6) | yes |
+| cocoa | 4 | all | 4 | 585166 | 57.9 (95% CI: 54.6 to 61.5) | 60.2 | -2.4 (95% CI: -5.1 to 0.2) | yes |
+
+A favorite is named when its score is provably above 50 in both counts and the simple rule is not provably better. The next table tests the limits. Lower risk: how much more often the municipality with the lower lower limit ended below the higher one of the two. Higher potential: how much more often the one with the higher upper limit ended above the lower one of the two. Both are in percentage points, and each is named when it is provably above zero in both counts:
+
+| Crop | Years ahead | Figures | Lower risk | Named | Higher potential | Named |
+| --- | --- | --- | --- | --- | --- | --- |
+| coffee | 1 | own figures | 15.4 (95% CI: 8.9 to 22.8) | yes | 8.8 (95% CI: 3.9 to 15.8) | yes |
+| coffee | 1 | all | 19.4 (95% CI: 12.5 to 27.8) | yes | 16.6 (95% CI: 7.9 to 27.1) | yes |
+| coffee | 2 | own figures | 10.5 (95% CI: 4.1 to 16.4) | yes | 2.3 (95% CI: -1.0 to 7.2) | no |
+| coffee | 2 | all | 9.6 (95% CI: 5.5 to 14.4) | yes | 7.6 (95% CI: 0.8 to 16.5) | no |
+| cocoa | 1 | own figures | 13.4 (95% CI: 7.6 to 22.7) | yes | 14.0 (95% CI: 7.0 to 24.1) | yes |
+| cocoa | 1 | all | 32.8 (95% CI: 24.0 to 41.4) | yes | 33.7 (95% CI: 25.2 to 42.0) | yes |
+| cocoa | 2 | own figures | 4.5 (95% CI: 1.0 to 9.2) | yes | 5.8 (95% CI: 1.5 to 12.0) | yes |
+| cocoa | 2 | all | 10.9 (95% CI: 6.0 to 17.2) | yes | 14.6 (95% CI: 8.9 to 21.2) | yes |
+| cocoa | 3 | own figures | 5.3 (95% CI: 0.8 to 9.5) | yes | 5.2 (95% CI: 0.5 to 11.6) | yes |
+| cocoa | 3 | all | 4.6 (95% CI: 1.9 to 7.4) | yes | 7.7 (95% CI: 4.1 to 11.3) | yes |
+| cocoa | 4 | own figures | 3.8 (95% CI: -1.1 to 7.7) | no | 9.3 (95% CI: 3.8 to 15.0) | yes |
+| cocoa | 4 | all | 3.2 (95% CI: 0.4 to 6.1) | no | 7.9 (95% CI: 4.5 to 11.1) | yes |
+
+Pairs by difference between their central values, with "own figures". The favorite is clear from 70% of wins and slight from 60%, if its score is provably above 50:
+
+| Crop | Years ahead | Difference | Pairs | % wins | % ties | Score | Favorite |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| coffee | 1 | from 0% | 225339 | 52.6 | 4.9 | 55.1 (95% CI: 53.4 to 56.6) | tied |
+| coffee | 1 | from 5% | 168863 | 59.9 | 4.0 | 61.9 (95% CI: 58.2 to 65.4) | tied |
+| coffee | 1 | from 10% | 232181 | 65.9 | 3.1 | 67.5 (95% CI: 61.0 to 72.3) | slight |
+| coffee | 1 | from 20% | 246662 | 71.7 | 2.4 | 72.9 (95% CI: 64.4 to 80.8) | clear |
+| coffee | 1 | from 40% | 118127 | 74.8 | 2.4 | 76.1 (95% CI: 69.3 to 90.5) | clear |
+| coffee | 2 | from 0% | 304032 | 53.8 | 3.4 | 55.5 (95% CI: 53.4 to 57.6) | tied |
+| coffee | 2 | from 5% | 183052 | 60.4 | 3.1 | 61.9 (95% CI: 57.1 to 66.6) | slight |
+| coffee | 2 | from 10% | 181000 | 64.2 | 3.2 | 65.8 (95% CI: 61.9 to 69.5) | slight |
+| coffee | 2 | from 20% | 127932 | 73.4 | 3.0 | 74.9 (95% CI: 67.9 to 79.4) | clear |
+| coffee | 2 | from 40% | 13881 | 80.1 | 1.5 | 80.8 (95% CI: 58.0 to 90.2) | clear |
+| cocoa | 1 | from 0% | 51947 | 46.6 | 8.3 | 50.8 (95% CI: 48.3 to 53.8) | tied |
+| cocoa | 1 | from 5% | 29132 | 50.5 | 7.9 | 54.4 (95% CI: 50.6 to 58.5) | tied |
+| cocoa | 1 | from 10% | 74912 | 54.4 | 7.0 | 57.9 (95% CI: 54.2 to 63.5) | tied |
+| cocoa | 1 | from 20% | 105714 | 58.8 | 7.2 | 62.4 (95% CI: 55.4 to 72.3) | tied |
+| cocoa | 1 | from 40% | 86884 | 65.4 | 5.6 | 68.3 (95% CI: 56.3 to 84.8) | slight |
+| cocoa | 2 | from 0% | 55845 | 47.2 | 8.0 | 51.2 (95% CI: 49.5 to 53.1) | tied |
+| cocoa | 2 | from 5% | 35817 | 48.0 | 8.4 | 52.2 (95% CI: 49.7 to 56.0) | tied |
+| cocoa | 2 | from 10% | 73645 | 52.3 | 7.7 | 56.1 (95% CI: 52.9 to 61.3) | tied |
+| cocoa | 2 | from 20% | 79948 | 54.5 | 7.1 | 58.1 (95% CI: 53.0 to 67.9) | tied |
+| cocoa | 2 | from 40% | 35379 | 53.2 | 6.0 | 56.2 (95% CI: 46.3 to 80.3) | tied |
+| cocoa | 3 | from 0% | 41534 | 47.3 | 8.9 | 51.8 (95% CI: 49.4 to 54.1) | tied |
+| cocoa | 3 | from 5% | 29948 | 50.3 | 8.7 | 54.6 (95% CI: 51.3 to 59.6) | tied |
+| cocoa | 3 | from 10% | 47851 | 52.2 | 8.4 | 56.4 (95% CI: 52.2 to 62.9) | tied |
+| cocoa | 3 | from 20% | 38611 | 53.4 | 7.9 | 57.4 (95% CI: 52.1 to 65.4) | tied |
+| cocoa | 3 | from 40% | 13403 | 60.6 | 6.7 | 63.9 (95% CI: 53.8 to 74.3) | slight |
+| cocoa | 4 | from 0% | 17095 | 45.6 | 10.8 | 51.0 (95% CI: 48.2 to 53.7) | tied |
+| cocoa | 4 | from 5% | 13334 | 49.3 | 10.3 | 54.4 (95% CI: 50.4 to 59.9) | tied |
+| cocoa | 4 | from 10% | 18875 | 53.4 | 10.6 | 58.7 (95% CI: 52.7 to 65.7) | tied |
+| cocoa | 4 | from 20% | 11253 | 57.8 | 10.0 | 62.8 (95% CI: 55.2 to 77.3) | tied |
+| cocoa | 4 | from 40% | 4436 | 56.4 | 10.0 | 61.4 (95% CI: 48.7 to 88.6) | tied |
+
+The pairs share years and municipalities, so there is much less evidence than their number suggests. With few tested years the intervals are too narrow.
 
 ## Limits
 

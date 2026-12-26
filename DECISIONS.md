@@ -153,6 +153,18 @@ help to decide.
   above the lower of the two upper limits more often than the other.
 - **When a rule is not met,** the page leaves out what it would have said and
   only shows the two limits of each municipality.
+- **Result:** a favorite can be named in every year that is shown, but the
+  advantage is modest, and smaller in cocoa, where most pairs are almost tied.
+  Choosing by the last known yield does about as well, and it is
+  provably better in the next year, and in the second one of cocoa, when the
+  copied and adjusted figures count. The odds therefore tell how much the past
+  separates two municipalities, not that the model adds something. Lower risk is not proven for the fourth year of cocoa,
+  nor higher potential for the second year of coffee. No rule was changed after
+  seeing this.
+- **Limits:** the same years serve every pair, so a few tested years weigh a lot
+  and the intervals of the longest horizons are too narrow. The odds are those
+  of all the pairs with a similar difference, not of the two chosen
+  municipalities. They speak of reported municipal means, not of plots.
 
 ## App
 
@@ -177,6 +189,11 @@ help to decide.
   of coffee and cocoa cannot be compared, so the page never mixes them. It
   compares municipalities, not plots: the level of the zone is that of the seat,
   and no coordinates are stored in the browser.
+- **The comparison says who would yield more, and who risks less,** instead of
+  warning that the ranges overlap. The times out of ten are rounded down. With
+  three or four municipalities, it compares the two with the highest central
+  values, orders the list by that value and names the one with less risk and the
+  one with more potential. The figures of the test open on request.
 - **Short page, details on request.** The page shows the range of the forecast,
   how often it was right and its worst year; each figure opens its explanation.
   What limits the reliability is never only in the details.
