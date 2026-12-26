@@ -15,6 +15,8 @@ _CONFIG = pathlib.Path(__file__).parents[1] / "alembic.ini"
 _DATABASE = "migrations_test"
 _DROP = f"DROP DATABASE IF EXISTS {_DATABASE} WITH (FORCE)"
 _TABLES = {
+    "comparison_odds",
+    "comparison_tests",
     "crop_periods",
     "crop_records",
     "crop_validation",

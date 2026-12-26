@@ -30,3 +30,9 @@ FROM unnest(ARRAY['coffee', 'cocoa']) AS crop;
 INSERT INTO serving.forecast_years
 SELECT crop, 2026, 10, 80, 50, 2019, 60
 FROM unnest(ARRAY['coffee', 'cocoa']) AS crop;
+INSERT INTO serving.comparison_tests
+SELECT crop, 2026, true, true, true, 60, 55, 65, 58
+FROM unnest(ARRAY['coffee', 'cocoa']) AS crop;
+INSERT INTO serving.comparison_odds
+SELECT crop, 2026, 0, 60, 5, 'slight'
+FROM unnest(ARRAY['coffee', 'cocoa']) AS crop;

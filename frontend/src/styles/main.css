@@ -866,6 +866,13 @@ body[data-tab='guide'] #guide {
   justify-content: space-between;
   gap: 0.25rem 1rem;
 }
+.outlook {
+  flex-basis: 100%;
+}
+.outlook-main {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
 .compared-list {
   display: flex;
   flex-direction: column;

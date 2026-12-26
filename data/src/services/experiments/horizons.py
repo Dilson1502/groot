@@ -11,7 +11,9 @@ from src.config import settings
 from src.io.schemas import modeling
 from src.modeling.evaluation import ranges
 from src.modeling.models import quantiles
+from src.services.experiments import comparisons
 from src.services.experiments import forecast
+from src.transforms.eva import audit
 from src.transforms.features import context_blocks
 from src.transforms.features import history
 from src.transforms.features import modeling_table
@@ -36,6 +38,8 @@ class _Horizon:
         columns: Features.
         past: Quantiles of the rows of past years, before correcting them.
             They are missing where there was no forecast.
+        limits: The same quantiles, corrected with what was known at the time.
+            They are also missing in the first years.
     """
 
     crop: str
@@ -44,13 +48,20 @@ class _Horizon:
     rows: pd.DataFrame
     columns: list[str]
     past: np.ndarray
+    limits: np.ndarray
 
 
 class SeveralYearsForecast:
     """Forecasts each of the next years with its own models."""
 
     name = "forecast of several years"
-    tables = ("forecasts", "horizon_validation", "horizon_by_year")
+    tables = (
+        "forecasts",
+        "horizon_validation",
+        "horizon_by_year",
+        "comparison_validation",
+        "comparison_odds",
+    )
 
     def run(
         self, context: modeling.ExperimentContext
@@ -65,6 +76,7 @@ class SeveralYearsForecast:
             horizons that are shown.
         """
         forecasts, validation, by_year = [], [], []
+        comparison, odds = [], []
         for crop in context.tables:
             shown = True
             for years_ahead in HORIZONS:
@@ -79,12 +91,19 @@ class SeveralYearsForecast:
                     "shown": shown,
                 })
                 by_year += yearly
+                counts, groups = self._compare(
+                    horizon, context.adjusted_years[crop]
+                )
+                comparison += counts
+                odds += groups
                 if shown:
                     forecasts.append(self._forecast(horizon, context.last_year))
         return {
             "forecasts": pd.concat(forecasts, ignore_index=True),
             "horizon_validation": pd.DataFrame(validation),
             "horizon_by_year": pd.DataFrame(by_year),
+            "comparison_validation": pd.DataFrame(comparison),
+            "comparison_odds": pd.DataFrame(odds),
         }
 
     @staticmethod
@@ -99,7 +118,7 @@ class SeveralYearsForecast:
             years_ahead: Horizon.
 
         Returns:
-            The horizon, with its uncorrected quantiles.
+            The horizon, with its quantiles.
         """
         valid = context.valid[context.valid["crop"] == crop]
         rows = history.ahead(valid, years_ahead)
@@ -124,7 +143,47 @@ class SeveralYearsForecast:
         past = np.full((len(rows), len(quantiles.QUANTILES)), np.nan)
         for (_, now), values in zip(tests, predicted, strict=True):
             past[now] = values
-        return _Horizon(crop, years_ahead, valid, rows, columns, past)
+        tested = np.isfinite(past).all(axis=1)
+        limits = np.full(past.shape, np.nan)
+        limits[tested] = ranges.by_year(
+            rows.loc[tested, "yield_t_ha"].to_numpy(),
+            past[tested],
+            year[tested].to_numpy(),
+            forecast.METHODS[forecast.CHOSEN].correct,
+            years_ahead,
+        )
+        return _Horizon(crop, years_ahead, valid, rows, columns, past, limits)
+
+    @staticmethod
+    def _compare(
+        horizon: _Horizon, adjusted_years: tuple[int, ...]
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Tests which of two municipalities yields more in past years.
+
+        Args:
+            horizon: Result of `_prepare`.
+            adjusted_years: Years with a uniform adjustment.
+
+        Returns:
+            Rows of both tables of `comparisons.test`.
+        """
+        ready = np.isfinite(horizon.limits).all(axis=1)
+        rows, limits = horizon.rows[ready], horizon.limits[ready]
+        flags = audit.flags(horizon.records, adjusted_years)
+        keys = zip(rows["code"], rows["year"], strict=True)
+        return comparisons.test(
+            pd.DataFrame({
+                "code": rows["code"].to_numpy(),
+                "year": rows["year"].to_numpy(),
+                "actual": rows["yield_t_ha"].to_numpy(),
+                "last": rows[_LAST_YIELD].to_numpy(),
+                "low": limits[:, 0],
+                "center": limits[:, limits.shape[1] // 2],
+                "high": limits[:, -1],
+                "is_own": [key not in flags for key in keys],
+            }),
+            {"crop": horizon.crop, "years_ahead": horizon.years_ahead},
+        )
 
     @staticmethod
     def _test(
@@ -141,13 +200,7 @@ class SeveralYearsForecast:
         tested = np.isfinite(horizon.past).all(axis=1)
         rows, ahead = horizon.rows[tested], horizon.years_ahead
         actual, year = rows["yield_t_ha"].to_numpy(), rows["year"].to_numpy()
-        limits = ranges.by_year(
-            actual,
-            horizon.past[tested],
-            year,
-            forecast.METHODS[forecast.CHOSEN].correct,
-            ahead,
-        )
+        limits = horizon.limits[tested]
         last = np.repeat(
             rows[[_LAST_YIELD]].to_numpy(), len(quantiles.QUANTILES), axis=1
         )

@@ -188,25 +188,15 @@ def yearly_history(
     Returns:
         For each code, rows of (year, yield or None, area or None, flag).
     """
-    changes = audit.yearly_changes(valid).set_index(["code", "year"])
-    copied = set(changes.index[changes["repeats_yield"]])
-    adjusted = {
-        k
-        for k in changes.index[changes["same_factor"]]
-        if k[1] in adjusted_years
-    }
+    flags = audit.flags(valid, adjusted_years)
     history: dict[str, list[HistoryRow]] = {}
     valid_rows: Iterable[Any] = valid.itertuples()
     for r in valid_rows:
-        key = (r.code, r.year)
-        flag = (
-            "copied" if key in copied else "adjusted" if key in adjusted else ""
-        )
         history.setdefault(r.code, []).append((
             r.year,
             round(r.yield_t_ha, 3),
             round(r.harvested_ha),
-            flag,
+            flags.get((r.code, r.year), ""),
         ))
     excluded_rows: Iterable[Any] = excluded.itertuples()
     for r in excluded_rows:
@@ -266,6 +256,12 @@ def build(
             forecast_rows.validation(tables, c) for c in settings.CROPS
         ],
         forecast_years=forecast_rows.years(tables, prepared.context.last_year),
+        comparison_tests=forecast_rows.comparison_tests(
+            tables, prepared.context.last_year
+        ),
+        comparison_odds=forecast_rows.comparison_odds(
+            tables, prepared.context.last_year
+        ),
         sources=_sources(raw),
         publication=[_publication(prepared, raw)],
     )

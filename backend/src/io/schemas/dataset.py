@@ -152,6 +152,54 @@ class SourceInfo:
 
 
 @dataclasses.dataclass(frozen=True)
+class ComparisonOdds:
+    """How often the higher central value won, by size of the difference.
+
+    Attributes:
+        min_gap_pct: Lower end of the group: difference between two central
+            values, as a percentage of their mean.
+        win_pct: Percentage of pairs of municipalities in which the one with
+            the higher central value yielded more.
+        tie_pct: Percentage of pairs that yielded the same.
+        verdict: "clear", "slight" or "tied".
+    """
+
+    min_gap_pct: int
+    win_pct: float
+    tie_pct: float
+    verdict: str
+
+
+@dataclasses.dataclass(frozen=True)
+class ComparisonTest:
+    """What a predicted year can tell about two municipalities.
+
+    Attributes:
+        favorite_supported: Whether the higher central value tells which one
+            would yield more.
+        floor_supported: Whether the higher lower limit tells which one has
+            less risk.
+        ceiling_supported: Whether the higher upper limit tells which one has
+            more potential.
+        score: Points of the higher central value in past years: 100 per win
+            and 50 per tie. Guessing gives 50.
+        ci_low: Lower end of the interval of the score.
+        ci_high: Upper end of the interval of the score.
+        last_yield_score: Points of choosing by the last known yield.
+        odds: Results by size of the difference, from the smallest.
+    """
+
+    favorite_supported: bool
+    floor_supported: bool
+    ceiling_supported: bool
+    score: float
+    ci_low: float
+    ci_high: float
+    last_yield_score: float
+    odds: tuple[ComparisonOdds, ...]
+
+
+@dataclasses.dataclass(frozen=True)
 class ForecastYear:
     """How the ranges of a predicted year did in past years.
 
@@ -162,6 +210,8 @@ class ForecastYear:
         inner_coverage_pct: Percentage inside the narrow range.
         worst_year: Year in which the wide range contained the fewest.
         worst_coverage_pct: Percentage that it contained in that year.
+        comparison: Test of the comparison of municipalities, or None until the
+            pipeline loads it.
     """
 
     year: int
@@ -170,6 +220,7 @@ class ForecastYear:
     inner_coverage_pct: float
     worst_year: int
     worst_coverage_pct: float
+    comparison: ComparisonTest | None
 
 
 @dataclasses.dataclass(frozen=True)

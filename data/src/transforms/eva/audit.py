@@ -48,6 +48,28 @@ def yearly_changes(records: pd.DataFrame) -> pd.DataFrame:
     return pairs
 
 
+def flags(
+    records: pd.DataFrame, adjusted_years: tuple[int, ...]
+) -> dict[tuple[str, int], str]:
+    """Finds the yields that are not an own figure of their year.
+
+    Args:
+        records: Valid records of one crop.
+        adjusted_years: Years with a uniform adjustment.
+
+    Returns:
+        "copied" or "adjusted", by code and year of those records.
+    """
+    changes = yearly_changes(records).set_index(["code", "year"])
+    is_adjusted = changes["same_factor"] & changes.index.isin(
+        adjusted_years, level="year"
+    )
+    return {
+        **dict.fromkeys(changes.index[is_adjusted], "adjusted"),
+        **dict.fromkeys(changes.index[changes["repeats_yield"]], "copied"),
+    }
+
+
 def by_year(records: pd.DataFrame) -> pd.DataFrame:
     """Summarizes the changes of each year against the previous one.
 
