@@ -14,7 +14,8 @@ router = fastapi.APIRouter(prefix="/api/v1")
 
 # Without limits on purpose: the validation explains what is wrong with each
 # site.
-_Degrees = Annotated[float, fastapi.Query(allow_inf_nan=False)]
+_Degrees = Annotated[float, fastapi.Body(allow_inf_nan=False)]
+_Crop = Annotated[dataset.Crop, fastapi.Body()]
 
 
 def _current_dataset(request: fastapi.Request) -> dataset.Dataset:
@@ -73,9 +74,11 @@ def municipalities(data: _Data) -> list[responses.MunicipalitySummary]:
     return catalog.list_municipalities(data)
 
 
-@router.get("/assessment")
+# POST, although it changes nothing: servers log the addresses, and the
+# coordinates may point to someone's land. The body is not logged.
+@router.post("/assessment")
 def assessment(
-    data: _Data, lat: _Degrees, lon: _Degrees, crop: dataset.Crop
+    data: _Data, lat: _Degrees, lon: _Degrees, crop: _Crop
 ) -> responses.SiteAssessment | responses.InvalidSite:
     """Returns what happened around a site for a crop.
 

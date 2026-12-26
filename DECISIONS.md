@@ -105,6 +105,9 @@ taken.
   computer, so it could skip the load of the second database.
 - **Railway is configured in its page, not in files.** Its `railway.toml` is
   deprecated and new services cannot use it.
+- **The coordinates travel in the body,** with POST, although the assessment
+  changes nothing: servers and hosting platforms log the addresses, and the
+  coordinates may point to someone's land.
 - **Everything is in English:** code, documents, report, and the names,
   columns and values of the tables. Only the names that the Colombian sources
   use for their columns and values stay in Spanish, inside the modules that

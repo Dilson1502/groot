@@ -9,8 +9,8 @@ from tests import conftest
 def _assess(
     client: testclient.TestClient, lat: float, lon: float, crop: str = "coffee"
 ) -> httpx.Response:
-    return client.get(
-        "/api/v1/assessment", params={"lat": lat, "lon": lon, "crop": crop}
+    return client.post(
+        "/api/v1/assessment", json={"lat": lat, "lon": lon, "crop": crop}
     )
 
 
@@ -75,7 +75,7 @@ def test_explains_rejected_sites(
 
 
 @pytest.mark.parametrize(
-    "params",
+    "body",
     [
         {"lat": "x", "lon": -75, "crop": "coffee"},
         {"lat": "nan", "lon": -75, "crop": "coffee"},
@@ -84,9 +84,18 @@ def test_explains_rejected_sites(
     ],
 )
 def test_rejects_malformed_queries(
-    client: testclient.TestClient, params: dict[str, str | float]
+    client: testclient.TestClient, body: dict[str, str | float]
 ) -> None:
-    assert client.get("/api/v1/assessment", params=params).status_code == 422
+    assert client.post("/api/v1/assessment", json=body).status_code == 422
+
+
+def test_does_not_accept_coordinates_in_the_address(
+    client: testclient.TestClient,
+) -> None:
+    query = {"lat": 5.2, "lon": -75, "crop": "coffee"}
+    address = "/api/v1/assessment"
+    assert client.get(address, params=query).status_code == 405
+    assert client.post(address, params=query).status_code == 422
 
 
 def test_lists_and_metadata(client: testclient.TestClient) -> None:

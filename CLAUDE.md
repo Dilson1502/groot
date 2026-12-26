@@ -71,7 +71,8 @@ the background and read `data/logs/pipeline.log`.
 11. **The page** has no framework, no build step and no external requests. It
     works at 390 px, in light and dark mode and with the keyboard, and it never
     gives investment advice.
-12. **Privacy.** Coordinates may point to someone's land: they are never logged.
+12. **Privacy.** Coordinates may point to someone's land: they are never
+    logged or sent in an address, only in the body of a request.
 
 ## Usual changes
 

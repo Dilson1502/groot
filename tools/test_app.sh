@@ -104,6 +104,18 @@ main() {
     "${SITE}/api/v1/municipalities")"
   [[ "${municipalities}" == *05001* ]]
 
+  local assessment logs
+  assessment="$(curl --fail --silent --show-error \
+    --header "Content-Type: application/json" \
+    --data '{"lat": 6.2345, "lon": -75.5432, "crop": "coffee"}' \
+    "${SITE}/api/v1/assessment")"
+  [[ "${assessment}" == *'"status"'* ]]
+  logs="$("${COMPOSE[@]}" logs backend frontend 2>&1)"
+  if [[ "${logs}" == *75.5432* ]]; then
+    echo "The coordinates are in the logs" >&2
+    return 1
+  fi
+
   # A deployment gives the backend another address: the page must find it.
   "${COMPOSE[@]}" up --detach --wait --no-deps --force-recreate backend
   curl --fail --silent --show-error --output /dev/null --retry 10 \

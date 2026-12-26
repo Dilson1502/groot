@@ -124,10 +124,11 @@ test('the client turns rejections and network failures into errors with a code',
     );
     return true;
   });
-  assert.equal(
-    fetchMock.mock.calls[0].arguments[0],
-    '/api/v1/assessment?lat=-76.05&lon=1.85&crop=coffee',
-  );
+  // The coordinates go in the body: servers log the addresses.
+  const [address, options] = fetchMock.mock.calls[0].arguments;
+  assert.equal(address, '/api/v1/assessment');
+  assert.equal(options?.method, 'POST');
+  assert.deepEqual(JSON.parse(String(options?.body)), swapped);
   fetchMock.mock.mockImplementation(async () => {
     throw new TypeError('network');
   });

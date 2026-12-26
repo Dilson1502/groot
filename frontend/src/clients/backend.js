@@ -27,13 +27,13 @@ export class ApiError extends Error {
 /**
  * Requests a resource and turns failures into `ApiError`.
  * @param {string} path Path of the resource.
- * @param {Record<string, string>} params Query parameters.
+ * @param {RequestInit} [options] Options of `fetch`.
  * @return {Promise<any>} Body of the response.
  */
-async function request(path, params = {}) {
+async function request(path, options) {
   let response;
   try {
-    response = await fetch(`${BASE}/${path}?${new URLSearchParams(params)}`);
+    response = await fetch(`${BASE}/${path}`, options);
   } catch {
     throw new ApiError('unavailable');
   }
@@ -59,15 +59,16 @@ export function fetchMunicipalities() {
 
 /**
  * Requests what happened around a site. Fails when the API rejects it.
+ * The site goes in the body, because servers log the addresses.
  * @param {Point & {crop: Crop}} site Site and crop.
  * @return {Promise<Assessment>} The assessment.
  */
 export async function fetchAssessment({lat, lon, crop}) {
   /** @type {Assessment|InvalidSite} */
   const body = await request('assessment', {
-    lat: String(lat),
-    lon: String(lon),
-    crop,
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({lat, lon, crop}),
   });
   if (body.status === 'invalid_site') {
     throw new ApiError(body.code, body.suggestion);
