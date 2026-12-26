@@ -13,6 +13,7 @@ from src.services.publishing.report import forecast
 from src.services.publishing.report import research
 from src.services.publishing.report import results as results_lib
 from src.services.publishing.report import sections
+from src.services.publishing.report import training
 
 _SECTIONS = (
     answers.render,
@@ -56,7 +57,8 @@ def render(
     )
     results = results_lib.Results(tables, unavailable, stale)
     report = "\n\n".join(section(results) for section in _SECTIONS) + "\n"
-    return report, research.render(results)
+    samples = training.read_samples(paths.results)
+    return report, research.render(results, samples)
 
 
 def write(paths: settings.Paths, tables: Mapping[str, pd.DataFrame]) -> None:

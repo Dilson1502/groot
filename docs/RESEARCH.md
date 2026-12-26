@@ -246,7 +246,8 @@ not tuned afterwards. LightGBM has 300 trees of 15 leaves, with at
 least 40 records in each leaf and a learning rate of 0.03. Ridge has a
 penalty of 10. A simpler and a more complex variant of each one check
 that the conclusions do not depend on that choice. The seed is fixed, and no
-model is stored: each run trains them again.
+model is stored: each run trains them again. The appendix has the variables, the
+years, the combinations and the number of models of each experiment.
 
 ### How the limits of the forecast are calculated
 
@@ -543,6 +544,188 @@ Only Docker is needed. `docker compose up --build` downloads the data, repeats
 the analysis, writes the tables and this document, and opens the app. The
 versions of the programs and the seed are fixed. A new year of the EVA is added
 without changing the code. The usage is in [README.md](../README.md).
+
+## Appendix: training in detail
+
+This appendix is for whoever wants to follow or repeat the training. The paths
+are inside `data/src`. No model is stored: each analysis trains all of them
+again, about 4,183 in total.
+
+### Rows
+
+There are separate models for coffee and cocoa. The target is the yield in tons
+per hectare, without transforming it, and every row weighs the same. A row needs
+a yield in the year before, so the first year of the series only serves as
+history.
+
+| Crop | Rows | Municipalities | Departments | Years |
+| --- | --- | --- | --- | --- |
+| coffee | 10,876 | 656 | 24 | 2008-2025 |
+| cocoa | 8,934 | 621 | 31 | 2008-2025 |
+
+### Variables of each block
+
+| Block | Variables | Which ones |
+| --- | --- | --- |
+| History | 12 | Yield of one, two and three years before; mean of those three; mean and standard deviation of all the earlier yields; number of earlier records; logarithm of the harvested and of the planted area of the year before; latitude, longitude and elevation |
+| Location | 3 | Latitude, longitude and elevation. They are also in the history |
+| Climate | 21 | Seven variables of NASA POWER in three phases (flowering, filling and harvest): rainfall, mean, maximum and minimum temperature, relative humidity, solar radiation and soil moisture |
+| ENSO | 3 | ONI in the three phases |
+| Mean climate of the site | 7 | Mean of each variable of NASA POWER in 1991-2006 |
+| CHIRPS rainfall | 3 | Rainfall in the three phases |
+| Suitability | 5 | Percentage of the area in each class of UPRA: high, medium, low, unsuitable and excluded |
+| Soils | 7 | Median of pH, organic matter, phosphorus, aluminum, calcium, magnesium and potassium |
+| Coca | 1 | Hectares of the year before |
+| Credit | 1 | Credit of the year before for each harvested hectare |
+| Prices | 2 in coffee, 1 in cocoa | World price of the year before against the mean of the three years before it, as a difference of logarithms. In coffee, also the domestic price |
+| Technology | 2, only in coffee | Share of traditional and of aged plantations in the department, the year before |
+
+The panel with fixed effects only uses 9 climate variables: rainfall, mean
+temperature and radiation in the three phases. The code is in
+`transforms/features` and `transforms/climate`.
+
+### Hyperparameters
+
+| LightGBM | Trees | Leaves | Fewest rows in a leaf |
+| --- | --- | --- | --- |
+| used | 300 | 15 | 40 |
+| simpler | 150 | 7 | 80 |
+| more complex | 600 | 31 | 20 |
+
+The rest is the same in the three versions of LightGBM: learning rate of 0.03,
+80% of the rows and 80% of the variables drawn for each tree, and an L2 penalty
+of 5. There is no early stopping. It handles the missing values by itself.
+
+Ridge fills in each missing value with the median of its training rows, then
+standardizes the variables, and has a penalty of 10 (used), 1 (less regularized), 300 (more regularized). The medians
+and the scales are learned only from the training rows.
+
+No hyperparameter was searched for with the data. The variants are only used to
+check the conclusions about climate. The code is in
+`modeling/models/learners.py`.
+
+### Which rows train and which are tested
+
+In the main test, each year is predicted by models that only saw the years
+before it:
+
+| Tested year | Trains with | Training rows, coffee | Tested rows, coffee | Training rows, cocoa | Tested rows, cocoa |
+| --- | --- | --- | --- | --- | --- |
+| 2013 | 2008-2012 | 2,963 | 566 | 2,054 | 477 |
+| 2014 | 2008-2013 | 3,529 | 593 | 2,531 | 497 |
+| 2015 | 2008-2014 | 4,122 | 595 | 3,028 | 499 |
+| 2016 | 2008-2015 | 4,717 | 594 | 3,527 | 500 |
+| 2017 | 2008-2016 | 5,311 | 598 | 4,027 | 509 |
+| 2018 | 2008-2017 | 5,909 | 600 | 4,536 | 528 |
+| 2019 | 2008-2018 | 6,509 | 600 | 5,064 | 515 |
+| 2020 | 2008-2019 | 7,109 | 619 | 5,579 | 546 |
+| 2021 | 2008-2020 | 7,728 | 625 | 6,125 | 552 |
+| 2022 | 2008-2021 | 8,353 | 631 | 6,677 | 558 |
+| 2023 | 2008-2022 | 8,984 | 628 | 7,235 | 563 |
+| 2024 | 2008-2023 | 9,612 | 628 | 7,798 | 566 |
+| 2025 | 2008-2024 | 10,240 | 636 | 8,364 | 570 |
+
+All the tests of climate, with the models that are trained in each split. The
+simple rules are not listed because they learn nothing:
+
+| Test | Splits, coffee | Splits, cocoa | Trained models |
+| --- | --- | --- | --- |
+| future years | 13 | 13 | ridge: history; ridge: history+climate; lgbm: history; lgbm: history+climate+ENSO; lgbm: climate only; FE panel + climate |
+| unseen municipality, with its own history | 5 | 5 | ridge: history; ridge: history+climate; lgbm: history; lgbm: history+climate+ENSO |
+| unseen municipality, without history | 5 | 5 | ridge: location; ridge: location+climate; lgbm: location; lgbm: location+climate+ENSO; lgbm: climate only |
+| unseen department, with its own history | 24 | 31 | ridge: history; ridge: history+climate; lgbm: history; lgbm: history+climate+ENSO |
+| unseen department, without history | 24 | 31 | ridge: location; ridge: location+climate; lgbm: location; lgbm: location+climate+ENSO; lgbm: climate only |
+| random split | 5 | 5 | ridge: history; ridge: history+climate; lgbm: history; lgbm: history+climate+ENSO; lgbm: climate only |
+
+- **Unseen municipalities:** they are shuffled and divided into five groups.
+  Each group is tested once with models trained with the other four.
+- **Unseen departments:** each one is tested with models trained with the rest.
+- **Random split:** the rows are shuffled and divided into five groups.
+- "With its own history" keeps the past yields of the place as variables.
+  "Without history" only gives its location, and climate in some models.
+- These tests, except the first one, mix past and future years. They answer
+  about places, not about the future.
+
+The code is in `modeling/evaluation/schemes.py` and
+`services/experiments/model_specs.py`.
+
+### Combinations of each experiment
+
+- **Climate:** each model is trained without and with climate on the same rows.
+  Ridge receives history, or history and climate. LightGBM also receives the
+  ENSO with the climate. LightGBM with only climate, its mean in the site and
+  the ENSO, and the panel, are trained too.
+- **Retrained:** the future years are repeated without 2019, and also without
+  the years with a uniform adjustment. They are removed from the training and
+  from the test. The adjusted years are: in coffee, 2014, 2016, 2018, 2020, 2024; in cocoa, none.
+- **Variants:** the same comparison in future years, with the two variants of
+  ridge and the two of LightGBM.
+- **Placebo:** LightGBM with history, climate and ENSO in future years, once
+  with the real climate and 30 times with whole years of
+  climate shuffled, in training and in the test.
+- **Other open data:** ridge and LightGBM in future years with the history
+  alone, and with the history and one block at a time. Blocks are not combined.
+- **National production,** only in coffee and testing one year less: ridge and
+  LightGBM with the history alone, with the production of the full year, with
+  the one until September, with climate, and with the full year and climate. The
+  rule that corrects the last yield needs no training.
+- **Location:** the target is the mean relative yield of each municipality with
+  at least three years of data. Ridge and LightGBM with the location, and
+  LightGBM also with suitability and mean climate. Municipalities are left out in
+  ten groups, and departments one by one. This is repeated in four combinations
+  of periods: all the years; until 2018; since 2019; and training until 2018 to
+  predict since 2019, which is the decisive one.
+- **Next year:** the three methods use the history. One is ridge; the other two
+  share five LightGBM models, one for each quantile.
+- **Several years:** five LightGBM models for each number of years ahead and
+  each tested year, and five more, with every known year, for each forecast that
+  is shown.
+
+A tested range also needs at least three earlier years of errors to be
+corrected, so it starts later than the forecasts:
+
+| Years ahead | To forecast a year, trains with yields until | Forecast years | Years with a tested range |
+| --- | --- | --- | --- |
+| 1 | 1 year before | 2013-2025 | 2016-2025 |
+| 2 | 2 years before | 2014-2025 | 2018-2025 |
+| 3 | 3 years before | 2015-2025 | 2020-2025 |
+| 4 | 4 years before | 2016-2025 | 2022-2025 |
+| 5 | 5 years before | 2017-2025 | 2024-2025 |
+
+### How many models are trained
+
+| Experiment | Coffee | Cocoa | Total |
+| --- | --- | --- | --- |
+| Climate, in the six tests | 364 | 427 | 791 |
+| Climate, retrained without doubtful years | 80 | 48 | 128 |
+| Variants of the hyperparameters | 104 | 104 | 208 |
+| Placebo | 403 | 403 | 806 |
+| Other open data | 260 | 234 | 494 |
+| National production | 120 | 0 | 120 |
+| Location | 408 | 492 | 900 |
+| Forecast of the next year, three methods | 78 | 78 | 156 |
+| Forecast of several years | 285 | 295 | 580 |
+
+Some of them are the same model trained again in another experiment. The number
+of location is approximate, because the departments with enough data change with
+the period. Apart from these, the panel of section 6 is also fitted to all the
+rows to separate the national climate from the local one: with municipality
+effects, and with municipality and year effects, each with the real climate and
+with 300 shuffles.
+
+### Randomness and repetition
+
+- The seed of the models, the splits and the intervals is 20240501. The shuffles
+  of the placebo and of the panel use the seeds 0, 1, 2 and so on.
+- Each LightGBM uses one thread and its deterministic mode. The models are
+  trained in parallel, which does not change the result.
+- The intervals of 95% have 2,000 draws. They do not train again: they draw
+  years and municipalities, or departments for location, among the predictions
+  that were already made.
+- The accuracy is computed with all the tested rows together, not as the mean of
+  each year.
+- `docs/results/predictions.parquet` has every prediction of the tests of
+  climate, by crop, municipality, year, test and model.
 
 ## Terms
 

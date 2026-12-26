@@ -16,6 +16,8 @@ from src.config import settings
 from src.io import raw_files
 from src.io.readers import result_tables
 from src.io.schemas import result_files
+from src.modeling.evaluation import schemes
+from src.services.publishing.report import training
 from src.services.publishing.report import writer
 
 _PATHS = settings.default_paths()
@@ -361,3 +363,12 @@ def test_the_database_matches_the_tables() -> None:
         assert coverage == pytest.approx(
             shown["coverage_pct"].tolist(), abs=0.06
         )
+
+
+def test_the_research_document_uses_every_row_of_the_models() -> None:
+    samples = training.read_samples(_PATHS.results)
+    tested = pd.read_csv(_PATHS.results / "metrics.csv")
+    tested = tested[tested["scheme"] == schemes.RANDOM_SPLIT]
+    counts = tested.groupby("crop")["n"].first()
+    assert not samples.duplicated().any()
+    assert samples.groupby("crop").size().to_dict() == counts.to_dict()

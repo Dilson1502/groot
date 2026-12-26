@@ -22,17 +22,19 @@ from src.services.publishing.report import forecast
 from src.services.publishing.report import formatting
 from src.services.publishing.report import results as results_lib
 from src.services.publishing.report import sections
+from src.services.publishing.report import training
 from src.transforms.eva import cleaning
 
 _TEMPLATE = pathlib.Path(__file__).with_name("research.md")
 _FIRST_MATCHING_YEAR = 2013
 
 
-def render(results: results_lib.Results) -> str:
+def render(results: results_lib.Results, samples: pd.DataFrame) -> str:
     """Fills in the text of the research with the results.
 
     Args:
         results: Delivered results.
+        samples: Result of `training.read_samples`.
 
     Returns:
         Markdown text.
@@ -71,7 +73,33 @@ def render(results: results_lib.Results) -> str:
         **_federation(results),
         **_audit(results),
         **_models(results["metrics"]),
+        **training.render(results, samples),
+        **_hyperparameters(),
     )
+
+
+def _hyperparameters() -> dict[str, str]:
+    """Lists the variants of the models and the seed.
+
+    Returns:
+        Texts by name.
+    """
+    default = learners.LgbmParams()
+    versions = {"used": default, **learners.LGBM_VARIANTS}
+    penalties = {"used": learners.RIDGE_ALPHA, **learners.RIDGE_VARIANTS}
+    return {
+        "seed": str(settings.SEED),
+        "lgbm_table": formatting.markdown_table(
+            ("LightGBM", "Trees", "Leaves", "Fewest rows in a leaf"),
+            [
+                (name, p.trees, p.leaves, p.min_leaf_samples)
+                for name, p in versions.items()
+            ],
+        ),
+        "ridge_penalties": ", ".join(
+            f"{value:g} ({name})" for name, value in penalties.items()
+        ),
+    }
 
 
 def _download_problems(results: results_lib.Results) -> str:
