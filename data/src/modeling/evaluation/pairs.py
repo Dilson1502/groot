@@ -1,4 +1,4 @@
-"""Tests whether a forecast tells which of two municipalities yields more.
+"""Test whether a forecast tells which of two municipalities yields more.
 
 The favorite of a pair is the municipality with the higher central value. The
 criterion was set before counting any pair; see DECISIONS.md.
@@ -10,20 +10,27 @@ import numpy as np
 import pandas as pd
 
 from src.config import settings
+from src.config import units
 
-# Lower ends of the groups of differences between the central values, as a
+# Group the differences between the central values by these lower ends, as a
 # percentage of their mean.
 GAPS_PCT = (0, 5, 10, 20, 40)
 
-_DECIMALS = 2  # Those that the yields are published with.
+# Round to the decimals that the yields are published with.
+_DECIMALS = 2
+# Give these points to a favorite; a loss gives none.
+_WIN = 100
+_TIE = 50
 _REPETITIONS = 2000
 _INTERVAL = (0.025, 0.975)
 _GROUPS = len(GAPS_PCT)
+# Count what is tested besides the groups: the last yield and both limits.
+_OTHER_TESTS = 3
 
 
 @dataclasses.dataclass(frozen=True)
 class Share:
-    """A percentage of the pairs, or a difference of two, with its interval.
+    """Hold a percentage of the pairs, or a difference of two, and its interval.
 
     Attributes:
         value: Value with every pair.
@@ -36,7 +43,7 @@ class Share:
     ci_high: float
 
     def name_columns(self, name: str) -> dict[str, float]:
-        """Names the values as columns of a table.
+        """Name the values as columns of a table.
 
         Args:
             name: Name of the percentage.
@@ -53,7 +60,7 @@ class Share:
 
 @dataclasses.dataclass(frozen=True)
 class GapGroup:
-    """Pairs whose central values differ by a similar percentage.
+    """Count the pairs whose central values differ by a similar percentage.
 
     Attributes:
         min_gap_pct: Lower end of the difference.
@@ -72,7 +79,7 @@ class GapGroup:
 
 @dataclasses.dataclass(frozen=True)
 class PairTest:
-    """Result of comparing every two municipalities of the same year.
+    """Hold the result of comparing every two municipalities of a year.
 
     Attributes:
         n_pairs: Number of pairs.
@@ -95,8 +102,8 @@ class PairTest:
     groups: tuple[GapGroup, ...]
 
 
-def _points(first: np.ndarray, actual: np.ndarray) -> np.ndarray:
-    """Scores choosing, in each pair, the one with the higher value.
+def _score_choices(first: np.ndarray, actual: np.ndarray) -> np.ndarray:
+    """Give points for choosing, in each pair, the one with the higher value.
 
     Args:
         first: Value to choose by, of each municipality.
@@ -107,11 +114,11 @@ def _points(first: np.ndarray, actual: np.ndarray) -> np.ndarray:
         with the same yield.
     """
     chosen = np.sign(first[:, None] - first[None, :])
-    return 50 * (1 + chosen * np.sign(actual[:, None] - actual[None, :]))
+    return _TIE * (1 + chosen * np.sign(actual[:, None] - actual[None, :]))
 
 
-def _beyond(limit: np.ndarray, actual: np.ndarray) -> np.ndarray:
-    """Compares who ended below the higher of two lower limits.
+def _compare_limits(limit: np.ndarray, actual: np.ndarray) -> np.ndarray:
+    """Compare who ended below the higher of two lower limits.
 
     Args:
         limit: Lower limit of each municipality.
@@ -124,11 +131,11 @@ def _beyond(limit: np.ndarray, actual: np.ndarray) -> np.ndarray:
     threshold = np.maximum(limit[:, None], limit[None, :])
     is_below = (actual[:, None] < threshold).astype(float)
     has_higher = np.sign(limit[:, None] - limit[None, :])
-    return 100 * has_higher * (is_below.T - is_below)
+    return units.PERCENT * has_higher * (is_below.T - is_below)
 
 
-def _gap_group(center: np.ndarray) -> np.ndarray:
-    """Finds the group of each pair by the difference of its central values.
+def _find_gap_group(center: np.ndarray) -> np.ndarray:
+    """Find the group of each pair by the difference of its central values.
 
     Args:
         center: Central value of each municipality.
@@ -137,13 +144,13 @@ def _gap_group(center: np.ndarray) -> np.ndarray:
         Matrix with positions of `GAPS_PCT`.
     """
     total = center[:, None] + center[None, :]
-    gap = 200 * np.abs(center[:, None] - center[None, :])
+    gap = 2 * units.PERCENT * np.abs(center[:, None] - center[None, :])
     gap = np.divide(gap, total, out=np.zeros_like(total), where=total > 0)
     return np.searchsorted(GAPS_PCT, gap, side="right") - 1
 
 
-def _year_matrices(rows: pd.DataFrame) -> np.ndarray:
-    """Evaluates every pair of a year.
+def _evaluate_year(rows: pd.DataFrame) -> np.ndarray:
+    """Evaluate every pair of a year.
 
     Args:
         rows: Rows of `compare` of one year.
@@ -156,26 +163,25 @@ def _year_matrices(rows: pd.DataFrame) -> np.ndarray:
     actual = rows["actual"].to_numpy().round(_DECIMALS)
     last = rows["last"].to_numpy().round(_DECIMALS)
     center = rows["center"].to_numpy()
-    points = _points(center, actual)
-    group = _gap_group(center)
+    points = _score_choices(center, actual)
+    group = _find_gap_group(center)
     inside = [group == i for i in range(_GROUPS)]
     is_tie = actual[:, None] == actual[None, :]
     matrices = np.stack([
         *inside,
         *(points * mask for mask in inside),
-        _points(last, actual),
-        _beyond(rows["low"].to_numpy(), actual),
-        # The upper limits are the lower ones of the yields with their sign
-        # changed.
-        _beyond(-rows["high"].to_numpy(), -actual),
-        *((points == 100) & mask for mask in inside),
+        _score_choices(last, actual),
+        _compare_limits(rows["low"].to_numpy(), actual),
+        # Change the signs, which turns the upper limits into lower ones.
+        _compare_limits(-rows["high"].to_numpy(), -actual),
+        *((points == _WIN) & mask for mask in inside),
         *(is_tie & mask for mask in inside),
     ]).astype(float)
     return np.triu(matrices, k=1)
 
 
 def _divide(total: np.ndarray, count: np.ndarray) -> np.ndarray:
-    """Divides, leaving out what has no pairs.
+    """Divide, leaving out what has no pairs.
 
     Args:
         total: Sums.
@@ -190,7 +196,7 @@ def _divide(total: np.ndarray, count: np.ndarray) -> np.ndarray:
 
 
 def _share(value: float, draws: np.ndarray) -> Share:
-    """Adds the interval to a value.
+    """Add the interval to a value.
 
     Args:
         value: Value with every pair.
@@ -207,7 +213,7 @@ def _share(value: float, draws: np.ndarray) -> Share:
 
 
 def compare(rows: pd.DataFrame, repetitions: int = _REPETITIONS) -> PairTest:
-    """Compares every two municipalities of the same year.
+    """Compare every two municipalities of the same year.
 
     The bootstrap resamples years and municipalities at once, because the pairs
     share both.
@@ -229,25 +235,30 @@ def compare(rows: pd.DataFrame, repetitions: int = _REPETITIONS) -> PairTest:
         rng.multinomial(n, np.full(n, 1 / n), size=repetitions).astype(float)
         for n in (len(years), len(codes))
     )
-    resampled = 2 * _GROUPS + 3
+    # Use single precision, which is twice as fast. It is exact here because
+    # every sum of a row is a whole number below 2 ** 24.
+    single_draws = code_draws.astype(np.float32)
+    resampled = 2 * _GROUPS + _OTHER_TESTS
     draws = np.zeros((resampled, repetitions))
     total = np.zeros(resampled + 2 * _GROUPS)
     for position, year in enumerate(years):
         is_year = (rows["year"] == year).to_numpy()
-        matrices = _year_matrices(rows[is_year])
+        matrices = _evaluate_year(rows[is_year])
         total += matrices.sum(axis=(1, 2))
         weights = code_draws[:, code_pos[is_year]]
+        single = single_draws[:, code_pos[is_year]]
         for i, matrix in enumerate(matrices[:resampled]):
-            sums = np.sum((weights @ matrix) * weights, axis=1)
+            rows_sum = single @ matrix.astype(np.float32)
+            sums = np.sum(rows_sum * weights, axis=1)
             draws[i] += year_draws[:, position] * sums
     return _summarize(total, draws)
 
 
 def _summarize(total: np.ndarray, draws: np.ndarray) -> PairTest:
-    """Turns the sums over the pairs into percentages.
+    """Turn the sums over the pairs into percentages.
 
     Args:
-        total: Sum of each matrix of `_year_matrices`.
+        total: Sum of each matrix of `_evaluate_year`.
         draws: Sum of the first ones in each bootstrap draw.
 
     Returns:
@@ -255,9 +266,8 @@ def _summarize(total: np.ndarray, draws: np.ndarray) -> PairTest:
     """
     count, points = total[:_GROUPS], total[_GROUPS : 2 * _GROUPS]
     drawn_count, drawn_points = draws[:_GROUPS], draws[_GROUPS : 2 * _GROUPS]
-    last, floor, ceiling = (2 * _GROUPS + i for i in range(3))
-    wins = total[2 * _GROUPS + 3 : 3 * _GROUPS + 3]
-    ties = total[3 * _GROUPS + 3 :]
+    last, floor, ceiling = (2 * _GROUPS + i for i in range(_OTHER_TESTS))
+    wins, ties = np.split(total[2 * _GROUPS + _OTHER_TESTS :], 2)
     n_pairs, drawn_pairs = count.sum(), drawn_count.sum(axis=0)
     score = _divide(points.sum(keepdims=True), n_pairs[None])[0]
     drawn_score = _divide(drawn_points.sum(axis=0), drawn_pairs)
@@ -267,7 +277,9 @@ def _summarize(total: np.ndarray, draws: np.ndarray) -> PairTest:
     )
     scores = _divide(points, count)
     drawn_scores = _divide(drawn_points, drawn_count)
-    win_pct, tie_pct = (100 * _divide(part, count) for part in (wins, ties))
+    win_pct, tie_pct = (
+        units.PERCENT * _divide(part, count) for part in (wins, ties)
+    )
     return PairTest(
         n_pairs=int(n_pairs),
         score=_share(score, drawn_score),

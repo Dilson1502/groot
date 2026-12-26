@@ -56,7 +56,7 @@ def test_contribution_is_zero_when_predictions_are_equal(
     rows: pd.DataFrame,
 ) -> None:
     actual = np.random.default_rng(1).normal(size=len(rows))
-    change = metrics.contribution(
+    change = metrics.measure_contribution(
         actual,
         actual * 0.5,
         actual * 0.5,
@@ -72,7 +72,7 @@ def test_contribution_equals_weighting_row_by_row(rows: pd.DataFrame) -> None:
     actual, without, with_block = np.random.default_rng(5).normal(
         size=(3, len(rows))
     )
-    change = metrics.contribution(
+    change = metrics.measure_contribution(
         actual,
         without,
         with_block,
@@ -92,16 +92,16 @@ def test_contribution_equals_weighting_row_by_row(rows: pd.DataFrame) -> None:
     repeated = np.repeat(
         np.arange(len(rows)), draws[0][year_pos] * draws[1][code_pos]
     )
-    expected = metrics.r2(actual[repeated], with_block[repeated]) - metrics.r2(
-        actual[repeated], without[repeated]
-    )
+    expected = metrics.compute_r2(
+        actual[repeated], with_block[repeated]
+    ) - metrics.compute_r2(actual[repeated], without[repeated])
     assert change.ci_low == pytest.approx(expected)
 
 
 def test_contribution_detects_a_real_improvement(rows: pd.DataFrame) -> None:
     rng = np.random.default_rng(1)
     actual = rng.normal(size=len(rows))
-    change = metrics.contribution(
+    change = metrics.measure_contribution(
         actual,
         np.zeros(len(actual)),
         actual + rng.normal(0, 0.3, len(actual)),
@@ -116,12 +116,12 @@ def test_ranking_summary_tells_order_from_level() -> None:
     actual = np.linspace(0.5, 1.5, 90)
     department = np.repeat([f"{i:02d}" for i in range(9)], 10)
     # Shift the level but keep the order: Spearman 1 and negative R².
-    summary = metrics.ranking_summary(actual, actual + 2, department)
+    summary = metrics.summarize_ranking(actual, actual + 2, department)
     assert summary["spearman"] == pytest.approx(1)
     assert summary["r2"] < 0
     assert summary["pct_high_correct"] == 100
     assert summary["high_tercile"] > summary["low_tercile"]
-    assert "spearman" not in metrics.ranking_summary(
+    assert "spearman" not in metrics.summarize_ranking(
         actual, actual, department, ranks=False
     )
 

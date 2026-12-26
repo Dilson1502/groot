@@ -39,8 +39,9 @@ docker compose down
 
 The `migrations` service creates or updates the tables of Postgres first. Data
 flow: `data` (pipeline) → Postgres → `backend` (FastAPI) → `frontend`. The
-first run downloads about 2 GB. Later runs skip the finished stages. To repeat
-the whole analysis without downloading again, set `FORCE=1`:
+first run downloads about 2 GB. Later runs only repeat the stages whose code,
+libraries or data changed. To repeat the whole analysis without downloading
+again, and train every model, set `FORCE=1`:
 
 ```powershell
 $env:FORCE=1; docker compose up --build; Remove-Item Env:FORCE
@@ -64,17 +65,19 @@ With `REFRESH=1` the pipeline does the following, without code changes:
    kept and the report says so.
 2. Takes as final year the last one that the EVA have complete. A new year
    triggers the download of its climate and is added to the tests.
-3. If any data changed, repeats the cleaning and the audit, trains the models
-   again and rebuilds the tables. If nothing changed, skips the analysis and
-   only updates the dates.
+3. If any data changed, repeats the cleaning and the audit, trains again the
+   models whose data are different and rebuilds the tables. If nothing changed,
+   skips the analysis and only updates the dates.
 4. Loads the processed data into Postgres and rewrites `docs/RESULTS.md` and
    `docs/RESEARCH.md`. The text of the second one is in
    `data/src/services/publishing/report/research.md`.
 
 The EVA are published once a year, so in most months only the national data
-change and the results are equal or very similar. Models are trained on every
-run, with the seed and hyperparameters fixed in the code. There are no stored
-models or manual steps.
+change and the results are equal or very similar. The seed and the
+hyperparameters are fixed in the code. There are no stored models or manual
+steps. The predictions of the slow models are kept in
+`data/storage/interim/predictions` and used again only when nothing that decides
+them has changed. That folder can be deleted at any time.
 
 ## Structure
 

@@ -5,7 +5,7 @@ import pathlib
 import pandas as pd
 
 from src.config import settings
-from src.io.schemas import result_files
+from src.io.readers import result_tables
 from src.modeling.evaluation import schemes
 from src.modeling.models import quantiles
 from src.services.experiments import base
@@ -33,14 +33,9 @@ def read_samples(folder: pathlib.Path) -> pd.DataFrame:
         Crop, code and year of every row, once.
     """
     # The random split tests every row, and each model repeats them.
-    return pd.read_parquet(
-        folder / result_files.FILES["predictions"],
-        columns=["crop", "code", "year"],
-        filters=[
-            ("scheme", "==", schemes.RANDOM_SPLIT),
-            ("model", "==", model_specs.PREVIOUS_YEAR),
-        ],
-    ).astype({"crop": str, "code": str})
+    return result_tables.read_predicted_rows(
+        folder, schemes.RANDOM_SPLIT, model_specs.PREVIOUS_YEAR
+    )
 
 
 def render(

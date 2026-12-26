@@ -20,7 +20,7 @@ from src.modeling.evaluation import schemes
 from src.services.publishing.report import training
 from src.services.publishing.report import writer
 
-_PATHS = settings.default_paths()
+_PATHS = settings.find_paths()
 _CONTRIBUTION = {"r2_without", "r2_with", "delta_r2", "ci_low", "ci_high"}
 _COLUMNS = {
     "metrics.csv": {"scheme", "crop", "model", "n", "r2", "rmse", "mae"},

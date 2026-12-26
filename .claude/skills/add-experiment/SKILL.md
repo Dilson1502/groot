@@ -11,7 +11,9 @@ seeing any result.
 ## A new model
 
 1. Write a class with `fit` and `predict` in `data/src/modeling/models`. It must
-   be deterministic: use `settings.SEED` and one thread per model.
+   be deterministic: use `settings.SEED` and one thread per model. If it is slow
+   to train, add `description`, with every setting that can change its
+   predictions, so that they are kept (`Repeatable`, in `models/base.py`).
 2. Add its `ModelSpec` to `services/experiments/model_specs.py`.
 3. Compare it with the baselines on the same rows and the same scheme.
 
@@ -21,6 +23,8 @@ seeing any result.
    `data/src/services/experiments`: `name`, `tables` and `run`.
 2. Use the schemes of `modeling/evaluation/schemes.py`. `FutureYears` is the one
    that resembles real use. Never train with the predicted year or a later one.
+   Train through `evaluator.predict` or `training.fit_and_predict`, with all the
+   work in one call: it uses the processors better.
 3. Compute intervals with `metrics.contribution`, which resamples years and
    municipalities, or with `metrics.ranking_summary`, which resamples
    departments. Rows are not independent.

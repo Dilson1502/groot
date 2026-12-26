@@ -152,4 +152,4 @@ def test_the_rule_of_the_years_ahead_needs_every_condition(
         "pinball_last_yield": 0.2,
         "pinball_national": 0.2,
     }
-    assert horizons.meets_rule({**row, **changes}) == expected
+    assert horizons.apply_rule({**row, **changes}) == expected

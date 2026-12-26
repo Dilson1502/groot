@@ -246,8 +246,8 @@ not tuned afterwards. LightGBM has 300 trees of 15 leaves, with at
 least 40 records in each leaf and a learning rate of 0.03. Ridge has a
 penalty of 10. A simpler and a more complex variant of each one check
 that the conclusions do not depend on that choice. The seed is fixed, and no
-model is stored: each run trains them again. The appendix has the variables, the
-years, the combinations and the number of models of each experiment.
+model is stored. The appendix has the variables, the years, the combinations and
+the number of models of each experiment.
 
 ### How the limits of the forecast are calculated
 
@@ -548,8 +548,10 @@ without changing the code. The usage is in [README.md](../README.md).
 ## Appendix: training in detail
 
 This appendix is for whoever wants to follow or repeat the training. The paths
-are inside `data/src`. No model is stored: each analysis trains all of them
-again, about 4,183 in total.
+are inside `data/src`. The whole analysis has about 4,183 trainings. No
+model is stored, but the predictions of the slow ones are. They are used again
+only when the code of the model, its settings, the libraries and every value of
+the data are the same, so the result is the one of training again.
 
 ### Rows
 
@@ -706,12 +708,12 @@ corrected, so it starts later than the forecasts:
 | Forecast of the next year, three methods | 78 | 78 | 156 |
 | Forecast of several years | 285 | 295 | 580 |
 
-Some of them are the same model trained again in another experiment. The number
-of location is approximate, because the departments with enough data change with
-the period. Apart from these, the panel of section 6 is also fitted to all the
-rows to separate the national climate from the local one: with municipality
-effects, and with municipality and year effects, each with the real climate and
-with 300 shuffles.
+Some of them are the same model in another experiment, and it is trained only
+once. The number of location is approximate, because the departments with enough
+data change with the period. Apart from these, the panel of section 6 is also
+fitted to all the rows to separate the national climate from the local one: with
+municipality effects, and with municipality and year effects, each with the real
+climate and with 300 shuffles.
 
 ### Randomness and repetition
 

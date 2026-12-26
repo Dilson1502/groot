@@ -1,4 +1,4 @@
-"""Models that predict several quantiles of the yield at once."""
+"""Predict several quantiles of the yield at once."""
 
 from collections.abc import Callable
 from typing import Protocol
@@ -13,10 +13,10 @@ QUANTILES = (0.1, 0.25, 0.5, 0.75, 0.9)
 
 
 class QuantileModel(Protocol):
-    """Predicts one column per quantile of `QUANTILES`, in t/ha."""
+    """Predict one column per quantile of `QUANTILES`, in t/ha."""
 
     def fit(self, x: pd.DataFrame, y: np.ndarray) -> None:
-        """Estimates the parameters.
+        """Estimate the parameters.
 
         Args:
             x: Features of the training rows.
@@ -24,7 +24,7 @@ class QuantileModel(Protocol):
         """
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
-        """Predicts the quantiles.
+        """Predict the quantiles.
 
         Args:
             x: Features, with the columns used in training.
@@ -35,7 +35,7 @@ class QuantileModel(Protocol):
 
 
 class RepeatedPoint:
-    """Gives the prediction of an ordinary model to every quantile.
+    """Give the prediction of an ordinary model to every quantile.
 
     It only makes sense when the errors of earlier years are added later.
     """
@@ -43,7 +43,7 @@ class RepeatedPoint:
     def __init__(
         self, create: Callable[[], base.Model] = learners.Ridge
     ) -> None:
-        """Creates the model.
+        """Create the model.
 
         Args:
             create: Creates the ordinary model.
@@ -51,7 +51,7 @@ class RepeatedPoint:
         self._model = create()
 
     def fit(self, x: pd.DataFrame, y: np.ndarray) -> None:
-        """Fits the ordinary model.
+        """Fit the ordinary model.
 
         Args:
             x: Features of the training rows.
@@ -60,7 +60,7 @@ class RepeatedPoint:
         self._model.fit(x, y)
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
-        """Repeats the prediction.
+        """Repeat the prediction.
 
         Args:
             x: Features, with the columns used in training.
@@ -73,14 +73,14 @@ class RepeatedPoint:
 
 
 class LgbmQuantiles:
-    """One LightGBM trained for each quantile."""
+    """Train one LightGBM for each quantile."""
 
     def __init__(self) -> None:
-        """Creates the models, with the hyperparameters of the project."""
+        """Create the models, with the hyperparameters of the project."""
         self._models = [learners.Lgbm(quantile=q) for q in QUANTILES]
 
     def fit(self, x: pd.DataFrame, y: np.ndarray) -> None:
-        """Trains every model.
+        """Train every model.
 
         Args:
             x: Features of the training rows.
@@ -90,7 +90,7 @@ class LgbmQuantiles:
             model.fit(x, y)
 
     def predict(self, x: pd.DataFrame) -> np.ndarray:
-        """Predicts the quantiles, sorted because the models are independent.
+        """Predict the quantiles, sorted because the models are independent.
 
         Args:
             x: Features, with the columns used in training.
@@ -101,3 +101,11 @@ class LgbmQuantiles:
         return np.sort(
             np.column_stack([m.predict(x) for m in self._models]), axis=1
         )
+
+    def describe(self) -> str:
+        """Describe the settings of the model of each quantile.
+
+        Returns:
+            The descriptions, in order.
+        """
+        return "\n".join(m.describe() for m in self._models)

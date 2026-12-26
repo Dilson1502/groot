@@ -50,7 +50,7 @@ def build_contribution_row(
     Returns:
         Columns with both R², their difference and its interval.
     """
-    change = metrics.contribution(
+    change = metrics.measure_contribution(
         wide["actual"].to_numpy(),
         wide[without].to_numpy(),
         wide[with_block].to_numpy(),

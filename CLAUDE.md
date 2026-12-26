@@ -27,9 +27,11 @@ Everything runs in Docker. Nothing needs to be installed.
 | Restart the app after a change | `docker compose up -d --build --no-deps backend frontend` |
 | Compare the tables with the last commit | `docker compose run --rm --entrypoint python checks scripts/compare_results.py` |
 
-The analysis takes about 20 minutes. It is repeated when the data change or when
-any `.py` file that can affect the results changes, comments included. Run it in
-the background and read `data/logs/pipeline.log`.
+Each stage is repeated only when something that it uses changes: its code with
+everything it imports, the libraries, its data or its outputs. Comments,
+docstrings and format do not count. The slow models are not trained again when
+their code and their data are the same. From scratch it takes about 22
+minutes, so run it in the background and read `data/logs/pipeline.log`.
 
 ## Rules
 
