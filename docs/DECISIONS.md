@@ -266,6 +266,11 @@ help to decide.
   deletes them first.
 - **Railway is configured in its page, not in files.** Its `railway.toml` is
   deprecated and new services cannot use it.
+- **The deployment uses a workspace token of Railway,** because Railway only
+  lets verified accounts create project tokens. It reaches every project of the
+  workspace, not only this one, so the workflow names the project and the
+  environment. A project token would be safer: prefer it once the account is
+  verified.
 - **The coordinates travel in the body,** with POST, although the assessment
   changes nothing: servers and hosting platforms log the addresses, and the
   coordinates may point to someone's land.

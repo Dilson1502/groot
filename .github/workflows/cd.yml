@@ -31,14 +31,15 @@ jobs:
           fi
       - name: Check that the required values exist
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
           RAILWAY_BACKEND_SERVICE: ${{ vars.RAILWAY_BACKEND_SERVICE }}
           RAILWAY_FRONTEND_SERVICE: ${{ vars.RAILWAY_FRONTEND_SERVICE }}
         run: |
           missing=0
-          for name in RAILWAY_TOKEN DATABASE_URL RAILWAY_BACKEND_SERVICE \
-            RAILWAY_FRONTEND_SERVICE; do
+          for name in RAILWAY_API_TOKEN DATABASE_URL RAILWAY_PROJECT_ID \
+            RAILWAY_BACKEND_SERVICE RAILWAY_FRONTEND_SERVICE; do
             if [ -z "${!name}" ]; then
               echo "::error::$name is missing in Settings > Environments > prod."
               missing=1
@@ -58,6 +59,9 @@ jobs:
     timeout-minutes: 30
     env:
       RAILWAY_CLI: "@railway/cli@5.91.2"
+      # Name the project and its environment: a workspace token does not.
+      RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+      RAILWAY_ENVIRONMENT: production
       # Encrypt the connection always: it crosses the internet.
       PGSSLMODE: require
     steps:
@@ -104,13 +108,19 @@ jobs:
       - name: Deploy the backend
         if: steps.changed.outputs.backend == 'true'
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           SERVICE: ${{ vars.RAILWAY_BACKEND_SERVICE }}
-        run: npx --yes "$RAILWAY_CLI" up backend --path-as-root --ci --service "$SERVICE"
+        run: |
+          npx --yes "$RAILWAY_CLI" up backend --path-as-root --ci \
+            --project "$RAILWAY_PROJECT_ID" \
+            --environment "$RAILWAY_ENVIRONMENT" --service "$SERVICE"
 
       - name: Deploy the page
         if: steps.changed.outputs.frontend == 'true'
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           SERVICE: ${{ vars.RAILWAY_FRONTEND_SERVICE }}
-        run: npx --yes "$RAILWAY_CLI" up frontend --path-as-root --ci --service "$SERVICE"
+        run: |
+          npx --yes "$RAILWAY_CLI" up frontend --path-as-root --ci \
+            --project "$RAILWAY_PROJECT_ID" \
+            --environment "$RAILWAY_ENVIRONMENT" --service "$SERVICE"
