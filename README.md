@@ -207,14 +207,17 @@ is deployed again with "Re-run failed jobs".
    | `frontend` | `PORT=80`, `BACKEND_URL=http://backend.railway.internal:8000` | `/` |
 
    Generate a public domain only for `frontend`.
+   If the backend service has another name, `BACKEND_URL` uses the private
+   domain that its Networking settings show.
 4. In GitHub, create the environment `prod` (Settings > Environments) with:
 
    | Kind | Name | Value |
    |---|---|---|
-   | Secret | `RAILWAY_TOKEN` | Project token of Railway |
+   | Secret | `RAILWAY_API_TOKEN` | Token of the Railway workspace, from the account settings |
    | Secret | `DATABASE_URL` | `DATABASE_PUBLIC_URL` of the database |
-   | Variable | `RAILWAY_BACKEND_SERVICE` | `backend` |
-   | Variable | `RAILWAY_FRONTEND_SERVICE` | `frontend` |
+   | Variable | `RAILWAY_PROJECT_ID` | ID of the project, which its address in Railway shows |
+   | Variable | `RAILWAY_BACKEND_SERVICE` | Name of the backend service, such as `backend` |
+   | Variable | `RAILWAY_FRONTEND_SERVICE` | Name of the page service, such as `frontend` |
 
 5. Push the first tag. It creates the tables and stops, because there are no
    data yet. Load them as explained below and choose "Re-run failed jobs".
