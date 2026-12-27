@@ -1,5 +1,30 @@
 # Coffee and cocoa yields in Colombia
 
+[![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![pandas](https://img.shields.io/badge/pandas-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org)
+[![NumPy](https://img.shields.io/badge/NumPy-013243?logo=numpy&logoColor=white)](https://numpy.org)
+[![SciPy](https://img.shields.io/badge/SciPy-0C55A5?logo=scipy&logoColor=white)](https://scipy.org)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-B34700?logo=scikitlearn&logoColor=white)](https://scikit-learn.org)
+[![LightGBM](https://img.shields.io/badge/LightGBM-2E7D32)](https://lightgbm.readthedocs.io)
+[![statsmodels](https://img.shields.io/badge/statsmodels-3F51B5)](https://www.statsmodels.org)
+
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
+[![Alembic](https://img.shields.io/badge/Alembic-5D4037)](https://alembic.sqlalchemy.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-00796B?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript)
+[![HTML5](https://img.shields.io/badge/HTML5-C7401B?logo=html5&logoColor=white)](https://developer.mozilla.org/docs/Web/HTML)
+[![CSS](https://img.shields.io/badge/CSS-663399?logo=css&logoColor=white)](https://developer.mozilla.org/docs/Web/CSS)
+[![nginx](https://img.shields.io/badge/nginx-00752F?logo=nginx&logoColor=white)](https://nginx.org)
+
+[![Docker](https://img.shields.io/badge/Docker-1D63ED?logo=docker&logoColor=white)](https://www.docker.com)
+[![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-1F6FEB?logo=githubactions&logoColor=white)](https://github.com/features/actions)
+[![Railway](https://img.shields.io/badge/Railway-0B0D0E?logo=railway&logoColor=white)](https://railway.com)
+[![pytest](https://img.shields.io/badge/pytest-0A6EAA?logo=pytest&logoColor=white)](https://pytest.org)
+[![Ruff](https://img.shields.io/badge/Ruff-30173D?logo=ruff&logoColor=white)](https://docs.astral.sh/ruff)
+[![ESLint](https://img.shields.io/badge/ESLint-4B32C3?logo=eslint&logoColor=white)](https://eslint.org)
+
+**Website:** <https://colombia-crops.up.railway.app/>
+
 Reproducible project that studies the municipal yield of coffee and cocoa with
 open data: how much climate adds, which other data help, whether location helps
 to choose where to sow, and between which limits the next years may fall. The
