@@ -50,6 +50,10 @@ description: Verify a change in this repository before a commit, with the tools 
      Pitalito; at `-1.5, -71.5` there is no level, because it is too far;
      `-76.05, 1.85` suggests the right order;
    - cocoa in any municipality: the reason why there is no level;
+   - the calculator, from the button under the forecast: with 30,000,000 pesos of
+     expenses and a price of 17,200,000 per ton, a hectare in Pitalito shows a
+     gain, and a loss when the harvest is low; changing to kilos keeps the
+     result; cocoa has its own figures;
    - four municipalities in the comparison of coffee: the chart overlaps them,
      each with its color and shape, and there is no room for another; the
      comparison of cocoa has its own list;

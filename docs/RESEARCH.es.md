@@ -447,6 +447,14 @@ La aplicación responde con una página corta, y cada cifra abre su explicación
   riesgo, solo donde las pruebas lo respaldan. Cada cultivo tiene su propia
   comparación, porque los rendimientos del café y del cacao no se pueden
   comparar.
+- **Una calculadora de rentabilidad.** La persona escribe las hectáreas en
+  producción, los gastos del año y el precio de venta, en pesos o en dólares. La
+  aplicación responde con la ganancia de la cosecha baja, la central y la alta
+  de la predicción, el precio mínimo que cubre los gastos y las veces que la
+  predicción acertó. El café se convierte de verde a pergamino seco, que es lo
+  que vende el caficultor. La cuenta usa el promedio del municipio, no predice
+  los precios y no es un consejo de inversión. Las cifras nunca salen del
+  navegador.
 
 Las coordenadas y la altitud de un lote son opcionales. Solo cambian el nivel de
 la zona y la altitud que se muestra. La historia y la predicción son siempre las
@@ -526,6 +534,8 @@ flowchart LR
   diferencia parecida, no las de esos dos. Hablan de promedios reportados, no de
   lotes.
 - Un rendimiento alto no dice nada sobre costos, calidad, precios o ganancias.
+  La calculadora de la aplicación solo conoce los gastos y el precio que escribe
+  la persona, y los aplica al promedio del municipio.
 - Que un rango haya sido confiable en el pasado no garantiza que lo sea en el
   futuro, sobre todo si el sistema de reporte vuelve a cambiar.
 
@@ -554,9 +564,10 @@ límites anteriores.
    la predicción.
 6. **Más años hacia adelante.** Cada año nuevo de las EVA agrega una prueba. La
    regla ya decide por sí sola si la aplicación puede mostrar un año más.
-7. **Del rendimiento a la decisión.** Para hablar de riesgo o de ganancias hacen
-   falta los costos, los precios, la calidad y los años sin cosecha después de
-   sembrar.
+7. **Del rendimiento a la decisión.** La calculadora cubre un año con las
+   cifras de la persona. Para hablar del riesgo o de la ganancia de una siembra
+   nueva hacen falta costos medidos, el rango de los precios, la calidad y los
+   años sin cosecha después de sembrar.
 8. **Probar con la gente.** Ver si productores y técnicos entienden un rango y
    su confiabilidad, y qué deciden con ellos.
 9. **Otros cultivos.** Las EVA cubren muchos más. El código separa cada fuente,

@@ -15,6 +15,7 @@ import {drawLocatorMap} from './components/map.js';
 import {drawIcon} from './components/marks.js';
 import {createPicker} from './components/picker.js';
 import {createPlotForm} from './components/plot_form.js';
+import {createProfitSheet} from './components/profit_sheet.js';
 import {createMissingView, createResultView} from './components/result_view.js';
 import {Sheet} from './components/sheet.js';
 import {convertToTitleCase} from './i18n/format.js';
@@ -26,6 +27,7 @@ import {
   readLanguage,
   storeLanguage,
 } from './services/language_preference.js';
+import {createDrafts} from './services/profitability.js';
 import {Selection} from './services/selection.js';
 import {CROPS} from './services/summaries.js';
 
@@ -64,6 +66,8 @@ class Application {
     this.metadata_ = metadata;
     this.selection_ = new Selection();
     this.sheet_ = new Sheet();
+    // Keep the figures of the calculator only while the page is open.
+    this.drafts_ = createDrafts();
     this.comparison_ = new ComparisonList(
       storage,
       (crop, code) => this.byCode_.get(code)?.crops.includes(crop) ?? false,
@@ -384,6 +388,17 @@ class Application {
       view = createResultView(assessment, site, this.metadata_, {
         onDetails: (content) => this.sheet_.open(content),
         onPlot: () => this.editPlot_(),
+        onProfit: (forecast, test, onChange) =>
+          this.sheet_.open(
+            createProfitSheet({
+              assessment,
+              forecast,
+              test,
+              drafts: this.drafts_,
+              onChange,
+            }),
+          ),
+        drafts: this.drafts_,
         onCompare: () => this.compare_(code),
         isCompared: this.comparison_.has(crop, code),
       });
