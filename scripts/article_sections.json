@@ -98,7 +98,7 @@
     "paths": [
       "docs/DECISIONS.md"
     ],
-    "reviewed": "2bac3c42226c345a",
+    "reviewed": "d41ec0444e3804a6",
     "translated": "4b5f5f04770cffaa"
   },
   "10. The web application": {
@@ -109,8 +109,8 @@
       "frontend/src",
       ".github/workflows/ci.yml"
     ],
-    "reviewed": "352713bade23e23f",
-    "translated": "512c2640156054ba"
+    "reviewed": "2c6ac53e59086899",
+    "translated": "f2898b150648dd50"
   },
   "11. What each organization can take from this": {
     "spanish": "11. Qué le puede servir a cada organización",
@@ -126,16 +126,16 @@
       "docs/RESULTS.md",
       "docs/DECISIONS.md"
     ],
-    "reviewed": "fa0ddae814ec12fb",
-    "translated": "1da160f93425216e"
+    "reviewed": "f812c6be674eecbe",
+    "translated": "70866855cc5b6107"
   },
   "13. Future steps": {
     "spanish": "13. Próximos pasos",
     "paths": [
       "docs/DECISIONS.md"
     ],
-    "reviewed": "2bac3c42226c345a",
-    "translated": "0a08e24d3aafb878"
+    "reviewed": "d41ec0444e3804a6",
+    "translated": "c2312e81aead14e2"
   },
   "14. How to repeat it": {
     "spanish": "14. Cómo repetirlo",

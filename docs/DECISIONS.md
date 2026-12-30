@@ -166,6 +166,35 @@ help to decide.
   of all the pairs with a similar difference, not of the two chosen
   municipalities. They speak of reported municipal means, not of plots.
 
+## Profit calculator
+
+Written on 2026-12-30. The person types the expenses of a year and a selling
+price, and the page multiplies the forecast by that price.
+
+- **Unit of coffee.** The yields are in green coffee, as explained above, but the
+  growers sell dry parchment and know that price. Each ton is turned into
+  parchment with the factor 94: 94 kg of parchment give 70 kg of green coffee,
+  the reference that the Federation uses for its price. Without it the income
+  would be about a quarter lower. The real factor of a lot depends on its
+  quality.
+- **Unit of cocoa.** Both series of the EVA say "dry beans", which is what is
+  sold, so nothing is converted.
+- **Tons or kilos** in both crops, and no other unit: the load that buyers use
+  is not the same in every region.
+- **Only the expenses of the year,** without what the planting cost. The
+  forecast reaches two years in coffee and four in cocoa, which is not enough to
+  tell when a new planting pays back.
+- **The three cases** are the lower limit, the central value and the upper limit
+  of the forecast. The expenses stay the same in all of them, although picking
+  less also costs less, so the loss of a low harvest may look larger than it is.
+- **What it does not know:** the yield is the average of the municipality, not of
+  the plot, and the price is the one that the person types. The page does not
+  predict prices, look for the exchange rate or suggest a price. It always shows
+  how often the forecast was right and its worst year, and it is not offered for
+  a forecast without a test.
+- **Privacy.** The figures stay in the memory of the page. They are not sent or
+  stored, and are lost when it is closed.
+
 ## App
 
 - **The rule to show a zone changed after seeing results.** The original one,
