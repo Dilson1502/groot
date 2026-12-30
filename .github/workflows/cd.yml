@@ -1,5 +1,6 @@
 # Deploy to production when a tag such as v1.2.0 is pushed. Only the parts that
-# changed since the last deployed release: migrations, backend, page.
+# changed since the last deployed release: migrations, backend, page. Then
+# publish the three images of the release in GitHub Container Registry.
 name: CD
 
 on:
@@ -124,3 +125,43 @@ jobs:
           npx --yes "$RAILWAY_CLI" up frontend --path-as-root --ci \
             --project "$RAILWAY_PROJECT_ID" \
             --environment "$RAILWAY_ENVIRONMENT" --service "$SERVICE"
+
+  # Publish only for people: Railway builds its own images from the code.
+  publish:
+    name: Publish the ${{ matrix.image }} image
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: migrations, folder: database}
+          - {image: backend, folder: backend}
+          - {image: frontend, folder: frontend}
+    env:
+      REGISTRY: ghcr.io
+      IMAGE: ${{ matrix.image }}
+      FOLDER: ${{ matrix.folder }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign in to the registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker login "$REGISTRY" --username "$GITHUB_ACTOR" \
+            --password-stdin <<<"$GH_TOKEN"
+      - name: Build and publish
+        run: |
+          # Use lower case: the registry rejects capital letters.
+          name="$REGISTRY/${GITHUB_REPOSITORY,,}/$IMAGE:$GITHUB_REF_NAME"
+          docker build --tag "$name" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            "$FOLDER"
+          docker push "$name"
+          echo "Published \`$name\`" >>"$GITHUB_STEP_SUMMARY"

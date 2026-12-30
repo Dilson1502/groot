@@ -217,6 +217,25 @@ since the last deployed release, applies the migrations, deploys `backend` and
 deploys `frontend`, in that order. The first failure stops the rest. The release
 is deployed again with "Re-run failed jobs".
 
+### Published images
+
+After the deployment, the same workflow publishes the images of the release in
+GitHub Container Registry, all three even when only one changed. Their tag is
+the one of the release:
+
+| Image | Folder |
+|---|---|
+| `ghcr.io/dilson1502/groot/migrations` | `database/` |
+| `ghcr.io/dilson1502/groot/backend` | `backend/` |
+| `ghcr.io/dilson1502/groot/frontend` | `frontend/` |
+
+```sh
+docker pull ghcr.io/dilson1502/groot/backend:<tag>
+```
+
+They have the code, not the data, which the pipeline loads into Postgres.
+Railway does not use them: it builds its own from the same commit.
+
 ### Setup, only once
 
 1. In Railway, create a project with a Postgres database (version 17 or later)
