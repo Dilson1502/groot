@@ -3,7 +3,10 @@
  * have the same exports.
  */
 
+import {UNITS_PER_TON} from '../services/profitability.js';
 import {
+  createMinimumFormatter,
+  createMoneyFormatter,
   formatDate,
   createNumberFormatter,
   formatPlaceName,
@@ -12,8 +15,9 @@ import {
 
 /**
  * @import {
- *   Accuracy, ComparisonTest, Contribution, Crop, ElevationRange, ForecastValidation, Metadata,
- *   NearbyMunicipality, Period, PeriodZone, Place, Point, Quality,
+ *   Accuracy, ComparisonTest, Contribution, Crop, Currency, ElevationRange,
+ *   ForecastValidation, Metadata, NearbyMunicipality, Period, PeriodZone,
+ *   Place, Point, PriceUnit, ProfitField, ProfitOutcome, Quality,
  *   SuitabilityClass, Warming, YieldClass, YieldForecast,
  * } from '../types.js'
  */
@@ -47,6 +51,40 @@ export const STATIC_TEXT = {
 
 /** Write a number, with the decimals that are asked for. */
 export const formatNumber = createNumberFormatter(LOCALE);
+
+/** Write the harvest in kilos in multiples of this number. */
+const KILO_ROUNDING = 10;
+
+/**
+ * Write this before the amounts of each currency.
+ * @type {Record<Currency, string>}
+ */
+export const CURRENCY_SYMBOL = {pesos: 'COP\u00a0', dollars: 'US$'};
+
+/** @type {import('./format.js').MoneyStyle} */
+const MONEY = {
+  formatNumber,
+  symbols: CURRENCY_SYMBOL,
+  millions: 'million',
+};
+
+/** Write an amount of money in few digits, without its sign. */
+export const formatMoney = createMoneyFormatter(MONEY);
+
+/** Write the lowest price that covers some expenses. */
+export const formatMinimum = createMinimumFormatter(MONEY);
+
+/**
+ * Write a harvest in the unit of the price.
+ * @param {number} tons Harvest.
+ * @param {PriceUnit} unit Unit.
+ * @return {string} The number, without its unit.
+ */
+function formatHarvest(tons, unit) {
+  if (unit === 'ton') return formatNumber(tons, 2);
+  const tens = Math.round((tons * UNITS_PER_TON[unit]) / KILO_ROUNDING);
+  return formatNumber(tens * KILO_ROUNDING);
+}
 
 /**
  * Write a percentage without decimals.
@@ -459,6 +497,218 @@ export const FORECAST = {
       `valid figure in ${year - 1}.`
     );
   },
+};
+
+export const PROFIT = {
+  open: 'Calculate the profit',
+  question: 'How much could you earn?',
+  /**
+   * Title the panel.
+   * @param {Crop} crop Crop.
+   * @param {Place} municipality Municipality.
+   * @param {number} year Predicted year.
+   * @return {string} The title.
+   */
+  title(crop, municipality, year) {
+    const name = convertToTitleCase(municipality.name);
+    return `${convertToTitleCase(CROP[crop])} in ${name}, ${year}`;
+  },
+  /**
+   * Tell the result in few words, under the button.
+   * @param {number} year Predicted year.
+   * @param {string} amount Money.
+   * @param {boolean} isLoss Whether the money is lost.
+   * @return {string} The result.
+   */
+  headline(year, amount, isLoss) {
+    return `${year}: a ${isLoss ? 'loss' : 'profit'} of about ${amount}`;
+  },
+  gain: 'You would earn about',
+  loss: 'You would lose about',
+  /**
+   * Compare the profit with the expenses.
+   * @param {number} percentage Percentage of the expenses.
+   * @param {boolean} isLoss Whether it is a loss.
+   * @return {string} A sentence.
+   */
+  share(percentage, isLoss) {
+    const share = formatPercent(percentage);
+    return isLoss
+      ? `You lose ${share} of what you spend`
+      : `${share} on top of what you spend`;
+  },
+  low: 'Low harvest',
+  high: 'High harvest',
+  /**
+   * Tell the profit of a case.
+   * @param {string} amount Money.
+   * @param {boolean} isLoss Whether it is lost.
+   * @return {string} The result.
+   */
+  result(amount, isLoss) {
+    return `You ${isLoss ? 'lose' : 'earn'} ${amount}`;
+  },
+  /**
+   * Explain in which harvests the expenses are recovered.
+   * @param {ProfitOutcome} outcome The outcome.
+   * @param {string} low Money of the low harvest.
+   * @param {string} high Money of the high harvest.
+   * @return {string} A sentence.
+   */
+  outcome(outcome, low, high) {
+    return {
+      always: `Even with the low harvest you would earn ${low}, at that price.`,
+      usually: `If the harvest is low, you would lose ${low}.`,
+      only_high:
+        'The central harvest does not cover the expenses; with the high one ' +
+        `you would earn ${high}.`,
+      never: 'Not even the high harvest covers the expenses, at that price.',
+    }[outcome];
+  },
+  currency: 'Currency',
+  /** @type {Record<Currency, string>} */
+  currencies: {pesos: 'Pesos', dollars: 'Dollars'},
+  hectares: 'Hectares in production',
+  hectaresHint: 'Only the ones that already give a harvest.',
+  /**
+   * Tell the harvest of those hectares.
+   * @param {number} low Tons, with the lower limit.
+   * @param {number} high Tons, with the upper limit.
+   * @param {PriceUnit} unit Unit to use.
+   * @return {string} A sentence.
+   */
+  harvest(low, high, unit) {
+    const [from, to] = [low, high].map((tons) => formatHarvest(tons, unit));
+    const name = unit === 'ton' ? 'tons' : 'kilos';
+    return `Estimated harvest: ${from} to ${to} ${name}`;
+  },
+  expenses: 'Expenses of the year, in total',
+  expensesHint: 'What you spend in a year on those hectares.',
+  /**
+   * Tell the expenses of each hectare.
+   * @param {string} amount Money.
+   * @return {string} A sentence.
+   */
+  perHectare(amount) {
+    return `That is ${amount} per hectare`;
+  },
+  price: 'Selling price',
+  priceUnit: 'Unit of the price',
+  /** @type {Record<PriceUnit, string>} */
+  units: {ton: 'Per ton', kilo: 'Per kilo'},
+  /** @type {Record<PriceUnit, string>} */
+  per: {ton: 'per ton', kilo: 'per kilo'},
+  /** @type {Record<Crop, string>} */
+  product: {
+    coffee: 'Of dry parchment coffee, the way it is sold.',
+    cocoa: 'Of dry cocoa beans.',
+  },
+  /**
+   * Ask for the figures that are missing.
+   * @param {ProfitField[]} fields Missing ones, at least one.
+   * @return {string} A sentence.
+   */
+  missing(fields) {
+    const names = {
+      hectares: 'the hectares',
+      expenses: 'your expenses',
+      price: 'the price',
+    };
+    const list = new Intl.ListFormat(LOCALE).format(
+      fields.map((field) => names[field]),
+    );
+    return `Enter ${list} to see the result here.`;
+  },
+  minimum: 'Lowest price without a loss',
+  /**
+   * Compare the price with the lowest one.
+   * @param {number} percentage How far the price is, in % of it. It is negative
+   *     when the price is lower.
+   * @return {string} A sentence.
+   */
+  margin(percentage) {
+    return percentage < 0
+      ? `Your price would have to rise by ${formatPercent(Math.ceil(-percentage))}.`
+      : `Your price could fall by ${formatPercent(Math.floor(percentage))} ` +
+          'before a loss.';
+  },
+  /**
+   * Tell the lowest price of the low harvest.
+   * @param {string} amount Money.
+   * @return {string} A sentence.
+   */
+  lowMinimum(amount) {
+    return `If the harvest is low: ${amount}`;
+  },
+  /**
+   * Tell how often the harvest was between the low one and the high one.
+   * @param {number} times Times out of ten, rounded.
+   * @param {number} percentage Exact percentage.
+   * @return {string} A sentence.
+   */
+  right(times, percentage) {
+    return (
+      `The harvest fell between the low and the high one ${times} times in 10 ` +
+      `(${formatPercent(percentage)})`
+    );
+  },
+  /**
+   * Tell the worst year, and that the price is not predicted.
+   * @param {number} percentage Percentage of the worst year.
+   * @return {string} Two sentences.
+   */
+  worst(percentage) {
+    return (
+      `Worst year: ${formatPercent(percentage)}. The price can change too, ` +
+      'and the application does not predict it.'
+    );
+  },
+  /**
+   * Offer the result in the other currency.
+   * @param {Currency} currency The other currency.
+   * @return {string} The label.
+   */
+  seeIn(currency) {
+    return `See it in ${currency} too`;
+  },
+  exchangeRate: 'Pesos per dollar',
+  exchangeRateHint: 'Enter the exchange rate that you want to use.',
+  /**
+   * Tell the result in the other currency.
+   * @param {string} amount Money.
+   * @param {boolean} isLoss Whether it is lost.
+   * @return {string} A sentence.
+   */
+  converted(amount, isLoss) {
+    return `You would ${isLoss ? 'lose' : 'earn'} about ${amount}.`;
+  },
+  whichExpenses: 'Which expenses to include',
+  whichExpensesDetail:
+    'Fertilizer, pest control, labor, picking, washing or fermentation, ' +
+    'drying and transport. Leave out what the planting cost.',
+  method: 'How it is calculated',
+  /**
+   * Explain the operations.
+   * @param {Crop} crop Crop.
+   * @param {number} green Kilos of green coffee.
+   * @param {number} parchment Kilos of parchment that give them.
+   * @return {string} A paragraph.
+   */
+  methodDetail(crop, green, parchment) {
+    const unit =
+      crop === 'coffee'
+        ? `The yield is in green coffee: ${green} kg of it come from about ` +
+          `${parchment} kg of dry parchment, and it is converted so.`
+        : 'The yield is in dry beans.';
+    return (
+      `Harvest times price, minus the expenses. ${unit} The expenses stay ` +
+      'the same in the three cases, although picking less also costs less.'
+    );
+  },
+  limits:
+    'It uses the average of the municipality, not of your plot. It is an ' +
+    'estimate to guide you, not investment advice. Your figures never leave ' +
+    'this device.',
 };
 
 export const TABLE = {

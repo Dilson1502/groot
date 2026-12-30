@@ -249,8 +249,55 @@
 /** @typedef {'explore'|'compare'|'guide'} Tab */
 
 /**
- * Hold the content of the panel with the details.
- * @typedef {{title: string, content: Node[]}} SheetContent
+ * Hold the content of the panel. The summary, if there is one, stays on view
+ * under the title while the rest scrolls.
+ * @typedef {{title: string, content: Node[], summary?: Node}} SheetContent
+ */
+
+/** @typedef {'pesos'|'dollars'} Currency */
+/** @typedef {'ton'|'kilo'} PriceUnit */
+/** @typedef {'hectares'|'expenses'|'price'} ProfitField */
+/** @typedef {'always'|'usually'|'only_high'|'never'} ProfitOutcome */
+
+/**
+ * @typedef {object} HarvestCases
+ * @property {number} low With the lower limit of the forecast.
+ * @property {number} center With its central value.
+ * @property {number} high With its upper limit.
+ */
+
+/**
+ * @typedef {object} ProfitFacts
+ * @property {number} returnPct Profit of the central case, in % of the
+ *     expenses.
+ * @property {number} minimumPerTon Price that recovers the expenses in the
+ *     central case.
+ * @property {number|null} lowMinimumPerTon The same in the low case, or null
+ *     when nothing would be harvested.
+ * @property {number} priceMarginPct How far the price is from the minimum, in %
+ *     of the price. It is negative when the price is lower.
+ */
+
+/** @typedef {HarvestCases & ProfitFacts} Profit */
+
+/**
+ * @typedef {object} MoneyDraft
+ * @property {number} expenses Expenses of the year, or zero without them.
+ * @property {number} pricePerTon Selling price, or zero without it.
+ */
+
+/**
+ * Hold what the person typed for a crop. Each currency has its own figures,
+ * because they are never converted.
+ * @typedef {{hectares: number, unit: PriceUnit} & Record<Currency, MoneyDraft>
+ *     } ProfitDraft
+ */
+
+/**
+ * @typedef {object} ProfitDrafts
+ * @property {Currency} currency Currency in use.
+ * @property {number} pesosPerDollar Exchange rate, or zero without it.
+ * @property {Record<Crop, ProfitDraft>} crops Figures of each crop.
  */
 
 /**

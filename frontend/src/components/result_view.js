@@ -31,11 +31,13 @@ import {
   drawShareBar,
   drawTenDots,
 } from './marks.js';
+import {createProfitButton} from './profit_sheet.js';
 import {YearChart, createYearButtons, createYearState} from './year_chart.js';
 
 /**
  * @import {
- *   Assessment, Metadata, Municipality, SheetContent, Site,
+ *   Assessment, ForecastYear, Metadata, Municipality, ProfitDrafts,
+ *   SheetContent, Site, YieldForecast,
  * } from '../types.js'
  */
 
@@ -43,6 +45,10 @@ import {YearChart, createYearButtons, createYearState} from './year_chart.js';
  * @typedef {object} ResultActions
  * @property {(content: SheetContent) => void} onDetails Shows some details.
  * @property {() => void} onPlot Opens the form of the plot.
+ * @property {(forecast: YieldForecast, test: ForecastYear,
+ *     onChange: () => void) => void} onProfit Opens the calculator for a year,
+ *     and reports when its figures change.
+ * @property {ProfitDrafts} drafts Figures of the calculator.
  * @property {() => void} onCompare Goes to the comparison with this
  *     municipality in it.
  * @property {boolean} isCompared Whether it is already there.
@@ -108,10 +114,12 @@ function createHeading(assessment, site, metadata, {onDetails, onPlot}) {
  * Show the forecast and the history, with the figures of the year on view.
  * @param {Assessment} assessment Answer of the API.
  * @param {Metadata} metadata Validation results and years.
- * @param {(content: SheetContent) => void} onDetails Shows some details.
- * @return {HTMLElement} The card.
+ * @param {ResultActions} actions What to do with the buttons.
+ * @return {HTMLElement[]} The card and, if there is a forecast, the button of
+ *     the calculator, which uses the predicted year on view.
  */
-function createYieldCard(assessment, metadata, onDetails) {
+function createYieldCard(assessment, metadata, actions) {
+  const {onDetails, onProfit, drafts} = actions;
   const {FORECAST} = messages;
   const {crop, municipality, crop_record: record, forecast} = assessment;
   const history = record?.history ?? [];
@@ -131,6 +139,14 @@ function createYieldCard(assessment, metadata, onDetails) {
     forecast.map((values) => values.year),
     (year) => state.point(year),
   );
+  const calculator = createProfitButton(
+    assessment,
+    drafts,
+    (values, onChange) => {
+      const test = tests.find(({year}) => year === values.year);
+      if (test) onProfit(values, test, onChange);
+    },
+  );
 
   /**
    * Write the figures of a year.
@@ -146,6 +162,7 @@ function createYieldCard(assessment, metadata, onDetails) {
     if (next) {
       text = messages.formatRange(next.low_t_ha, next.high_t_ha);
       note = FORECAST.center(next.yield_t_ha);
+      calculator.show(next);
     } else if (past && past.yield_t_ha !== null) {
       text = messages.formatNumber(past.yield_t_ha, 2);
       note = messages.RECORD_FLAG[past.flag] ?? '';
@@ -186,7 +203,7 @@ function createYieldCard(assessment, metadata, onDetails) {
   });
   write(first);
   const isCopied = history.at(-1)?.flag === 'copied';
-  return h(
+  const card = h(
     'section',
     {class: 'card yields'},
     h(
@@ -224,6 +241,11 @@ function createYieldCard(assessment, metadata, onDetails) {
       ),
     ),
   );
+  // Never estimate a profit without telling how reliable the forecast is.
+  const hasTests = forecast.every(({year}) =>
+    tests.some((test) => test.year === year),
+  );
+  return forecast.length && hasTests ? [card, calculator.node] : [card];
 }
 
 /**
@@ -337,12 +359,12 @@ export function createResultView(assessment, site, metadata, actions) {
   const {COMPARISON} = messages;
   const compare = {
     type: 'button',
-    class: 'primary',
+    class: 'primary outlined',
     onclick: actions.onCompare,
   };
   return [
     createHeading(assessment, site, metadata, actions),
-    createYieldCard(assessment, metadata, actions.onDetails),
+    ...createYieldCard(assessment, metadata, actions),
     h(
       'button',
       compare,

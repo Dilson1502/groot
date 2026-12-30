@@ -21,6 +21,7 @@
   --coffee: #b9252c;
   --cocoa: #9c4d00;
   --on-accent: #ffffff;
+  --gain: #1f7a4d;
   /* Keep the side panel dark in both themes. */
   --side: #10301f;
   --side-ink: #eaf5e6;
@@ -47,6 +48,7 @@
     --coffee: #ff8078;
     --cocoa: #f0a550;
     --on-accent: #1b0d08;
+    --gain: #5cc592;
     --side: #0a2216;
     --side-control: #1b4530;
     --slot-0: #338ced;
@@ -180,6 +182,19 @@ button:disabled {
   font-size: 1.0625rem;
   font-weight: 700;
   text-align: center;
+}
+.outlined {
+  border: 2px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
+.headline {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.headline:empty {
+  display: none;
 }
 .link-button {
   display: inline-flex;
@@ -1087,6 +1102,177 @@ details li {
 .sheet-content > .link-button {
   align-self: flex-start;
 }
+/* Style the calculator. The result stays under the title of the panel. */
+.sheet-heading:has(.summary) {
+  align-items: flex-start;
+  /* Cover the outlines of the fields that scroll below. */
+  margin-inline: -1.25rem;
+  padding: 0.875rem 1.25rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-heading:has(.summary) h2 {
+  color: var(--soft);
+  font:
+    600 0.875rem/1.4 Figtree,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+}
+.sheet-body:has(.summary) .sheet-content {
+  padding-top: 1rem;
+}
+.summary {
+  font-weight: 600;
+}
+.summary-value,
+.summary-question {
+  font: 700 2.25rem/1.05 var(--title-font);
+  letter-spacing: -0.03em;
+}
+.summary-question {
+  font-size: 1.625rem;
+}
+.hint {
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.cases {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.case-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+.case-ends p {
+  display: flex;
+  flex-direction: column;
+}
+.case-ends p:last-child {
+  text-align: right;
+}
+.profit-bar {
+  position: relative;
+  height: 1.625rem;
+  /* Leave room for the marks at both ends. */
+  margin-inline: 0.6rem;
+}
+.profit-bar span {
+  position: absolute;
+  top: 0.45rem;
+  height: 0.75rem;
+}
+.profit-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0.45rem 0 auto;
+  height: 0.75rem;
+  background: var(--ground);
+}
+.profit-bar .earned {
+  background: var(--gain);
+}
+.profit-bar .lost {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--soft) 0 3px,
+    var(--panel) 3px 6px
+  );
+}
+.profit-bar .zero {
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--ink);
+}
+.profit-bar .middle {
+  top: 0.25rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-left: -0.5625rem;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: var(--panel);
+}
+.segments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0.25rem;
+  border-radius: 1.75rem;
+  background: var(--ground);
+}
+.segments button {
+  border-radius: 1.4rem;
+  color: var(--soft);
+  font-weight: 700;
+  text-align: center;
+}
+.segments [aria-pressed='true'] {
+  background: var(--panel);
+  color: var(--ink);
+}
+.amount {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--soft);
+  border-radius: 0.75rem;
+}
+.amount:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.symbol {
+  padding-left: 0.875rem;
+  color: var(--soft);
+  font-size: 1.125rem;
+}
+.symbol:empty {
+  display: none;
+}
+.field .amount input {
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 1.125rem;
+  font-weight: 600;
+  /* Leave the field in view under the result, which does not scroll. */
+  scroll-margin-top: 9rem;
+}
+.symbol:not(:empty) + input {
+  padding-left: 0.4rem;
+}
+.minimum,
+.profit-accuracy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.minimum {
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--ground);
+}
+.minimum h3 {
+  font:
+    600 1rem Figtree,
+    system-ui,
+    sans-serif;
+}
+.minimum-price {
+  font: 700 1.75rem/1.15 var(--title-font);
+}
+.fold {
+  border-bottom: 1px solid var(--line);
+}
+.fold:first-child {
+  border-top: 1px solid var(--line);
+}
+
 /* Keep the size of the panel while the list gets shorter. */
 .entries {
   min-height: 50vh;
