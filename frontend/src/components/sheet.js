@@ -23,12 +23,13 @@ export class Sheet {
 
   /**
    * Show something. If the panel is open, replace what it had.
-   * @param {SheetContent} content Title and content.
+   * @param {SheetContent} content Title, content and, if there is one, summary.
    * @return {void}
    */
-  open({title, content}) {
+  open({title, content, summary}) {
     findById('sheet-title').textContent = title;
     findById('sheet-close').setAttribute('aria-label', messages.SHEET.close);
+    findById('sheet-summary').replaceChildren(...(summary ? [summary] : []));
     findById('sheet-content').replaceChildren(...content);
     if (!this.dialog_.open) this.dialog_.showModal();
     this.dialog_.scrollTop = 0;

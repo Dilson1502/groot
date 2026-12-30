@@ -4,7 +4,8 @@
 
 /**
  * @import {
- *   ComparisonTest, Crop, Municipality, Point, YearRecord, YieldForecast,
+ *   ComparisonTest, Crop, Municipality, Point, PriceUnit, Profit, YearRecord,
+ *   YieldForecast,
  * } from '../src/types.js'
  */
 
@@ -24,6 +25,12 @@ import {explainApiError, STATIC_TEXT} from '../src/i18n/en.js';
 import {convertToTitleCase} from '../src/i18n/format.js';
 import {MESSAGES} from '../src/i18n/index.js';
 import {
+  groupPesos,
+  parseAmount,
+  parsePesos,
+  writeAmount,
+} from '../src/services/amounts.js';
+import {
   AddResult,
   ComparisonList,
   LIMIT,
@@ -38,6 +45,13 @@ import {
   groupByDepartment,
   searchMunicipalities,
 } from '../src/services/municipality_list.js';
+import {
+  classifyOutcome,
+  computeProfit,
+  createDrafts,
+  estimateHarvest,
+  UNITS_PER_TON,
+} from '../src/services/profitability.js';
 import {Selection} from '../src/services/selection.js';
 import {
   compareForecasts,
@@ -499,4 +513,189 @@ test('the language comes from the link, the last visit or the default', () => {
   storeLanguage('en', storage);
   assert.equal(readLanguage(page, storage), 'en');
   assert.equal(readLanguage(buildAddress(page, 'es'), storage), 'es');
+});
+
+/** @type {YieldForecast} */
+const PITALITO = {
+  year: 2026,
+  low_t_ha: 1.22382,
+  inner_low_t_ha: 1.46883,
+  yield_t_ha: 1.7205,
+  inner_high_t_ha: 2.02121,
+  high_t_ha: 2.25029,
+};
+
+/**
+ * Estimate the profit of a hectare of coffee in Pitalito.
+ * @param {number} expenses Expenses of the year.
+ * @param {number} pricePerTon Price of a ton of dry parchment.
+ * @return {Profit} The result.
+ */
+function computeExample(expenses, pricePerTon) {
+  const harvest = estimateHarvest('coffee', PITALITO, 1);
+  const profit = computeProfit(harvest, expenses, pricePerTon);
+  assert.ok(profit);
+  return profit;
+}
+
+test('the harvest of coffee is sold as parchment and cocoa as it is', () => {
+  const coffee = estimateHarvest('coffee', {...PITALITO, yield_t_ha: 70}, 1);
+  const cocoa = estimateHarvest('cocoa', {...PITALITO, yield_t_ha: 70}, 1);
+  assert.equal(Math.round(coffee.center * 1e6) / 1e6, 94);
+  assert.equal(cocoa.center, 70);
+  const larger = estimateHarvest('cocoa', PITALITO, 2.5);
+  assert.deepEqual(larger, {
+    low: 1.22382 * 2.5,
+    center: 1.7205 * 2.5,
+    high: 2.25029 * 2.5,
+  });
+});
+
+test('estimates a gain that a low harvest turns into a loss', () => {
+  const profit = computeExample(30e6, 17.2e6);
+  const {low, center, high} = profit;
+  assert.deepEqual(
+    [low, center, high].map((v) => Math.round(v / 1e5) / 10),
+    [-1.7, 9.7, 22],
+  );
+  assert.equal(Math.round(profit.returnPct), 32);
+  assert.equal(Math.floor(profit.priceMarginPct), 24);
+  assert.equal(Math.ceil(profit.minimumPerTon / 1000), 12985);
+  assert.equal(Math.ceil((profit.lowMinimumPerTon ?? 0) / 1000), 18255);
+  assert.equal(classifyOutcome(profit), 'usually');
+});
+
+test('estimates a loss and how much the price would have to rise', () => {
+  const profit = computeExample(45e6, 17.2e6);
+  assert.equal(Math.round(profit.center / 1e5) / 10, -5.3);
+  assert.equal(Math.round(profit.returnPct), -12);
+  assert.equal(classifyOutcome(profit), 'only_high');
+  assert.ok(profit.minimumPerTon > 17.2e6);
+  for (const {PROFIT} of Object.values(MESSAGES)) {
+    assert.match(PROFIT.margin(profit.priceMarginPct), /14\s?%/);
+  }
+  assert.equal(classifyOutcome(computeExample(90e6, 17.2e6)), 'never');
+  assert.equal(classifyOutcome(computeExample(5e6, 17.2e6)), 'always');
+});
+
+test('the lowest price recovers the expenses exactly', () => {
+  const {minimumPerTon} = computeExample(30e6, 17.2e6);
+  const even = computeExample(30e6, minimumPerTon);
+  assert.equal(even.center, 0);
+  assert.equal(even.returnPct, 0);
+  assert.equal(classifyOutcome(even), 'usually');
+});
+
+test('there is no result while a figure is missing', () => {
+  const harvest = estimateHarvest('coffee', PITALITO, 1);
+  assert.equal(computeProfit(harvest, 0, 17.2e6), null);
+  assert.equal(computeProfit(harvest, 30e6, 0), null);
+  const none = estimateHarvest('coffee', PITALITO, 0);
+  assert.equal(computeProfit(none, 30e6, 17.2e6), null);
+  const dry = {low: 0, center: 1, high: 2};
+  assert.equal(computeProfit(dry, 1, 1)?.lowMinimumPerTon, null);
+});
+
+test('a price by the kilo gives the same as by the ton', () => {
+  const {es} = MESSAGES;
+  /**
+   * Read what the field of the price has.
+   * @param {string} text What the person typed.
+   * @param {PriceUnit} unit Unit of the price.
+   * @return {number} Price of a ton.
+   */
+  const read = (text, unit) =>
+    parsePesos(text, es.formatNumber) * UNITS_PER_TON[unit];
+  assert.equal(read('17.200', 'kilo'), read('17.200.000', 'ton'));
+  assert.equal(es.formatMinimum(12984.6, 'pesos'), '$\u00a012.990');
+  assert.equal(es.formatMinimum(12984600, 'pesos'), '$\u00a012.985.000');
+});
+
+test('reads money and hectares as people write them', () => {
+  const {es, en} = MESSAGES;
+  for (const {formatNumber} of [es, en]) {
+    for (const text of ['17.200.000', '17,200,000', '17200000', '$ 17200000']) {
+      assert.equal(parsePesos(text, formatNumber), 17.2e6);
+    }
+    for (const text of ['', ' ', 'abc', '0', '.', ',']) {
+      assert.equal(parsePesos(text, formatNumber), 0);
+      assert.equal(parseAmount(text), 0);
+    }
+  }
+  assert.equal(parsePesos('17.200,5', es.formatNumber), 17200.5);
+  assert.equal(parsePesos('17,200.5', en.formatNumber), 17200.5);
+  assert.deepEqual(
+    ['7.500', '7,500', '7.500,25', '5,5', '5.50', '0,125', '1.234,'].map(
+      parseAmount,
+    ),
+    [7500, 7500, 7500.25, 5.5, 5.5, 0.125, 1234],
+  );
+});
+
+test('separates the thousands of the pesos while they are typed', () => {
+  const {es, en} = MESSAGES;
+  /**
+   * Press the keys of a text one by one.
+   * @param {string} keys What is typed.
+   * @param {typeof en} language Language of the page.
+   * @return {string} What the field ends with.
+   */
+  const press = (keys, {formatNumber}) =>
+    [...keys].reduce((text, key) => groupPesos(text + key, formatNumber), '');
+  assert.equal(press('17200000', es), '17.200.000');
+  assert.equal(press('17200000', en), '17,200,000');
+  assert.equal(press('17.200.000', es), '17.200.000');
+  assert.equal(press('17,200,000', es), '17.200.000');
+  assert.equal(press('17200,50', es), '17.200,50');
+  assert.equal(press('x', es), '');
+  // Delete the last digit.
+  assert.equal(groupPesos('17.200.00', es.formatNumber), '1.720.000');
+});
+
+test('writes in a field the same amount that it reads', () => {
+  for (const {formatNumber} of Object.values(MESSAGES)) {
+    for (const value of [1, 1.5, 0.25, 1234, 17200.5, 17.2e6]) {
+      const text = writeAmount(value, formatNumber);
+      assert.equal(parseAmount(text), value);
+      assert.equal(parsePesos(text, formatNumber), value);
+    }
+    assert.equal(writeAmount(0, formatNumber), '');
+  }
+});
+
+test('each language writes money in few digits', () => {
+  const {es, en} = MESSAGES;
+  assert.equal(es.formatMoney(9738000, 'pesos'), '$\u00a09,7 millones');
+  assert.equal(en.formatMoney(-9738000, 'pesos'), 'COP\u00a09.7 million');
+  assert.equal(es.formatMoney(999700, 'pesos'), '$\u00a01,0 millones');
+  assert.equal(es.formatMoney(123456789, 'pesos'), '$\u00a0123 millones');
+  assert.equal(es.formatMoney(43210, 'pesos'), '$\u00a043.000');
+  assert.equal(es.formatMoney(2481.4, 'dollars'), 'US$\u00a02.481');
+  assert.equal(en.formatMoney(3.456, 'dollars'), 'US$3.46');
+  assert.equal(en.formatMinimum(3.101, 'dollars'), 'US$3.11');
+  assert.equal(en.formatMinimum(3261.2, 'dollars'), 'US$3,262');
+});
+
+test('coffee and cocoa keep their own figures, in each currency', () => {
+  const {crops} = createDrafts();
+  crops.coffee.pesos.expenses = 30e6;
+  crops.coffee.unit = 'kilo';
+  assert.deepEqual(crops.cocoa, createDrafts().crops.cocoa);
+  assert.equal(crops.coffee.dollars.expenses, 0);
+});
+
+test('the calculator says that it uses the average and does not advise', () => {
+  assert.match(MESSAGES.es.PROFIT.limits, /tu lote.*consejo/);
+  assert.match(MESSAGES.en.PROFIT.limits, /average of the munic.*advice/);
+  for (const {PROFIT} of Object.values(MESSAGES)) {
+    assert.match(PROFIT.right(8, 79.9), /8 .*10 .*\(80\s?%\)/);
+    assert.match(PROFIT.worst(39), /39\s?%/);
+    const outcomes = /** @type {const} */ ([
+      'always',
+      'usually',
+      'only_high',
+      'never',
+    ]).map((outcome) => PROFIT.outcome(outcome, 'LOW', 'HIGH'));
+    assert.equal(new Set(outcomes).size, 4);
+  }
 });

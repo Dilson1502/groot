@@ -6,7 +6,7 @@
 import {computePercentage, TIMES} from '../services/summaries.js';
 import {h, s} from './dom.js';
 
-/** @import {YieldClass} from '../types.js' */
+/** @import {HarvestCases, YieldClass} from '../types.js' */
 
 /** Draw each icon with these lines, on a grid of 24 by 24. */
 const ICONS = {
@@ -14,6 +14,8 @@ const ICONS = {
   lines: 'M2 17l6-7 5 4 9-9M2 9l6 6 5-2 9 5',
   search: 'M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14ZM15 15l6 6',
   edit: 'M4 20l1-5L16 4l4 4L9 19Z',
+  calculator:
+    'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM8.5 7h7M8 12h2M14 12h2M8 17h2M14 17h2',
   close: 'M5 5l14 14M19 5L5 19',
   back: 'M15 5l-7 7 7 7',
   down: 'M5 9l7 7 7-7',
@@ -71,6 +73,47 @@ export function drawShareBar(percentage, style = '') {
   const fill = h('span', {class: 'fill', style: `width:${percentage}%`});
   const track = {'class': `track ${style}`, 'aria-hidden': 'true'};
   return h('span', track, fill);
+}
+
+/**
+ * Draw the profit from the low harvest to the high one, with a mark at zero and
+ * another at the central case. What is lost has stripes.
+ * @param {HarvestCases} profit Profit of each case.
+ * @return {HTMLElement} The bar.
+ */
+export function drawProfitBar({low, center, high}) {
+  // Leave zero always inside, to show which part is a loss.
+  const start = Math.min(low, 0);
+  const length = Math.max(high, 0) - start || 1;
+  /**
+   * Find the place of an amount.
+   * @param {number} value Money.
+   * @return {number} Percentage of the width.
+   */
+  const place = (value) => computePercentage(value - start, length);
+  /**
+   * Draw a part of the bar, if it has any length.
+   * @param {string} style Class.
+   * @param {number} from Where it starts, in money.
+   * @param {number} to Where it ends, in money.
+   * @return {HTMLElement|null} The part.
+   */
+  const drawPart = (style, from, to) => {
+    if (to <= from) return null;
+    const width = place(to) - place(from);
+    return h('span', {
+      class: style,
+      style: `left:${place(from)}%;width:${width}%`,
+    });
+  };
+  return h(
+    'div',
+    {'class': 'profit-bar', 'aria-hidden': 'true'},
+    drawPart('lost', low, Math.min(high, 0)),
+    drawPart('earned', Math.max(low, 0), high),
+    h('span', {class: 'zero', style: `left:${place(0)}%`}),
+    h('span', {class: 'middle', style: `left:${place(center)}%`}),
+  );
 }
 
 /**

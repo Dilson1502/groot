@@ -404,6 +404,14 @@ application answers with a short page, and each figure opens its explanation:
   pairs with a similar difference yielded more, and which one has less risk,
   only where the tests support it. Each crop has its own comparison, because the
   yields of coffee and cocoa cannot be compared.
+- **A profit calculator.** The person types the hectares in production, the
+  expenses of the year and the selling price, in pesos or dollars. The
+  application answers with the profit of the low, the central and the high
+  harvest of the forecast, the lowest price that covers the expenses, and how
+  often the forecast was right. Coffee is converted from green to dry parchment,
+  which is what the growers sell. The calculation uses the average of the
+  municipality, it does not predict prices, and it is not investment advice. The
+  figures never leave the browser.
 
 The coordinates and the elevation of a plot are optional. They only change the
 level of the zone and the elevation that is shown. The history and the forecast
@@ -480,7 +488,9 @@ flowchart LR
   studied either.
 - The odds between two municipalities are those of all the pairs with a similar
   difference, not of those two. They speak of reported means, not of plots.
-- A high yield says nothing about costs, quality, prices or profit.
+- A high yield says nothing about costs, quality, prices or profit. The
+  calculator of the application only knows the expenses and the price that the
+  person types, and applies them to the average of the municipality.
 - The past reliability of a range does not guarantee the future one, above all
   if the reporting system changes again.
 
@@ -506,8 +516,10 @@ limits above.
    could improve the worst years, which are the weak point of the forecast.
 6. **More horizons.** Each new year of the EVA adds a test. The rule already
    decides by itself whether the application can show one more year.
-7. **From yield to decision.** Costs, prices, quality and the years without
-   harvest after planting are needed to speak about risk or profit.
+7. **From yield to decision.** The calculator covers one year with the figures of
+   the person. Measured costs, the range of the prices, quality and the years
+   without harvest after planting are needed to speak about the risk or the
+   profit of a new planting.
 8. **Test with people.** See whether producers and technicians understand a
    range and its reliability, and what they decide with them.
 9. **Other crops.** The EVA cover many more. The code separates each source,
