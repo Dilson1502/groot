@@ -277,9 +277,11 @@ price, and the page multiplies the forecast by that price.
 - **GitHub Actions applies the migrations,** before the backend and with the
   public address of the database, over TLS. A failure stops the release.
 - **Each release publishes its images** in GitHub Container Registry, so that
-  anyone can run the code of a version without building it. It is the last step,
-  so a failure there cannot stop a deployment, and Railway keeps building its own
-  images. There is no `latest` tag: a version always has to be named.
+  anyone can run the code of a version without building it. It runs next to
+  the deployment, once the checks pass, so neither waits for the other or stops
+  it: a version can have images even if its deployment failed. Railway keeps
+  building its own images. There is no `latest` tag: a version always has to be
+  named.
 - **The pipeline does not run in the cloud.** It downloads 2 GB and takes 22
   minutes. A script copies the tables of the local database, instead of running
   the pipeline against production: its finished stages are remembered per

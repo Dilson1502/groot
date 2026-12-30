@@ -1,6 +1,7 @@
 # Deploy to production when a tag such as v1.2.0 is pushed. Only the parts that
-# changed since the last deployed release: migrations, backend, page. Then
-# publish the three images of the release in GitHub Container Registry.
+# changed since the last deployed release: migrations, backend, page. At the
+# same time, publish the three images of the release in GitHub Container
+# Registry.
 name: CD
 
 on:
@@ -48,13 +49,13 @@ jobs:
           done
           exit "$missing"
 
+  # Run next to validate: it uses no secrets and changes nothing.
   ci:
-    needs: validate
     uses: ./.github/workflows/ci.yml
 
   deploy:
     name: Deploy what changed
-    needs: ci
+    needs: [validate, ci]
     runs-on: ubuntu-latest
     environment: prod
     timeout-minutes: 30
@@ -129,7 +130,7 @@ jobs:
   # Publish only for people: Railway builds its own images from the code.
   publish:
     name: Publish the ${{ matrix.image }} image
-    needs: deploy
+    needs: [validate, ci]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -155,6 +156,9 @@ jobs:
           docker login "$REGISTRY" --username "$GITHUB_ACTOR" \
             --password-stdin <<<"$GH_TOKEN"
       - name: Build and publish
+        env:
+          PUSH_ATTEMPTS: 5
+          PUSH_WAIT_SECONDS: 15
         run: |
           # Use lower case: the registry rejects capital letters.
           name="$REGISTRY/${GITHUB_REPOSITORY,,}/$IMAGE:$GITHUB_REF_NAME"
@@ -163,5 +167,17 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
             "$FOLDER"
-          docker push "$name"
+          # Repeat the push: the registry can deny the first one of a new
+          # package while it creates it.
+          for ((attempt = 1; ; attempt++)); do
+            if docker push "$name"; then
+              break
+            fi
+            if ((attempt >= PUSH_ATTEMPTS)); then
+              echo "::error::$name was not published after $attempt attempts."
+              exit 1
+            fi
+            echo "::warning::Attempt $attempt to publish $name failed."
+            sleep "$PUSH_WAIT_SECONDS"
+          done
           echo "Published \`$name\`" >>"$GITHUB_STEP_SUMMARY"
