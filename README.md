@@ -219,7 +219,7 @@ is deployed again with "Re-run failed jobs".
 
 ### Published images
 
-After the deployment, the same workflow publishes the images of the release in
+While it deploys, the same workflow publishes the images of the release in
 GitHub Container Registry, all three even when only one changed. Their tag is
 the one of the release:
 
