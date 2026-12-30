@@ -98,7 +98,7 @@
     "paths": [
       "docs/DECISIONS.md"
     ],
-    "reviewed": "2bac3c42226c345a",
+    "reviewed": "f07fe695d2c114c2",
     "translated": "4b5f5f04770cffaa"
   },
   "10. The web application": {
@@ -126,7 +126,7 @@
       "docs/RESULTS.md",
       "docs/DECISIONS.md"
     ],
-    "reviewed": "fa0ddae814ec12fb",
+    "reviewed": "c5c46afce7e4f96d",
     "translated": "1da160f93425216e"
   },
   "13. Future steps": {
@@ -134,7 +134,7 @@
     "paths": [
       "docs/DECISIONS.md"
     ],
-    "reviewed": "2bac3c42226c345a",
+    "reviewed": "f07fe695d2c114c2",
     "translated": "0a08e24d3aafb878"
   },
   "14. How to repeat it": {
@@ -143,7 +143,7 @@
       "README.md",
       "docker-compose.yml"
     ],
-    "reviewed": "20df0f7cce77f0d2",
+    "reviewed": "fa058469c08e89be",
     "translated": "7268e69b1b848361"
   },
   "Appendix: training in detail": {

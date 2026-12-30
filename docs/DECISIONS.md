@@ -247,6 +247,10 @@ help to decide.
   deployed, not with the previous tag: a failed release is not forgotten.
 - **GitHub Actions applies the migrations,** before the backend and with the
   public address of the database, over TLS. A failure stops the release.
+- **Each release publishes its images** in GitHub Container Registry, so that
+  anyone can run the code of a version without building it. It is the last step,
+  so a failure there cannot stop a deployment, and Railway keeps building its own
+  images. There is no `latest` tag: a version always has to be named.
 - **The pipeline does not run in the cloud.** It downloads 2 GB and takes 22
   minutes. A script copies the tables of the local database, instead of running
   the pipeline against production: its finished stages are remembered per
